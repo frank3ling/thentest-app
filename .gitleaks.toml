@@ -1,0 +1,12 @@
+# gitleaks configuration
+# https://github.com/gitleaks/gitleaks
+
+title = "invariants-system gitleaks config"
+
+[allowlist]
+  description = "Allow test secrets and example values"
+  paths = [
+    '''__tests__/''',
+    '''\.env\.example''',
+    '''seed-dev\.ts''',
+  ]

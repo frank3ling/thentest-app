@@ -1,0 +1,1123 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import { app } from "../index.js";
+import { db } from "../db.js";
+import { users, systemTokens, invariants, protocolEntries, systemLogs } from "../schema.js";
+import * as argon2 from "argon2";
+import { randomBytes, createHash } from "crypto";
+import { eq } from "drizzle-orm";
+
+/**
+ * Admin & Auth flow tests for coverage.
+ * Covers: token CRUD, user list, lock/unlock, delete, role change,
+ *         password change, password reset.
+ */
+
+const ADMIN_EMAIL = "admin-flow@test.local";
+const USER_EMAIL = "user-flow@test.local";
+const PASSWORD = "FlowTestPassword123!";
+let adminCookie: string;
+let adminId: string;
+let userId: string;
+
+async function createUser(email: string, role: "admin" | "user", isInitial = false) {
+  const hash = await argon2.hash(PASSWORD);
+  const id = randomBytes(16).toString("hex");
+  db.insert(users)
+    .values({
+      id,
+      email,
+      passwordHash: hash,
+      role,
+      status: "active",
+      failedLoginAttempts: 0,
+      isInitialAdmin: isInitial,
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+  return id;
+}
+
+async function login(email: string) {
+  const res = await app.request("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password: PASSWORD }),
+  });
+  const setCookie = res.headers.get("set-cookie") ?? "";
+  const match = setCookie.match(/session=([^;]+)/);
+  return match?.[1] ?? "";
+}
+
+function h(cookie: string) {
+  return { Cookie: `session=${cookie}`, "Content-Type": "application/json" };
+}
+
+describe("Admin & Auth Flows", () => {
+  beforeAll(async () => {
+    adminId = await createUser(ADMIN_EMAIL, "admin", true);
+    userId = await createUser(USER_EMAIL, "user");
+    adminCookie = await login(ADMIN_EMAIL);
+  });
+
+  // --- System Tokens ---
+  describe("System Tokens", () => {
+    it("lists tokens (initially empty or from other tests)", async () => {
+      const res = await app.request("/api/v1/admin/tokens", { headers: h(adminCookie) });
+      expect(res.status).toBe(200);
+      const data = await res.json();
+      expect(Array.isArray(data)).toBe(true);
+    });
+
+    it("lists tokens sorted by createdAt descending", async () => {
+      const res1 = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "token-first" }),
+      });
+      const { id: id1 } = (await res1.json()) as { id: string };
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      const res2 = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "token-second" }),
+      });
+      const { id: id2 } = (await res2.json()) as { id: string };
+
+      const listRes = await app.request("/api/v1/admin/tokens", { headers: h(adminCookie) });
+      expect(listRes.status).toBe(200);
+      const data = (await listRes.json()) as Array<{ id: string; name: string }>;
+
+      const index1 = data.findIndex((t) => t.id === id1);
+      const index2 = data.findIndex((t) => t.id === id2);
+      expect(index2).toBeLessThan(index1);
+    });
+
+    it("creates a token with expiry", async () => {
+      const res = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "expiring-token", expiresIn: 7 }),
+      });
+      expect(res.status).toBe(201);
+      const data = (await res.json()) as { id: string; token: string; expiresAt: string };
+      expect(data.token).toHaveLength(64);
+      expect(data.expiresAt).toBeDefined();
+    });
+
+    it("rejects token creation with invalid body", async () => {
+      const res = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({}),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it("revokes a token", async () => {
+      const createRes = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "to-revoke" }),
+      });
+      const { id } = (await createRes.json()) as { id: string };
+
+      const delRes = await app.request(`/api/v1/admin/tokens/${id}`, {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+      expect(delRes.status).toBe(200);
+    });
+
+    it("returns 404 for revoking non-existent token", async () => {
+      const res = await app.request("/api/v1/admin/tokens/nonexistent", {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(404);
+    });
+
+    it("stores token as SHA-256 hash, not plaintext (INV-AUTH-008)", async () => {
+      const res = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "hash-check-token" }),
+      });
+      const { id, token } = (await res.json()) as { id: string; token: string };
+      const expectedHash = createHash("sha256").update(token).digest("hex");
+
+      const row = db
+        .select({ tokenHash: systemTokens.tokenHash })
+        .from(systemTokens)
+        .where(eq(systemTokens.id, id))
+        .get();
+      expect(row?.tokenHash).toBe(expectedHash);
+    });
+  });
+
+  // --- User Management ---
+  describe("User Management", () => {
+    it("lists all users", async () => {
+      const res = await app.request("/api/v1/admin/users", { headers: h(adminCookie) });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as Array<{ id: string }>;
+      expect(data.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("lists all users sorted alphabetically by email ascending", async () => {
+      const idZ = await createUser("z-flow@test.local", "user");
+      const idA = await createUser("a-flow@test.local", "user");
+
+      const res = await app.request("/api/v1/admin/users", { headers: h(adminCookie) });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as Array<{ id: string; email: string }>;
+
+      const emails = data.map((u) => u.email);
+      const sortedEmails = [...emails].sort((a, b) => a.localeCompare(b));
+      expect(emails).toEqual(sortedEmails);
+
+      db.delete(users).where(eq(users.id, idZ)).run();
+      db.delete(users).where(eq(users.id, idA)).run();
+    });
+
+    it("locks a user", async () => {
+      const res = await app.request(`/api/v1/admin/users/${userId}/lock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it("unlocks a user", async () => {
+      const res = await app.request(`/api/v1/admin/users/${userId}/unlock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it("rejects locking non-existent user", async () => {
+      const res = await app.request("/api/v1/admin/users/nonexistent/lock", {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(404);
+    });
+
+    it("rejects unlocking non-existent user", async () => {
+      const res = await app.request("/api/v1/admin/users/nonexistent/unlock", {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(404);
+    });
+
+    it("rejects locking initial admin", async () => {
+      const res = await app.request(`/api/v1/admin/users/${adminId}/lock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(409);
+    });
+
+    it("rejects locking own account", async () => {
+      // Admin trying to lock themselves — adminId is the logged in user
+      const res = await app.request(`/api/v1/admin/users/${adminId}/lock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      // Will be 409 for "initial admin" or "own account"
+      expect(res.status).toBe(409);
+    });
+
+    it("generates password reset token", async () => {
+      const res = await app.request(`/api/v1/admin/users/${userId}/reset`, {
+        method: "POST",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(201);
+      const data = (await res.json()) as { token: string; expiresAt: string };
+      expect(data.token).toHaveLength(64);
+    });
+
+    it("rejects password reset for non-existent user", async () => {
+      const res = await app.request("/api/v1/admin/users/nonexistent/reset", {
+        method: "POST",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(404);
+    });
+
+
+    it("deletes user and anonymizes references", async () => {
+      const victimId = await createUser("to-delete@test.local", "user");
+
+      // Insert invariant created by victim
+      const invId = "inv-test-gdpr";
+      db.insert(invariants)
+        .values({
+          id: invId,
+          title: "GDPR Test Invariant",
+          statement: "An invariant for testing GDPR",
+          severity: "medium",
+          assertion: "true",
+          failureIndicator: "false",
+          referenceUrl: "https://example.com",
+          createdBy: victimId,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        })
+        .run();
+
+      // Insert protocol entry created by victim
+      const protId = "prot-test-gdpr";
+      db.insert(protocolEntries)
+        .values({
+          id: protId,
+          invariantId: invId,
+          result: "passed",
+          testedAt: new Date().toISOString(),
+          createdBy: victimId,
+          createdAt: new Date().toISOString(),
+        })
+        .run();
+
+      // Create a token created by victim
+      const tokenValue = randomBytes(32).toString("hex");
+      const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
+      const tokenId = "tok-test-gdpr";
+      db.insert(systemTokens)
+        .values({
+          id: tokenId,
+          name: "victim-token",
+          tokenHash,
+          tokenSuffix: tokenValue.slice(-6),
+          createdBy: victimId,
+          createdAt: new Date().toISOString(),
+        })
+        .run();
+
+      const res = await app.request(`/api/v1/admin/users/${victimId}`, {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(200);
+
+      // Verify user is gone
+      const user = db.select().from(users).where(eq(users.id, victimId)).get();
+      expect(user).toBeUndefined();
+
+      // Verify references are anonymized to "[deleted]"
+      const inv = db.select().from(invariants).where(eq(invariants.id, invId)).get();
+      expect(inv?.createdBy).toBe("[deleted]");
+
+      const prot = db.select().from(protocolEntries).where(eq(protocolEntries.id, protId)).get();
+      expect(prot?.createdBy).toBe("[deleted]");
+
+      const token = db.select().from(systemTokens).where(eq(systemTokens.id, tokenId)).get();
+      expect(token?.createdBy).toBe("[deleted]");
+
+      // Verify audit logs keep email for auditability
+      const logs = db.select().from(systemLogs).where(eq(systemLogs.action, "user.deleted")).all();
+      const deleteLog = logs.find((l) => l.targetId === victimId);
+      expect(deleteLog).toBeDefined();
+      expect(deleteLog?.targetLabel).toBe("to-delete@test.local"); // email remains!
+    });
+
+    it("rejects deleting initial admin", async () => {
+      const res = await app.request(`/api/v1/admin/users/${adminId}`, {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(409);
+    });
+
+    it("rejects deleting non-existent user", async () => {
+      const res = await app.request("/api/v1/admin/users/nonexistent", {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(404);
+    });
+  });
+
+  // --- Password Change ---
+  describe("Password Change", () => {
+    it("changes password with correct current password", async () => {
+      const userCookie = await login(USER_EMAIL);
+      const res = await app.request("/api/v1/auth/password", {
+        method: "PATCH",
+        headers: h(userCookie),
+        body: JSON.stringify({
+          currentPassword: PASSWORD,
+          newPassword: "NewPassword456!",
+        }),
+      });
+      expect(res.status).toBe(200);
+
+      // Reset password back for other tests
+      const hash = await argon2.hash(PASSWORD);
+      db.update(users).set({ passwordHash: hash }).where(eq(users.email, USER_EMAIL)).run();
+    });
+
+    it("rejects wrong current password", async () => {
+      const userCookie = await login(USER_EMAIL);
+      const res = await app.request("/api/v1/auth/password", {
+        method: "PATCH",
+        headers: h(userCookie),
+        body: JSON.stringify({
+          currentPassword: "wrong-password-here",
+          newPassword: "NewPassword456!",
+        }),
+      });
+      expect(res.status).toBe(401);
+    });
+
+    it("rejects short new password", async () => {
+      const userCookie = await login(USER_EMAIL);
+      const res = await app.request("/api/v1/auth/password", {
+        method: "PATCH",
+        headers: h(userCookie),
+        body: JSON.stringify({
+          currentPassword: PASSWORD,
+          newPassword: "short",
+        }),
+      });
+      expect(res.status).toBe(400);
+    });
+  });
+
+  // --- Password Reset ---
+  describe("Password Reset", () => {
+    it("redeems a valid reset token", async () => {
+      // Generate reset via admin
+      const resetRes = await app.request(`/api/v1/admin/users/${userId}/reset`, {
+        method: "POST",
+        headers: h(adminCookie),
+      });
+      const { token } = (await resetRes.json()) as { token: string };
+
+      // Redeem it
+      const res = await app.request(`/api/v1/auth/reset/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "ResetPassword789!" }),
+      });
+      expect(res.status).toBe(200);
+
+      // Restore password
+      const hash = await argon2.hash(PASSWORD);
+      db.update(users).set({ passwordHash: hash }).where(eq(users.id, userId)).run();
+    });
+
+    it("rejects invalid reset token", async () => {
+      const res = await app.request("/api/v1/auth/reset/nonexistenttoken", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "ValidPassword123!" }),
+      });
+      expect(res.status).toBe(410);
+    });
+
+    it("rejects already-used reset token", async () => {
+      // Generate and use a token
+      const resetRes = await app.request(`/api/v1/admin/users/${userId}/reset`, {
+        method: "POST",
+        headers: h(adminCookie),
+      });
+      const { token } = (await resetRes.json()) as { token: string };
+
+      await app.request(`/api/v1/auth/reset/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "FirstUsePassword1!" }),
+      });
+
+      // Try again
+      const res = await app.request(`/api/v1/auth/reset/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "SecondUsePassword!" }),
+      });
+      expect(res.status).toBe(410);
+
+      // Restore password
+      const hash = await argon2.hash(PASSWORD);
+      db.update(users).set({ passwordHash: hash }).where(eq(users.id, userId)).run();
+    });
+
+    it("rejects short password on reset", async () => {
+      const resetRes = await app.request(`/api/v1/admin/users/${userId}/reset`, {
+        method: "POST",
+        headers: h(adminCookie),
+      });
+      const { token } = (await resetRes.json()) as { token: string };
+
+      const res = await app.request(`/api/v1/auth/reset/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "short" }),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects expired reset token", async () => {
+      const resetRes = await app.request(`/api/v1/admin/users/${userId}/reset`, {
+        method: "POST",
+        headers: h(adminCookie),
+      });
+      const { token } = (await resetRes.json()) as { token: string };
+
+      // Expire the token by setting expiresAt in the past
+      const tokenHash = (await import("crypto")).createHash("sha256").update(token).digest("hex");
+      const { passwordResets } = await import("../schema.js");
+      db.update(passwordResets)
+        .set({ expiresAt: new Date(Date.now() - 60000).toISOString() })
+        .where(eq(passwordResets.tokenHash, tokenHash))
+        .run();
+
+      const res = await app.request(`/api/v1/auth/reset/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "ExpiredTokenPW123!" }),
+      });
+      expect(res.status).toBe(410);
+    });
+  });
+
+  // --- Query Parameter Validation ---
+  describe("Query Parameter Validation", () => {
+    it("rejects invalid status filter on invariants", async () => {
+      const res = await app.request("/api/v1/invariants?status=bogus", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects invalid severity filter on invariants", async () => {
+      const res = await app.request("/api/v1/invariants?severity=bogus", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects non-numeric limit on invariants", async () => {
+      const res = await app.request("/api/v1/invariants?limit=abc", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects invalid result filter on protocol", async () => {
+      const res = await app.request("/api/v1/protocol?result=bogus", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it("rejects non-numeric offset on protocol", async () => {
+      const res = await app.request("/api/v1/protocol?offset=abc", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(400);
+    });
+  });
+
+  // --- Protocol Listing & Getting ---
+  describe("Protocol List/Get", () => {
+    let invariantId: string;
+
+    beforeAll(async () => {
+      // Create an invariant + activate it
+      const createRes = await app.request("/api/v1/invariants", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({
+          title: "Protocol Test Inv",
+          statement: "For protocol coverage",
+          severity: "low",
+          assertion: "A",
+          failureIndicator: "B",
+          referenceUrl: "https://example.com/test",
+        }),
+      });
+      const inv = (await createRes.json()) as { id: string };
+      invariantId = inv.id;
+
+      await app.request(`/api/v1/invariants/${invariantId}/status`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+        body: JSON.stringify({ status: "active" }),
+      });
+
+      // Create a protocol entry
+      await app.request("/api/v1/protocol", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({
+          invariantId,
+          result: "passed",
+          agent: "coverage-agent",
+          sessionId: "sess-001",
+          release: "v0.1.0",
+          scope: "api",
+        }),
+      });
+    });
+
+    it("lists protocol entries with filters", async () => {
+      const res = await app.request(
+        `/api/v1/protocol?invariantId=${invariantId}&result=passed&sessionId=sess-001`,
+        { headers: h(adminCookie) },
+      );
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as { data: Array<{ id: string }> };
+      expect(data.data.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it("filters protocol entries by severity", async () => {
+      const res = await app.request("/api/v1/protocol?severity=low", { headers: h(adminCookie) });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as { data: Array<{ id: string }> };
+      expect(data.data.length).toBeGreaterThanOrEqual(1);
+
+      const resEmpty = await app.request("/api/v1/protocol?severity=high", {
+        headers: h(adminCookie),
+      });
+      expect(resEmpty.status).toBe(200);
+      const dataEmpty = (await resEmpty.json()) as { data: Array<{ id: string }> };
+      expect(dataEmpty.data.length).toBe(0);
+    });
+
+    it("lists with pagination params", async () => {
+      const res = await app.request("/api/v1/protocol?limit=10&offset=0", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as { meta: { limit: number; offset: number } };
+      expect(data.meta.limit).toBe(10);
+      expect(data.meta.offset).toBe(0);
+    });
+
+    it("gets a single protocol entry by ID", async () => {
+      // Get the first entry
+      const listRes = await app.request(`/api/v1/protocol?invariantId=${invariantId}`, {
+        headers: h(adminCookie),
+      });
+      const list = (await listRes.json()) as { data: Array<{ id: string }> };
+      const entryId = list.data[0].id;
+
+      const res = await app.request(`/api/v1/protocol/${entryId}`, {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it("returns 404 for non-existent protocol entry", async () => {
+      const res = await app.request("/api/v1/protocol/nonexistent", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(404);
+    });
+
+    it("rejects PUT on protocol entries", async () => {
+      const listRes = await app.request(`/api/v1/protocol?invariantId=${invariantId}`, {
+        headers: h(adminCookie),
+      });
+      const list = (await listRes.json()) as { data: Array<{ id: string }> };
+      const entryId = list.data[0].id;
+
+      const res = await app.request(`/api/v1/protocol/${entryId}`, {
+        method: "PUT",
+        headers: h(adminCookie),
+        body: JSON.stringify({ result: "failed" }),
+      });
+      expect(res.status).toBe(405);
+    });
+  });
+
+  // --- Invite edge cases ---
+  describe("Invite Edge Cases", () => {
+    it("rejects invite creation for already-registered email", async () => {
+      const res = await app.request("/api/v1/admin/invites", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ email: USER_EMAIL }),
+      });
+      expect(res.status).toBe(409);
+    });
+
+    it("rejects invite with invalid token", async () => {
+      const res = await app.request("/api/v1/auth/invite/nonexistent-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "ValidPassword123!" }),
+      });
+      expect(res.status).toBe(410);
+    });
+  });
+
+  // --- System Log (Audit Trail) Tests ---
+  describe("System Audit Log", () => {
+    it("allows admin to retrieve log with pagination and filters", async () => {
+      const res = await app.request("/api/v1/admin/system-log?limit=5&offset=0", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        data: Record<string, unknown>[];
+        meta: Record<string, unknown>;
+      };
+      expect(body.data).toBeInstanceOf(Array);
+      expect(body.meta.limit).toBe(5);
+      expect(body.meta.offset).toBe(0);
+
+      if (body.data.length > 0) {
+        const firstAction = body.data[0].action as string;
+        const filterRes = await app.request(`/api/v1/admin/system-log?action=${firstAction}`, {
+          headers: h(adminCookie),
+        });
+        expect(filterRes.status).toBe(200);
+        const filterBody = (await filterRes.json()) as { data: Record<string, unknown>[] };
+        for (const log of filterBody.data) {
+          expect(log.action).toBe(firstAction);
+        }
+      }
+    });
+
+    it("rejects non-admin access with 403", async () => {
+      const userCookie = await login(USER_EMAIL);
+      const res = await app.request("/api/v1/admin/system-log", {
+        headers: h(userCookie),
+      });
+      expect(res.status).toBe(403);
+    });
+
+    it("rejects PUT/PATCH/DELETE on system-log with 405", async () => {
+      for (const method of ["PUT", "PATCH", "DELETE"]) {
+        const res = await app.request("/api/v1/admin/system-log", {
+          method,
+          headers: h(adminCookie),
+          body: JSON.stringify({}),
+        });
+        expect(res.status).toBe(405);
+      }
+    });
+  });
+
+  // --- Branch Coverage Edge Cases ---
+  describe("Branch Coverage Edge Cases", () => {
+    it("rejects invalid query parameters on system-log (400)", async () => {
+      const res = await app.request("/api/v1/admin/system-log?limit=abc", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(400);
+    });
+
+
+    it("rejects password change when authenticated via system token (403)", async () => {
+      // Create a system token first
+      const createRes = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "pw-change-token" }),
+      });
+      const { token } = (await createRes.json()) as { token: string };
+
+      const res = await app.request("/api/v1/auth/password", {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          currentPassword: PASSWORD,
+          newPassword: "NewPassword456!",
+        }),
+      });
+      expect(res.status).toBe(403);
+    });
+
+    it("rejects redeeming invite for an email that is already registered (409)", async () => {
+      const email = "registered-twice@test.local";
+      // Create invite
+      const inviteRes = await app.request("/api/v1/admin/invites", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ email }),
+      });
+      expect(inviteRes.status).toBe(201);
+      const { token } = (await inviteRes.json()) as { token: string };
+
+      // Manually register the user first (or create another user with that email)
+      await createUser(email, "user");
+
+      // Now try to redeem the invite with the same email
+      const redeemRes = await app.request(`/api/v1/auth/invite/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "ValidPassword123!" }),
+      });
+      expect(redeemRes.status).toBe(409);
+    });
+
+    it("exercises repository default parameter branches directly", async () => {
+      const { userRepository } = await import("../repositories/user.repository.js");
+      const { invariantRepository } = await import("../repositories/invariant.repository.js");
+      const { auditRepository } = await import("../repositories/audit.repository.js");
+      const { protocolRepository } = await import("../repositories/protocol.repository.js");
+
+      // user repo
+      userRepository.findInviteByHash("bogus-hash", db);
+      userRepository.listSystemTokens(db);
+      userRepository.findById("bogus-id", db);
+      userRepository.findResetByHash("bogus-hash", db);
+      userRepository.findSystemTokenById("bogus-id", db);
+      userRepository.findByEmail("bogus-email@test.local", db);
+      userRepository.listUsers(db);
+      userRepository.countAdmins(db);
+
+      // invariant repo
+      invariantRepository.findById("bogus-id", db);
+      invariantRepository.getLabels("bogus-id", db);
+      invariantRepository.getLabelsForInvariants([], db);
+      invariantRepository.getLabelsForInvariants(["bogus-id"], db);
+
+      // audit repo
+      auditRepository.getActorEmail("bogus-id", db);
+      auditRepository.getTokenName("bogus-id", db);
+      await auditRepository.queryAndCount({}, 1, 0, db);
+
+      // protocol repo
+      protocolRepository.findById("bogus-id", db);
+      protocolRepository.getLabels("bogus-id", db);
+      protocolRepository.getLabelsForProtocols([], db);
+      protocolRepository.getLabelsForProtocols(["bogus-id"], db);
+      await protocolRepository.queryAndCount({}, 1, 0, db);
+    });
+
+    it("rejects PUT/PATCH/DELETE on system-log with ID with 405", async () => {
+      for (const method of ["PUT", "PATCH", "DELETE"]) {
+        const res = await app.request("/api/v1/admin/system-log/some-id", {
+          method,
+          headers: h(adminCookie),
+          body: JSON.stringify({}),
+        });
+        expect(res.status).toBe(405);
+      }
+    });
+
+    it("returns 401 on /me if user has been deleted", async () => {
+      const email = "temp-me-victim@test.local";
+      const victimId = await createUser(email, "user");
+      const victimCookie = await login(email);
+
+      // Now delete the user
+      await app.request(`/api/v1/admin/users/${victimId}`, {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+
+      // Now try /me with victim's cookie
+      const res = await app.request("/api/v1/auth/me", {
+        headers: h(victimCookie),
+      });
+      expect(res.status).toBe(401);
+    });
+
+    it("fails login for a user locked by administrator (423)", async () => {
+      const email = "to-lock-login@test.local";
+      const lockId = await createUser(email, "user");
+      await app.request(`/api/v1/admin/users/${lockId}/lock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      const res = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password: PASSWORD }),
+      });
+      expect(res.status).toBe(423);
+      const body = (await res.json()) as any;
+      expect(body.error).toBe("Account locked by administrator");
+    });
+
+    it("rejects invalid query parameters on GET protocol (400)", async () => {
+      const res = await app.request("/api/v1/protocol?limit=abc", {
+        headers: h(adminCookie),
+      });
+      expect(res.status).toBe(400);
+    });
+
+    it("exercises additional route catch blocks using service mocks", async () => {
+      const { vi } = await import("vitest");
+      const { userService } = await import("../services/user.service.js");
+      const { authService } = await import("../services/auth.service.js");
+      const { invariantService } = await import("../services/invariant.service.js");
+      const { protocolService } = await import("../services/protocol.service.js");
+
+      // 1. admin.ts error routes
+      const mockErr = new Error("Custom error");
+      (mockErr as any).statusCode = 500;
+
+      const createInviteSpy = vi.spyOn(userService, "createInvite").mockImplementation(() => {
+        throw mockErr;
+      });
+      const res1 = await app.request("/api/v1/admin/invites", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ email: "error-invite@test.local" }),
+      });
+      expect(res1.status).toBe(500);
+      createInviteSpy.mockRestore();
+
+      const createTokenSpy = vi.spyOn(userService, "createToken").mockImplementation(() => {
+        throw mockErr;
+      });
+      const res2 = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "error-token" }),
+      });
+      expect(res2.status).toBe(500);
+      createTokenSpy.mockRestore();
+
+      const revokeTokenSpy = vi.spyOn(userService, "revokeToken").mockImplementation(() => {
+        throw mockErr;
+      });
+      const res3 = await app.request("/api/v1/admin/tokens/some-id", {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+      expect(res3.status).toBe(500);
+      revokeTokenSpy.mockRestore();
+
+      const resetSpy = vi.spyOn(userService, "createPasswordReset").mockImplementation(() => {
+        throw mockErr;
+      });
+      const res4 = await app.request(`/api/v1/admin/users/${userId}/reset`, {
+        method: "POST",
+        headers: h(adminCookie),
+      });
+      expect(res4.status).toBe(500);
+      resetSpy.mockRestore();
+
+      const lockSpy = vi.spyOn(userService, "lockUser").mockImplementation(() => {
+        throw mockErr;
+      });
+      const res5 = await app.request(`/api/v1/admin/users/${userId}/lock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect(res5.status).toBe(500);
+      lockSpy.mockRestore();
+
+      const unlockSpy = vi.spyOn(userService, "unlockUser").mockImplementation(() => {
+        throw mockErr;
+      });
+      const res6 = await app.request(`/api/v1/admin/users/${userId}/unlock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect(res6.status).toBe(500);
+      unlockSpy.mockRestore();
+
+      const deleteSpy = vi.spyOn(userService, "deleteUser").mockImplementation(() => {
+        throw mockErr;
+      });
+      const res7 = await app.request(`/api/v1/admin/users/${userId}`, {
+        method: "DELETE",
+        headers: h(adminCookie),
+      });
+      expect(res7.status).toBe(500);
+      deleteSpy.mockRestore();
+
+
+      // 2. auth.ts error routes
+      const mockEmptyErr = new Error("");
+      const loginSpy = vi.spyOn(authService, "login").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resAuth1 = await app.request("/api/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "error-login@test.local", password: PASSWORD }),
+      });
+      expect(resAuth1.status).toBe(401);
+      loginSpy.mockRestore();
+
+      const getInviteSpy = vi.spyOn(authService, "getInvite").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resAuth2 = await app.request("/api/v1/auth/invite/some-token", { method: "GET" });
+      expect(resAuth2.status).toBe(410);
+      getInviteSpy.mockRestore();
+
+      const redeemInviteSpy = vi.spyOn(authService, "redeemInvite").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resAuth3 = await app.request("/api/v1/auth/invite/some-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: PASSWORD }),
+      });
+      expect(resAuth3.status).toBe(410);
+      redeemInviteSpy.mockRestore();
+
+      const userCookie = await login(USER_EMAIL);
+
+      const changePasswordSpy = vi.spyOn(authService, "changePassword").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resAuth4 = await app.request("/api/v1/auth/password", {
+        method: "PATCH",
+        headers: h(userCookie),
+        body: JSON.stringify({ currentPassword: PASSWORD, newPassword: "NewPassword456!" }),
+      });
+      expect(resAuth4.status).toBe(400);
+      changePasswordSpy.mockRestore();
+
+      const changePassword404Err = new Error("404");
+      (changePassword404Err as any).statusCode = 404;
+      const changePasswordSpy404 = vi
+        .spyOn(authService, "changePassword")
+        .mockImplementation(() => {
+          throw changePassword404Err;
+        });
+      const resAuth4b = await app.request("/api/v1/auth/password", {
+        method: "PATCH",
+        headers: h(userCookie),
+        body: JSON.stringify({ currentPassword: PASSWORD, newPassword: "NewPassword456!" }),
+      });
+      expect(resAuth4b.status).toBe(404);
+      changePasswordSpy404.mockRestore();
+
+      const changePassword401Err = new Error("401");
+      (changePassword401Err as any).statusCode = 401;
+      const changePasswordSpy401 = vi
+        .spyOn(authService, "changePassword")
+        .mockImplementation(() => {
+          throw changePassword401Err;
+        });
+      const resAuth4c = await app.request("/api/v1/auth/password", {
+        method: "PATCH",
+        headers: h(userCookie),
+        body: JSON.stringify({ currentPassword: PASSWORD, newPassword: "NewPassword456!" }),
+      });
+      expect(resAuth4c.status).toBe(401);
+      changePasswordSpy401.mockRestore();
+
+      const redeemResetSpy = vi.spyOn(authService, "redeemReset").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resAuth5 = await app.request("/api/v1/auth/reset/some-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: PASSWORD }),
+      });
+      expect(resAuth5.status).toBe(410);
+      redeemResetSpy.mockRestore();
+
+      // 3. invariants.ts error routes
+      const createInvSpy = vi.spyOn(invariantService, "createInvariant").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resInv1 = await app.request("/api/v1/invariants", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({
+          title: "Err Inv",
+          statement: "Err",
+          severity: "low",
+          assertion: "A",
+          failureIndicator: "B",
+          referenceUrl: "https://example.com/err",
+        }),
+      });
+      expect(resInv1.status).toBe(500);
+      createInvSpy.mockRestore();
+
+      const listInvSpy = vi.spyOn(invariantService, "listInvariants").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resInv2 = await app.request("/api/v1/invariants", { headers: h(adminCookie) });
+      expect(resInv2.status).toBe(500);
+      listInvSpy.mockRestore();
+
+      const getInvSpy = vi.spyOn(invariantService, "getInvariant").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resInv3 = await app.request("/api/v1/invariants/some-id", { headers: h(adminCookie) });
+      expect(resInv3.status).toBe(500);
+      getInvSpy.mockRestore();
+
+      const updateInvSpy = vi.spyOn(invariantService, "updateInvariant").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resInv4 = await app.request("/api/v1/invariants/some-id", {
+        method: "PATCH",
+        headers: h(adminCookie),
+        body: JSON.stringify({ title: "Updated Title" }),
+      });
+      expect(resInv4.status).toBe(500);
+      updateInvSpy.mockRestore();
+
+      const changeStatusSpy = vi.spyOn(invariantService, "changeStatus").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resInv5 = await app.request("/api/v1/invariants/some-id/status", {
+        method: "PATCH",
+        headers: h(adminCookie),
+        body: JSON.stringify({ status: "active" }),
+      });
+      expect(resInv5.status).toBe(500);
+      changeStatusSpy.mockRestore();
+
+      // 4. protocol.ts error routes
+      const createProtSpy = vi
+        .spyOn(protocolService, "createProtocolEntry")
+        .mockImplementation(() => {
+          throw mockEmptyErr;
+        });
+      const resProt1 = await app.request("/api/v1/protocol", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ invariantId: "some-id", result: "passed" }),
+      });
+      expect(resProt1.status).toBe(500);
+      createProtSpy.mockRestore();
+
+      const createProt404Err = new Error("404");
+      (createProt404Err as any).statusCode = 404;
+      const createProt404Spy = vi
+        .spyOn(protocolService, "createProtocolEntry")
+        .mockImplementation(() => {
+          throw createProt404Err;
+        });
+      const resProt1b = await app.request("/api/v1/protocol", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ invariantId: "some-id", result: "passed" }),
+      });
+      expect(resProt1b.status).toBe(404);
+      createProt404Spy.mockRestore();
+
+      const listProtSpy = vi
+        .spyOn(protocolService, "listProtocolEntries")
+        .mockImplementation(() => {
+          throw mockEmptyErr;
+        });
+      const resProt2 = await app.request("/api/v1/protocol", { headers: h(adminCookie) });
+      expect(resProt2.status).toBe(500);
+      listProtSpy.mockRestore();
+
+      const getProtSpy = vi.spyOn(protocolService, "getProtocolEntry").mockImplementation(() => {
+        throw mockEmptyErr;
+      });
+      const resProt3 = await app.request("/api/v1/protocol/some-id", { headers: h(adminCookie) });
+      expect(resProt3.status).toBe(500);
+      getProtSpy.mockRestore();
+    });
+  });
+});

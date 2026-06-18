@@ -1,0 +1,7 @@
+.playwright-cli/
+.env
+.env.local
+
+analyses/*.DS_Store
+.DS_Store
+data/

@@ -1,0 +1,196 @@
+import { db } from "../db.js";
+import { invariants, invariantLabels } from "../schema.js";
+import { eq, and, or, like, lte, sql, inArray, desc } from "drizzle-orm";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type TxClient = typeof db | any;
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export interface InvariantFilters {
+  status?: "pending" | "active" | "inactive" | "archived";
+  severity?: "critical" | "high" | "medium" | "low";
+  lastResult?: "passed" | "failed" | "not-testable";
+  notTestedSinceDays?: number;
+  q?: string;
+  labelFilters?: Array<{ key: string; value: string }>;
+}
+
+export const invariantRepository = {
+  findById(id: string, tx: TxClient = db) {
+    return tx.select().from(invariants).where(eq(invariants.id, id)).get();
+  },
+
+  createInvariant(record: typeof invariants.$inferInsert, tx: TxClient = db) {
+    return tx.insert(invariants).values(record).run();
+  },
+
+  insertLabels(rows: Array<typeof invariantLabels.$inferInsert>, tx: TxClient = db) {
+    return tx.insert(invariantLabels).values(rows).run();
+  },
+
+  deleteLabels(invariantId: string, tx: TxClient = db) {
+    return tx.delete(invariantLabels).where(eq(invariantLabels.invariantId, invariantId)).run();
+  },
+
+  getLabels(invariantId: string, tx: TxClient = db) {
+    return tx
+      .select()
+      .from(invariantLabels)
+      .where(eq(invariantLabels.invariantId, invariantId))
+      .all();
+  },
+
+  getLabelsForInvariants(ids: string[], tx: TxClient = db) {
+    if (ids.length === 0) return [];
+    return tx.select().from(invariantLabels).where(inArray(invariantLabels.invariantId, ids)).all();
+  },
+
+  updateInvariant(id: string, values: Partial<typeof invariants.$inferInsert>, tx: TxClient = db) {
+    return tx.update(invariants).set(values).where(eq(invariants.id, id)).run();
+  },
+
+  updateStatus(
+    id: string,
+    status: "pending" | "active" | "inactive" | "archived",
+    updatedBy: string,
+    updatedAt: string,
+    tx: TxClient = db,
+  ) {
+    return tx
+      .update(invariants)
+      .set({ status, updatedBy, updatedAt })
+      .where(eq(invariants.id, id))
+      .run();
+  },
+
+  updateDenormalization(
+    id: string,
+    result: "passed" | "failed" | "not-testable",
+    now: string,
+    tx: TxClient = db,
+  ) {
+    const invUpdate: Record<string, string> = {
+      lastTestedAt: now,
+      lastResult: result,
+      updatedAt: now,
+    };
+    if (result === "passed") {
+      invUpdate.lastSuccessAt = now;
+    }
+    return tx.update(invariants).set(invUpdate).where(eq(invariants.id, id)).run();
+  },
+
+  anonymizeCreatedBy(userId: string, tx: TxClient = db) {
+    return tx
+      .update(invariants)
+      .set({ createdBy: "[deleted]" })
+      .where(eq(invariants.createdBy, userId))
+      .run();
+  },
+
+  anonymizeUpdatedBy(userId: string, tx: TxClient = db) {
+    return tx
+      .update(invariants)
+      .set({ updatedBy: "[deleted]" })
+      .where(eq(invariants.updatedBy, userId))
+      .run();
+  },
+
+  async queryAndCount(
+    filters: InvariantFilters,
+    limit: number,
+    offset: number,
+    tx: TxClient = db,
+  ): Promise<{ data: any[]; total: number }> {
+    const conditions = [];
+
+    if (filters.status) conditions.push(eq(invariants.status, filters.status));
+    if (filters.severity) conditions.push(eq(invariants.severity, filters.severity));
+    if (filters.lastResult) conditions.push(eq(invariants.lastResult, filters.lastResult));
+
+    if (filters.notTestedSinceDays) {
+      const cutoff = new Date(Date.now() - filters.notTestedSinceDays * 86400000).toISOString();
+      conditions.push(
+        or(lte(invariants.lastTestedAt, cutoff), sql`${invariants.lastTestedAt} IS NULL`),
+      );
+    }
+
+    if (filters.q) {
+      conditions.push(
+        or(like(invariants.title, `%${filters.q}%`), like(invariants.statement, `%${filters.q}%`)),
+      );
+    }
+
+    if (filters.labelFilters && filters.labelFilters.length > 0) {
+      const labelConditions = filters.labelFilters.map(
+        (lf) =>
+          sql`(${invariantLabels.key} = ${lf.key} AND ${invariantLabels.value} = ${lf.value})`,
+      );
+      const matchingIds = tx
+        .select({ invariantId: invariantLabels.invariantId })
+        .from(invariantLabels)
+        .where(or(...labelConditions))
+        .groupBy(invariantLabels.invariantId)
+        .having(
+          sql`COUNT(DISTINCT ${invariantLabels.key} || ':' || ${invariantLabels.value}) = ${filters.labelFilters.length}`,
+        )
+        .all()
+        .map((r: any) => r.invariantId);
+
+      if (matchingIds.length === 0) {
+        return { data: [], total: 0 };
+      }
+      conditions.push(inArray(invariants.id, matchingIds));
+    }
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+
+    // Total count
+    const countResult = tx
+      .select({ count: sql<number>`count(*)` })
+      .from(invariants)
+      .where(where)
+      .get();
+    const total = countResult?.count ?? 0;
+
+    // Sorting
+    let orderBy;
+    switch (filters.status) {
+      case "pending":
+        orderBy = [desc(invariants.createdAt)];
+        break;
+      case "active":
+        orderBy = [desc(invariants.lastTestedAt)];
+        break;
+      case "inactive":
+      case "archived":
+        orderBy = [desc(invariants.updatedAt)];
+        break;
+      default:
+        orderBy = [desc(invariants.createdAt)];
+    }
+
+    const results = tx
+      .select({
+        id: invariants.id,
+        title: invariants.title,
+        statement: invariants.statement,
+        status: invariants.status,
+        severity: invariants.severity,
+        lastTestedAt: invariants.lastTestedAt,
+        lastResult: invariants.lastResult,
+        lastSuccessAt: invariants.lastSuccessAt,
+        createdBy: invariants.createdBy,
+        createdAt: invariants.createdAt,
+        updatedAt: invariants.updatedAt,
+      })
+      .from(invariants)
+      .where(where)
+      .orderBy(...orderBy)
+      .limit(limit)
+      .offset(offset)
+      .all();
+
+    return { data: results, total };
+  },
+};

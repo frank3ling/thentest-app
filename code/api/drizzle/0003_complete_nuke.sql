@@ -1,0 +1,1 @@
+ALTER TABLE `invariants` DROP COLUMN `origin`;

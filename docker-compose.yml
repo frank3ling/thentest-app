@@ -1,0 +1,16 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: thentest-app
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    # Optional environment variables. 
+    # If not set, JWT_SECRET and ADMIN_EMAIL fallback to auto-generation/setup placeholders.
+    # environment:
+    #   - JWT_SECRET=change_me_to_something_secure_with_at_least_32_chars
+    #   - ADMIN_EMAIL=admin@example.com

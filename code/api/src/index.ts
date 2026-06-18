@@ -1,0 +1,127 @@
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import { logger } from "hono/logger";
+import { cors } from "hono/cors";
+import invariantRoutes from "./routes/invariants.js";
+import protocolRoutes from "./routes/protocol.js";
+import mcpRoutes from "./routes/mcp.js";
+import authRoutes from "./routes/auth.js";
+import adminRoutes from "./routes/admin.js";
+import { authMiddleware } from "./middleware/auth.js";
+import { bootstrap } from "./auth.js";
+import { openApiDocument } from "./openapi.js";
+import { db } from "./db.js";
+import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import fs from "node:fs";
+import path from "node:path";
+
+export const app = new Hono();
+
+app.use("*", logger());
+
+// Configure CORS policy (F-API-081)
+app.use(
+  "/api/*",
+  cors({
+    origin: (origin) => {
+      const allowed = process.env.CORS_ORIGIN;
+      if (!allowed) return undefined;
+      if (allowed === "*" || allowed === origin) return origin;
+      return allowed;
+    },
+    credentials: true,
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: ["Content-Type", "Authorization", "Cookie"],
+    exposeHeaders: ["Content-Length", "Retry-After"],
+  }),
+);
+
+app.onError((err, c) => {
+  if (err instanceof SyntaxError) {
+    return c.json({ error: "Invalid JSON payload" }, 400);
+  }
+  console.error("[error]", err);
+  return c.json({ error: "Internal Server Error" }, 500);
+});
+
+// Security headers (ZAP WARN-10021, WARN-90004, Clickjacking, CSP, HSTS)
+app.use("*", async (c, next) => {
+  await next();
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("Cross-Origin-Resource-Policy", "same-origin");
+  c.header("X-Frame-Options", "DENY");
+  c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  c.header(
+    "Content-Security-Policy",
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none';",
+  );
+});
+
+// Public routes
+app.get("/api/v1/health", (c) => {
+  return c.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+app.get("/api/v1/openapi.json", (c) => {
+  return c.json(openApiDocument);
+});
+app.route("/api/v1/auth", authRoutes);
+
+// Protected routes
+app.use("/api/v1/invariants", authMiddleware);
+app.use("/api/v1/invariants/*", authMiddleware);
+app.use("/api/v1/protocol", authMiddleware);
+app.use("/api/v1/protocol/*", authMiddleware);
+app.use("/api/v1/admin", authMiddleware);
+app.use("/api/v1/admin/*", authMiddleware);
+
+app.route("/api/v1/invariants", invariantRoutes);
+app.route("/api/v1/protocol", protocolRoutes);
+app.route("/api/v1/admin", adminRoutes);
+app.route("/mcp", mcpRoutes);
+
+// Serve static assets from public folder if it exists
+const publicDir = path.resolve("./public");
+if (fs.existsSync(publicDir)) {
+  console.log(`[server] Serving static files from ${publicDir}`);
+  app.use("/*", serveStatic({ root: "./public" }));
+
+  // SPA fallback: Serve index.html for any GET request with Accept: text/html (non-API)
+  app.get("*", (c, next) => {
+    const accept = c.req.header("Accept") || "";
+    const isApiRequest = c.req.path.startsWith("/api/") || c.req.path.startsWith("/mcp");
+    if (!isApiRequest && accept.includes("text/html")) {
+      const htmlPath = path.join(publicDir, "index.html");
+      if (fs.existsSync(htmlPath)) {
+        return c.html(fs.readFileSync(htmlPath, "utf-8"));
+      }
+    }
+    return next();
+  });
+}
+
+const port = Number(process.env.API_PORT) || 3000;
+
+async function start(): Promise<void> {
+  // Run migrations in production
+  if (process.env.NODE_ENV === "production") {
+    console.log("[db] Running database migrations...");
+    try {
+      migrate(db, { migrationsFolder: "./drizzle" });
+      console.log("[db] Migrations completed successfully");
+    } catch (err) {
+      console.error("[db] Migration failed:", err);
+      process.exit(1);
+    }
+  }
+
+  await bootstrap();
+
+  serve({ fetch: app.fetch, port }, (info) => {
+    console.log(`Server running on http://localhost:${info.port}`);
+  });
+}
+
+if (process.env.NODE_ENV !== "test") {
+  start();
+}
