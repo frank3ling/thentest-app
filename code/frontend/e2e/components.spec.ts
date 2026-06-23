@@ -7,7 +7,7 @@ test.describe('UI Component Library (Storybook Light)', () => {
     await page.fill('#email', 'admin@test.local')
     await page.fill('#password', 'testtesttest')
     await page.click('button[type="submit"]')
-    await expect(page.locator('h1')).toHaveText('System Dashboard')
+    await expect(page.locator('h1')).toHaveText('Dashboard')
     
     // Navigate to Playground
     await page.goto('/playground')
@@ -22,6 +22,7 @@ test.describe('UI Component Library (Storybook Light)', () => {
     await expect(page.locator('#section-banners')).toBeVisible()
     await expect(page.locator('#section-modal')).toBeVisible()
     await expect(page.locator('#section-tables')).toBeVisible()
+    await expect(page.locator('#section-pagination')).toBeVisible()
 
     // Verify Panels are rendered
     const panels = page.locator('#section-panel .panel')

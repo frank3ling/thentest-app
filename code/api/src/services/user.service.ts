@@ -214,6 +214,4 @@ export const userService = {
       auditService.logEvent(tx, auth, "user.deleted", user.id, user.email);
     });
   },
-
-
 };

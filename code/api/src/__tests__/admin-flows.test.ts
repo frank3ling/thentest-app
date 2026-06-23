@@ -249,7 +249,6 @@ describe("Admin & Auth Flows", () => {
       expect(res.status).toBe(404);
     });
 
-
     it("deletes user and anonymizes references", async () => {
       const victimId = await createUser("to-delete@test.local", "user");
 
@@ -715,7 +714,6 @@ describe("Admin & Auth Flows", () => {
       expect(res.status).toBe(400);
     });
 
-
     it("rejects password change when authenticated via system token (403)", async () => {
       // Create a system token first
       const createRes = await app.request("/api/v1/admin/tokens", {
@@ -932,7 +930,6 @@ describe("Admin & Auth Flows", () => {
       });
       expect(res7.status).toBe(500);
       deleteSpy.mockRestore();
-
 
       // 2. auth.ts error routes
       const mockEmptyErr = new Error("");

@@ -327,8 +327,6 @@ describe("Auth Error Messages", () => {
     });
   });
 
-
-
   // --- Verify Invite Token & Bootstrap Email Override ---
 
   describe("GET /api/v1/auth/invite/:token and bootstrap email override", () => {

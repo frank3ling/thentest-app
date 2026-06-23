@@ -223,7 +223,7 @@
                         </span>
                       </td>
                       <td class="col-severity">
-                        <span class="severity-badge severity-{inv.severity}">{inv.severity}</span>
+                        <SeverityBadge severity={inv.severity} />
                       </td>
                       <td class="col-invariant">
                         <div class="inv-title">{inv.title}</div>
@@ -370,41 +370,7 @@
     width: 320px;
   }
 
-  /* Severity badges matching ProtocolList.svelte style */
-  .severity-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px 2px 7px;
-    border-radius: 3px;
-    border-left: 3px solid currentColor;
-    background: var(--color-surface);
-    color: var(--color-text);
-  }
-
-  .severity-critical {
-    border-left-color: #dc2626;
-    background: rgba(220, 38, 38, 0.12);
-    color: #fca5a5;
-  }
-
-  .severity-high {
-    border-left-color: #ea580c;
-    background: rgba(234, 88, 12, 0.15);
-    color: #fed7aa;
-  }
-
-  .severity-medium {
-    border-left-color: #ca8a04;
-    background: rgba(202, 138, 4, 0.15);
-    color: #fef08a;
-  }
-
-  .severity-low {
-    border-left-color: #a1a1aa;
-    background: rgba(161, 161, 170, 0.12);
-    color: #e4e4e7;
-  }
+  /* Severity badge styling is managed by SeverityBadge.svelte */
 
   .summary-preview {
     font-size: var(--font-size-xs);

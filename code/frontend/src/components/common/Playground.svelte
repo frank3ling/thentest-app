@@ -11,6 +11,10 @@
   import StatusBadge from './StatusBadge.svelte'
   import AttachmentCard from './AttachmentCard.svelte'
   import KpiCard from './KpiCard.svelte'
+  import Pagination from './Pagination.svelte'
+
+  // Pagination state
+  let playgroundPage = $state(1)
 
   // Filter state
   let filterVal = $state('')
@@ -343,6 +347,23 @@
             {copyAriaLive}
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- Pagination Section -->
+    <section class="playground-section" id="section-pagination">
+      <h2>11. Pagination (<code class="code-ref">global.css</code>)</h2>
+      <p class="subtitle" style="margin-bottom: var(--space-4);">
+        Standardisiertes, zentriertes Paginations-Layout unter Verwendung der standardmäßigen Button-Komponenten und stabiler Text-Breite.
+      </p>
+      <div class="demo-box" style="max-width: 100%;">
+        <Pagination
+          page={playgroundPage}
+          totalPages={4}
+          total={85}
+          unit="items"
+          onchange={(p) => playgroundPage = p}
+        />
       </div>
     </section>
   </div>

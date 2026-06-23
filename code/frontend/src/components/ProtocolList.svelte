@@ -7,6 +7,8 @@
   import FilterBar from './common/FilterBar.svelte'
   import FilterSelect from './common/FilterSelect.svelte'
   import Button from './common/Button.svelte'
+  import Pagination from './common/Pagination.svelte'
+  import SeverityBadge from './common/SeverityBadge.svelte'
 
   interface Props {
     invariantId?: string
@@ -47,7 +49,7 @@
   let invariants = $state<Record<string, Invariant>>({})
   let total = $state(0)
   let page = $state(1)
-  let limit = $state(50)
+  let limit = $state(25)
   let totalPages = $state(1)
   let loading = $state(true)
   let error = $state('')
@@ -232,17 +234,7 @@
     page = 1
   }
 
-  function handlePrev() {
-    if (page > 1) {
-      page -= 1
-    }
-  }
-
-  function handleNext() {
-    if (page < totalPages) {
-      page += 1
-    }
-  }
+  // page navigation is now handled by the Pagination component
 
   // Effect to automatically run loadData on filter/page changes
   $effect(() => {
@@ -282,15 +274,7 @@
     return '△'
   }
 
-  function severityLabel(s: string): string {
-    const map: Record<string, string> = {
-      critical: 'Critical',
-      high: 'High',
-      medium: 'Medium',
-      low: 'Low',
-    }
-    return map[s] || s
-  }
+  // severity label formatting is now handled inside SeverityBadge.svelte
 
   function summaryPreview(summary: string | null): string {
     if (!summary) return ''
@@ -439,7 +423,7 @@
       </table>
     </div>
   {:else if entries.length === 0}
-    <p class="muted">No verification checks found matching the selected filters.</p>
+    <p class="empty-state">No verification checks found matching the selected filters.</p>
   {:else}
     <div class="table-wrapper">
       <table aria-label="Verification Protocol Log">
@@ -469,9 +453,7 @@
               </td>
               <td class="col-severity">
                 {#if invariants[entry.invariantId]}
-                  <span class="severity-badge severity-{invariants[entry.invariantId].severity}">
-                    {severityLabel(invariants[entry.invariantId].severity)}
-                  </span>
+                  <SeverityBadge severity={invariants[entry.invariantId].severity} />
                 {:else}
                   <span class="muted">—</span>
                 {/if}
@@ -512,18 +494,23 @@
     </div>
 
     <!-- Pagination -->
-    {#if totalPages > 1}
-      <div class="pagination">
-        <button class="btn btn-secondary" onclick={handlePrev} disabled={page === 1}>Previous</button>
-        <span class="page-info">Page {page} of {totalPages} ({total} runs)</span>
-        <button class="btn btn-secondary" onclick={handleNext} disabled={page === totalPages}>Next</button>
-      </div>
-    {/if}
+    <Pagination
+      page={page}
+      totalPages={totalPages}
+      total={total}
+      unit="runs"
+      scrollTargetSelector=".protocol-container"
+      onchange={(p) => page = p}
+    />
   {/if}
 </div>
 
 
 <style>
+  td {
+    vertical-align: top;
+  }
+
   .protocol-container {
     max-width: 1280px;
     margin: 0 auto;
@@ -572,7 +559,7 @@
     font-weight: 500;
   }
 
-  .muted {
+  .empty-state {
     color: var(--color-text-muted);
     font-size: var(--font-size-sm);
     text-align: center;
@@ -612,41 +599,7 @@
     width: 320px;
   }
 
-  /* Severity badges */
-  .severity-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px 2px 7px;
-    border-radius: 3px;
-    border-left: 3px solid currentColor;
-    background: var(--color-surface);
-    color: var(--color-text);
-  }
-
-  .severity-critical {
-    border-left-color: #dc2626;
-    background: rgba(220, 38, 38, 0.12);
-    color: #fca5a5;
-  }
-
-  .severity-high {
-    border-left-color: #ea580c;
-    background: rgba(234, 88, 12, 0.15);
-    color: #fed7aa;
-  }
-
-  .severity-medium {
-    border-left-color: #ca8a04;
-    background: rgba(202, 138, 4, 0.15);
-    color: #fef08a;
-  }
-
-  .severity-low {
-    border-left-color: #a1a1aa;
-    background: rgba(161, 161, 170, 0.12);
-    color: #e4e4e7;
-  }
+  /* Severity badges styling is now managed by SeverityBadge.svelte */
 
   .summary-preview {
     font-size: var(--font-size-xs);
@@ -743,25 +696,7 @@
     cursor: default;
   }
 
-  .pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-4);
-    margin-top: var(--space-6);
-  }
-  .pagination .btn {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 10px 20px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .page-info {
-    font-size: var(--font-size-sm);
-    color: var(--color-text-muted);
-  }
+
 
 
 

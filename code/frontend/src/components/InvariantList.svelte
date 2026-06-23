@@ -7,6 +7,8 @@
   import FilterBar from './common/FilterBar.svelte'
   import FilterSelect from './common/FilterSelect.svelte'
   import Button from './common/Button.svelte'
+  import Pagination from './common/Pagination.svelte'
+  import SeverityBadge from './common/SeverityBadge.svelte'
 
   interface Props {
     status: InvariantStatus
@@ -20,12 +22,12 @@
   const showFilters = $derived(status === 'active' || status === 'inactive')
 
   let invariants = $state<Invariant[]>([])
-  let meta = $state<PaginationMeta>({ total: 0, limit: 50, offset: 0, page: 1, totalPages: 1 })
+  let meta = $state<PaginationMeta>({ total: 0, limit: 25, offset: 0, page: 1, totalPages: 1 })
   let loading = $state(true)
   let error = $state('')
   let lastSeenAt = $state<string | null>(null)
   let currentPage = $state(1)
-  let limit = $state(50)
+  let limit = $state(25)
 
   // Filters
   let filterSeverity = $state('')
@@ -128,30 +130,9 @@
     loadData(status, 1, {})
   }
 
-  function goToPage(page: number) {
-    currentPage = page
-    loadData(status, page, buildFilters())
-    // Scroll to top of list
-    document.querySelector('.list-container')?.scrollIntoView({ behavior: 'smooth' })
-  }
-
   function isNew(inv: Invariant): boolean {
     if (!lastSeenAt) return false
     return inv.createdAt > lastSeenAt
-  }
-
-
-
-
-
-  function severityLabel(s: string): string {
-    const map: Record<string, string> = {
-      critical: 'Critical',
-      high: 'High',
-      medium: 'Medium',
-      low: 'Low',
-    }
-    return map[s] || s
   }
 
   function resultIcon(r: string): string {
@@ -343,7 +324,7 @@
                 <td class="col-archived muted">{formatRelativeTime(inv.updatedAt)}</td>
               {/if}
               <td class="col-severity">
-                <span class="severity-badge severity-{inv.severity}">{severityLabel(inv.severity)}</span>
+                <SeverityBadge severity={inv.severity} />
               </td>
               <td class="col-title">
                 {#if isNew(inv)}
@@ -382,49 +363,14 @@
       <p class="empty">No invariants match the current filters.</p>
     {/if}
 
-    <div class="pagination-controls">
-      <div class="limit-selector">
-        <label for="limit-select">Show:</label>
-        <select id="limit-select" value={limit} onchange={(e) => { limit = Number(e.currentTarget.value); currentPage = 1; loadData(status, 1, buildFilters()) }}>
-          <option value={10}>10</option>
-          <option value={25}>25</option>
-          <option value={50}>50</option>
-          <option value={100}>100</option>
-        </select>
-      </div>
-      {#if meta.totalPages > 1}
-        <div class="pagination">
-          <button
-            class="page-btn"
-            disabled={currentPage <= 1}
-            onclick={() => goToPage(currentPage - 1)}
-          >← Prev</button>
-          <span class="page-info">{currentPage} / {meta.totalPages} · {meta.total} items</span>
-          <button
-            class="page-btn"
-            disabled={currentPage >= meta.totalPages}
-            onclick={() => goToPage(currentPage + 1)}
-          >Next →</button>
-
-          <div class="page-jump">
-            <label for="jump-page">Go to:</label>
-            <input 
-              id="jump-page"
-              type="number"
-              min={1}
-              max={meta.totalPages}
-              value={currentPage}
-              onchange={(e) => {
-                const val = Number(e.currentTarget.value);
-                if (val >= 1 && val <= meta.totalPages) {
-                  goToPage(val);
-                }
-              }}
-            />
-          </div>
-        </div>
-      {/if}
-    </div>
+    <Pagination
+      page={currentPage}
+      totalPages={meta.totalPages}
+      total={meta.total}
+      unit="items"
+      scrollTargetSelector=".list-container"
+      onchange={(p) => { currentPage = p; loadData(status, p, buildFilters()) }}
+    />
   {/if}
 </div>
 
@@ -486,41 +432,7 @@
     width: 80px;
   }
 
-  /* Severity badges */
-  .severity-badge {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 2px 8px 2px 7px;
-    border-radius: 3px;
-    border-left: 3px solid currentColor;
-    background: var(--color-surface);
-    color: var(--color-text);
-  }
-
-  .severity-critical {
-    border-left-color: #dc2626;
-    background: rgba(220, 38, 38, 0.12);
-    color: #fca5a5;
-  }
-
-  .severity-high {
-    border-left-color: #ea580c;
-    background: rgba(234, 88, 12, 0.15);
-    color: #fed7aa;
-  }
-
-  .severity-medium {
-    border-left-color: #ca8a04;
-    background: rgba(202, 138, 4, 0.15);
-    color: #fef08a;
-  }
-
-  .severity-low {
-    border-left-color: #a1a1aa;
-    background: rgba(161, 161, 170, 0.12);
-    color: #e4e4e7;
-  }
+  /* Severity badges styling is now managed by SeverityBadge.svelte */
 
   /* Labels */
   .col-labels {
@@ -617,111 +529,7 @@
   }
 
   /* Pagination */
-  .pagination {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-3);
-    padding: var(--space-4) 0;
-  }
 
-  .page-btn {
-    background: transparent;
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    padding: 10px 20px;
-    min-height: 44px;
-    min-width: 44px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: var(--radius);
-    font-size: var(--font-size-sm);
-    font-weight: 500;
-    cursor: pointer;
-    transition: border-color 150ms ease, color 150ms ease;
-  }
-
-  .page-btn:hover:not(:disabled) {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
-  }
-
-  .page-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-
-  .page-info {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-sm);
-    min-width: 60px;
-    text-align: center;
-  }
-
-  .pagination-controls {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    margin-top: var(--space-6);
-    flex-wrap: wrap;
-  }
-
-  .limit-selector {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
-    color: var(--color-text-muted);
-  }
-
-  .limit-selector select {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    border-radius: var(--radius);
-    padding: var(--space-1) var(--space-3);
-    font-size: var(--font-size-sm);
-    outline: none;
-    cursor: pointer;
-  }
-
-  .limit-selector select:focus {
-    border-color: var(--color-primary);
-  }
-
-  .pagination {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    flex-wrap: wrap;
-  }
-
-  .page-jump {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
-    color: var(--color-text-muted);
-    margin-left: var(--space-4);
-  }
-
-  .page-jump input {
-    width: 60px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text);
-    border-radius: var(--radius);
-    padding: var(--space-1) var(--space-2);
-    font-size: var(--font-size-sm);
-    text-align: center;
-    outline: none;
-  }
-
-  .page-jump input:focus {
-    border-color: var(--color-primary);
-  }
 
 
 

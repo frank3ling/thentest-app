@@ -7,7 +7,7 @@ test.describe('Protocol Navigation and Details', () => {
     await page.fill('#email', 'admin@test.local')
     await page.fill('#password', 'testtesttest')
     await page.click('button[type="submit"]')
-    await expect(page.locator('h1')).toHaveText('System Dashboard')
+    await expect(page.locator('h1')).toHaveText('Dashboard')
   })
 
   test('should navigate to protocol list, click an entry, and return using back button', async ({ page }) => {

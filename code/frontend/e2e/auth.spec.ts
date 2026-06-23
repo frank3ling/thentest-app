@@ -31,7 +31,7 @@ test.describe('Authentication Flow', () => {
     await page.click('button[type="submit"]')
     
     // Wait for the page title/heading to transition to "System Dashboard" (indicates successful login)
-    await expect(page.locator('h1')).toHaveText('System Dashboard')
+    await expect(page.locator('h1')).toHaveText('Dashboard')
     
     // The URL should be / or /dashboard
     expect(page.url()).toMatch(/.*\/(dashboard)?$/)

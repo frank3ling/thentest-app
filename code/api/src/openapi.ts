@@ -721,8 +721,6 @@ registry.registerPath({
   },
 });
 
-
-
 const SystemLogEntry = z
   .object({
     id: z.string().uuid(),

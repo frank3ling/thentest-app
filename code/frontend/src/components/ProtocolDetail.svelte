@@ -143,7 +143,7 @@
       <aside class="sidebar">
         <!-- Verification Run Status Card -->
         <section class="sidebar-section run-status-card">
-          <h2>Verification Status</h2>
+          <h2>Verification</h2>
           <div class="run-status-content">
             <ResultBadge result={protocol.result} />
           </div>

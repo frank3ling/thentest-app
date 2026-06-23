@@ -256,8 +256,26 @@
         </section>
       </div>
 
-      <!-- Right Column: Sidebar (Actions, Test Status, Meta, Labels) -->
+      <!-- Right Column: Sidebar (Verification, Actions, Meta, Labels) -->
       <aside class="sidebar">
+        <!-- Verification Run Status Card -->
+        {#if invariant.lastResult}
+          <section class="sidebar-section run-status-card">
+            <h2>Verification</h2>
+            <div class="run-status-content">
+              <ResultBadge result={invariant.lastResult} />
+              <div class="run-meta-simple">
+                {#if invariant.lastTestedAt}
+                  <span>Last test: {formatDateTime(invariant.lastTestedAt)}</span>
+                {/if}
+                {#if invariant.lastResult === 'failed' && invariant.lastSuccessAt}
+                  <span class="last-success-alert">Last success: {formatDateTime(invariant.lastSuccessAt)}</span>
+                {/if}
+              </div>
+            </div>
+          </section>
+        {/if}
+
         <!-- Actions Card -->
         <section class="sidebar-section actions-card">
           <h2>Actions</h2>
@@ -281,24 +299,6 @@
             {/if}
           </div>
         </section>
-
-        <!-- Verification Run Status Card -->
-        {#if invariant.lastResult}
-          <section class="sidebar-section run-status-card">
-            <h2>Verification</h2>
-            <div class="run-status-content">
-              <ResultBadge result={invariant.lastResult} />
-              <div class="run-meta-simple">
-                {#if invariant.lastTestedAt}
-                  <span>Last test: {formatDateTime(invariant.lastTestedAt)}</span>
-                {/if}
-                {#if invariant.lastResult === 'failed' && invariant.lastSuccessAt}
-                  <span class="last-success-alert">Last success: {formatDateTime(invariant.lastSuccessAt)}</span>
-                {/if}
-              </div>
-            </div>
-          </section>
-        {/if}
 
         <!-- Labels Card -->
         {#if invariant.labels && Object.keys(invariant.labels).length > 0}

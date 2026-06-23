@@ -7,7 +7,7 @@ test.describe('Invariant Lifecycle Flow', () => {
     await page.fill('#email', 'admin@test.local')
     await page.fill('#password', 'testtesttest')
     await page.click('button[type="submit"]')
-    await expect(page.locator('h1')).toHaveText('System Dashboard')
+    await expect(page.locator('h1')).toHaveText('Dashboard')
   })
 
   test('should create, activate, edit, and archive an invariant', async ({ page }) => {
