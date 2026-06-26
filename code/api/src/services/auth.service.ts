@@ -3,7 +3,7 @@ import * as argon2 from "argon2";
 import { SignJWT } from "jose";
 import { getJwtSecret } from "../auth.js";
 import { createHash, randomUUID } from "crypto";
-import { db } from "../db.js";
+import { db } from "../persistence/db.js";
 import { auditService } from "./audit.service.js";
 
 const DUMMY_HASH =
@@ -11,7 +11,7 @@ const DUMMY_HASH =
 
 export const authService = {
   async login(email: string, password: string) {
-    const user = userRepository.findByEmail(email);
+    const user = await userRepository.findByEmail(email);
 
     if (!user) {
       // Constant-time: run argon2 verify against dummy hash to prevent timing enumeration (INV-AUTH-010)
@@ -53,12 +53,12 @@ export const authService = {
         updates.status = "locked";
         updates.lockedUntil = new Date(now + 15 * 60 * 1000).toISOString();
       }
-      userRepository.updateUser(user.id, updates);
+      await userRepository.updateUser(user.id, updates);
       throw new Error("Invalid credentials");
     }
 
     // Success — reset attempts, set lastLogin, reset lock if it was expired
-    userRepository.updateUser(user.id, {
+    await userRepository.updateUser(user.id, {
       status: "active",
       failedLoginAttempts: 0,
       failedLoginWindowStart: null,
@@ -79,9 +79,9 @@ export const authService = {
     };
   },
 
-  getInvite(token: string) {
+  async getInvite(token: string) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const invite = userRepository.findInviteByHash(tokenHash);
+    const invite = await userRepository.findInviteByHash(tokenHash);
 
     if (!invite) {
       throw new Error("Invalid invite");
@@ -101,7 +101,7 @@ export const authService = {
 
   async redeemInvite(token: string, password: string, emailOverride?: string) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const invite = userRepository.findInviteByHash(tokenHash);
+    const invite = await userRepository.findInviteByHash(tokenHash);
 
     if (!invite) {
       throw new Error("Invalid invite");
@@ -119,7 +119,7 @@ export const authService = {
       targetEmail = emailOverride;
     }
 
-    const existing = userRepository.findByEmail(targetEmail);
+    const existing = await userRepository.findByEmail(targetEmail);
     if (existing) {
       const error = new Error("Email already registered") as any;
       error.statusCode = 409;
@@ -133,8 +133,8 @@ export const authService = {
     const rolesEnabled = process.env.ROLES_ENABLED === "true";
     const role = isBootstrap || !rolesEnabled ? "admin" : "user";
 
-    db.transaction((tx) => {
-      userRepository.createUser(
+    await db.transaction(async (tx) => {
+      await userRepository.createUser(
         {
           id: userId,
           email: targetEmail,
@@ -148,14 +148,14 @@ export const authService = {
         tx,
       );
 
-      userRepository.markInviteUsed(invite.id, now, tx);
+      await userRepository.markInviteUsed(invite.id, now, tx);
     });
 
     return { id: userId, email: targetEmail, role };
   },
 
   async changePassword(userId: string, current: string, newPass: string, auth?: any) {
-    const user = userRepository.findById(userId);
+    const user = await userRepository.findById(userId);
     if (!user) {
       const error = new Error("User not found") as any;
       error.statusCode = 404;
@@ -170,17 +170,17 @@ export const authService = {
     }
 
     const passwordHash = await argon2.hash(newPass);
-    db.transaction((tx) => {
-      userRepository.updateUser(user.id, { passwordHash }, tx);
+    await db.transaction(async (tx) => {
+      await userRepository.updateUser(user.id, { passwordHash }, tx);
       if (auth) {
-        auditService.logEvent(tx, auth, "user.password-changed", user.id, user.email);
+        await auditService.logEvent(tx, auth, "user.password-changed", user.id, user.email);
       }
     });
   },
 
   async redeemReset(token: string, password: string, ipAddress: string | null = null) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const reset = userRepository.findResetByHash(tokenHash);
+    const reset = await userRepository.findResetByHash(tokenHash);
 
     if (!reset) {
       throw new Error("Invalid reset token");
@@ -192,15 +192,15 @@ export const authService = {
       throw new Error("Reset token expired");
     }
 
-    const user = userRepository.findById(reset.userId);
+    const user = await userRepository.findById(reset.userId);
     const email = user ? user.email : "unknown";
 
     const passwordHash = await argon2.hash(password);
     const now = new Date().toISOString();
 
-    db.transaction((tx) => {
-      userRepository.updateUser(reset.userId, { passwordHash }, tx);
-      userRepository.markResetUsed(reset.id, now, tx);
+    await db.transaction(async (tx) => {
+      await userRepository.updateUser(reset.userId, { passwordHash }, tx);
+      await userRepository.markResetUsed(reset.id, now, tx);
 
       const mockAuth = {
         userId: reset.userId,
@@ -208,13 +208,19 @@ export const authService = {
         source: "human",
         ipAddress,
       };
-      auditService.logEvent(tx, mockAuth, "user.password-reset-redeemed", reset.userId, email);
+      await auditService.logEvent(
+        tx,
+        mockAuth,
+        "user.password-reset-redeemed",
+        reset.userId,
+        email,
+      );
     });
   },
 
-  getReset(token: string) {
+  async getReset(token: string) {
     const tokenHash = createHash("sha256").update(token).digest("hex");
-    const reset = userRepository.findResetByHash(tokenHash);
+    const reset = await userRepository.findResetByHash(tokenHash);
 
     if (!reset) {
       throw new Error("Invalid reset token");
@@ -226,7 +232,7 @@ export const authService = {
       throw new Error("Reset token expired");
     }
 
-    const user = userRepository.findById(reset.userId);
+    const user = await userRepository.findById(reset.userId);
     if (!user) {
       throw new Error("User not found");
     }

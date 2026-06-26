@@ -2,10 +2,10 @@ import { userRepository } from "../repositories/user.repository.js";
 import { invariantRepository } from "../repositories/invariant.repository.js";
 import { protocolRepository } from "../repositories/protocol.repository.js";
 import { auditService } from "./audit.service.js";
-import { db } from "../db.js";
+import { db } from "../persistence/db.js";
 import { randomUUID, randomBytes, createHash } from "crypto";
 import { eq, and, isNull } from "drizzle-orm";
-import { invites, passwordResets } from "../schema.js";
+import { invites, passwordResets } from "../persistence/tables.js";
 
 export const userService = {
   listUsers() {
@@ -13,7 +13,7 @@ export const userService = {
   },
 
   async createInvite(email: string, auth: { userId: string; type: string; source: string }) {
-    const existing = userRepository.findByEmail(email);
+    const existing = await userRepository.findByEmail(email);
     if (existing) {
       const error = new Error("Email already registered") as any;
       error.statusCode = 409;
@@ -26,13 +26,13 @@ export const userService = {
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
     const id = randomUUID();
 
-    db.transaction((tx) => {
-      tx.update(invites)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(invites)
         .set({ usedAt: now })
-        .where(and(eq(invites.email, email), isNull(invites.usedAt)))
-        .run();
+        .where(and(eq(invites.email, email), isNull(invites.usedAt)));
 
-      userRepository.createInvite(
+      await userRepository.createInvite(
         {
           id,
           email,
@@ -44,7 +44,7 @@ export const userService = {
         tx,
       );
 
-      auditService.logEvent(tx, auth, "user.invited", id, email);
+      await auditService.logEvent(tx, auth, "user.invited", id, email);
     });
 
     return { id, email, token, expiresAt };
@@ -64,8 +64,8 @@ export const userService = {
       ? new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString()
       : null;
 
-    db.transaction((tx) => {
-      userRepository.createSystemToken(
+    await db.transaction(async (tx) => {
+      await userRepository.createSystemToken(
         {
           id,
           name,
@@ -78,7 +78,7 @@ export const userService = {
         tx,
       );
 
-      auditService.logEvent(tx, auth, "token.created", id, name, {
+      await auditService.logEvent(tx, auth, "token.created", id, name, {
         expiresIn: expiresInDays ?? null,
       });
     });
@@ -91,16 +91,16 @@ export const userService = {
   },
 
   async revokeToken(id: string, auth: { userId: string; type: string; source: string }) {
-    const token = userRepository.findSystemTokenById(id);
+    const token = await userRepository.findSystemTokenById(id);
     if (!token) {
       const error = new Error("Token not found") as any;
       error.statusCode = 404;
       throw error;
     }
 
-    db.transaction((tx) => {
-      userRepository.revokeSystemToken(id, new Date().toISOString(), tx);
-      auditService.logEvent(tx, auth, "token.revoked", token.id, token.name);
+    await db.transaction(async (tx) => {
+      await userRepository.revokeSystemToken(id, new Date().toISOString(), tx);
+      await auditService.logEvent(tx, auth, "token.revoked", token.id, token.name);
     });
   },
 
@@ -108,7 +108,7 @@ export const userService = {
     userId: string,
     auth: { userId: string; type: string; source: string; ipAddress?: string | null },
   ) {
-    const user = userRepository.findById(userId);
+    const user = await userRepository.findById(userId);
     if (!user) {
       const error = new Error("User not found") as any;
       error.statusCode = 404;
@@ -120,13 +120,13 @@ export const userService = {
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15 min TTL
 
-    db.transaction((tx) => {
-      tx.update(passwordResets)
+    await db.transaction(async (tx) => {
+      await tx
+        .update(passwordResets)
         .set({ usedAt: now })
-        .where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt)))
-        .run();
+        .where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt)));
 
-      userRepository.createPasswordReset(
+      await userRepository.createPasswordReset(
         {
           id: randomUUID(),
           userId: user.id,
@@ -137,14 +137,14 @@ export const userService = {
         tx,
       );
 
-      auditService.logEvent(tx, auth, "user.password-reset-requested", user.id, user.email);
+      await auditService.logEvent(tx, auth, "user.password-reset-requested", user.id, user.email);
     });
 
     return { token: tokenValue, expiresAt, email: user.email };
   },
 
   async lockUser(id: string, auth: { userId: string; type: string; source: string }) {
-    const user = userRepository.findById(id);
+    const user = await userRepository.findById(id);
     if (!user) {
       const error = new Error("User not found") as any;
       error.statusCode = 404;
@@ -161,32 +161,32 @@ export const userService = {
       throw error;
     }
 
-    db.transaction((tx) => {
-      userRepository.updateUser(id, { status: "locked", lockedUntil: null }, tx);
-      auditService.logEvent(tx, auth, "user.locked", user.id, user.email);
+    await db.transaction(async (tx) => {
+      await userRepository.updateUser(id, { status: "locked", lockedUntil: null }, tx);
+      await auditService.logEvent(tx, auth, "user.locked", user.id, user.email);
     });
   },
 
   async unlockUser(id: string, auth: { userId: string; type: string; source: string }) {
-    const user = userRepository.findById(id);
+    const user = await userRepository.findById(id);
     if (!user) {
       const error = new Error("User not found") as any;
       error.statusCode = 404;
       throw error;
     }
 
-    db.transaction((tx) => {
-      userRepository.updateUser(
+    await db.transaction(async (tx) => {
+      await userRepository.updateUser(
         id,
         { status: "active", failedLoginAttempts: 0, lockedUntil: null },
         tx,
       );
-      auditService.logEvent(tx, auth, "user.unlocked", user.id, user.email);
+      await auditService.logEvent(tx, auth, "user.unlocked", user.id, user.email);
     });
   },
 
   async deleteUser(id: string, auth: { userId: string; type: string; source: string }) {
-    const user = userRepository.findById(id);
+    const user = await userRepository.findById(id);
     if (!user) {
       const error = new Error("User not found") as any;
       error.statusCode = 404;
@@ -203,15 +203,15 @@ export const userService = {
       throw error;
     }
 
-    db.transaction((tx) => {
-      invariantRepository.anonymizeCreatedBy(id, tx);
-      invariantRepository.anonymizeUpdatedBy(id, tx);
-      protocolRepository.anonymizeCreatedBy(id, tx);
-      userRepository.anonymizeSystemTokensCreatedBy(id, tx);
-      userRepository.anonymizeInvitesCreatedBy(id, tx);
-      userRepository.deleteUser(id, tx);
+    await db.transaction(async (tx) => {
+      await invariantRepository.anonymizeCreatedBy(id, tx);
+      await invariantRepository.anonymizeUpdatedBy(id, tx);
+      await protocolRepository.anonymizeCreatedBy(id, tx);
+      await userRepository.anonymizeSystemTokensCreatedBy(id, tx);
+      await userRepository.anonymizeInvitesCreatedBy(id, tx);
+      await userRepository.deleteUser(id, tx);
 
-      auditService.logEvent(tx, auth, "user.deleted", user.id, user.email);
+      await auditService.logEvent(tx, auth, "user.deleted", user.id, user.email);
     });
   },
 };

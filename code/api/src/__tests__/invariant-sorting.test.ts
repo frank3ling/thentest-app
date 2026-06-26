@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
-import { db } from "../db.js";
-import { users, invariants } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { users, invariants } from "../persistence/tables.js";
 import { eq } from "drizzle-orm";
 import * as argon2 from "argon2";
 import { randomBytes } from "crypto";
@@ -22,18 +22,16 @@ let adminCookie: string;
 
 async function setupAdmin() {
   const hash = await argon2.hash(PASSWORD);
-  db.insert(users)
-    .values({
-      id: randomBytes(16).toString("hex"),
-      email: ADMIN_EMAIL,
-      passwordHash: hash,
-      role: "admin",
-      status: "active",
-      failedLoginAttempts: 0,
-      isInitialAdmin: true,
-      createdAt: new Date().toISOString(),
-    })
-    .run();
+  await db.insert(users).values({
+    id: randomBytes(16).toString("hex"),
+    email: ADMIN_EMAIL,
+    passwordHash: hash,
+    role: "admin",
+    status: "active",
+    failedLoginAttempts: 0,
+    isInitialAdmin: true,
+    createdAt: new Date().toISOString(),
+  });
 
   const res = await app.request("/api/v1/auth/login", {
     method: "POST",
@@ -129,8 +127,8 @@ describe("Invariant List Sorting (REQ-UI-067)", () => {
       const older = new Date(now.getTime() - 60000).toISOString();
       const newer = now.toISOString();
 
-      db.update(invariants).set({ lastTestedAt: older }).where(eq(invariants.id, invA.id)).run();
-      db.update(invariants).set({ lastTestedAt: newer }).where(eq(invariants.id, invB.id)).run();
+      await db.update(invariants).set({ lastTestedAt: older }).where(eq(invariants.id, invA.id));
+      await db.update(invariants).set({ lastTestedAt: newer }).where(eq(invariants.id, invB.id));
 
       const list = await fetchList("active");
       const ids = list.map((i) => i.id);

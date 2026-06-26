@@ -1,5 +1,5 @@
-import { db } from "../db.js";
-import { users, invites, passwordResets, systemTokens } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { users, invites, passwordResets, systemTokens } from "../persistence/tables.js";
 import { eq, desc, asc } from "drizzle-orm";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -7,28 +7,28 @@ type TxClient = typeof db | any;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 export const userRepository = {
-  findByEmail(email: string, tx: TxClient = db) {
-    return tx.select().from(users).where(eq(users.email, email)).get();
+  async findByEmail(email: string, tx: TxClient = db) {
+    return (await tx.select().from(users).where(eq(users.email, email)).limit(1))[0];
   },
 
-  findById(id: string, tx: TxClient = db) {
-    return tx.select().from(users).where(eq(users.id, id)).get();
+  async findById(id: string, tx: TxClient = db) {
+    return (await tx.select().from(users).where(eq(users.id, id)).limit(1))[0];
   },
 
-  createUser(user: typeof users.$inferInsert, tx: TxClient = db) {
-    return tx.insert(users).values(user).run();
+  async createUser(user: typeof users.$inferInsert, tx: TxClient = db) {
+    await tx.insert(users).values(user);
   },
 
-  updateUser(id: string, values: Partial<typeof users.$inferInsert>, tx: TxClient = db) {
-    return tx.update(users).set(values).where(eq(users.id, id)).run();
+  async updateUser(id: string, values: Partial<typeof users.$inferInsert>, tx: TxClient = db) {
+    await tx.update(users).set(values).where(eq(users.id, id));
   },
 
-  deleteUser(id: string, tx: TxClient = db) {
-    return tx.delete(users).where(eq(users.id, id)).run();
+  async deleteUser(id: string, tx: TxClient = db) {
+    await tx.delete(users).where(eq(users.id, id));
   },
 
-  listUsers(tx: TxClient = db) {
-    return tx
+  async listUsers(tx: TxClient = db) {
+    return await tx
       .select({
         id: users.id,
         email: users.email,
@@ -39,46 +39,47 @@ export const userRepository = {
         lastLoginAt: users.lastLoginAt,
       })
       .from(users)
-      .orderBy(asc(users.email))
-      .all();
+      .orderBy(asc(users.email));
   },
 
-  countAdmins(tx: TxClient = db): number {
-    const results = tx.select({ id: users.id }).from(users).where(eq(users.role, "admin")).all();
+  async countAdmins(tx: TxClient = db): Promise<number> {
+    const results = await tx.select({ id: users.id }).from(users).where(eq(users.role, "admin"));
     return results.length;
   },
 
-  createInvite(invite: typeof invites.$inferInsert, tx: TxClient = db) {
-    return tx.insert(invites).values(invite).run();
+  async createInvite(invite: typeof invites.$inferInsert, tx: TxClient = db) {
+    await tx.insert(invites).values(invite);
   },
 
-  findInviteByHash(tokenHash: string, tx: TxClient = db) {
-    return tx.select().from(invites).where(eq(invites.tokenHash, tokenHash)).get();
+  async findInviteByHash(tokenHash: string, tx: TxClient = db) {
+    return (await tx.select().from(invites).where(eq(invites.tokenHash, tokenHash)).limit(1))[0];
   },
 
-  markInviteUsed(id: string, usedAt: string, tx: TxClient = db) {
-    return tx.update(invites).set({ usedAt }).where(eq(invites.id, id)).run();
+  async markInviteUsed(id: string, usedAt: string, tx: TxClient = db) {
+    await tx.update(invites).set({ usedAt }).where(eq(invites.id, id));
   },
 
-  createPasswordReset(reset: typeof passwordResets.$inferInsert, tx: TxClient = db) {
-    return tx.insert(passwordResets).values(reset).run();
+  async createPasswordReset(reset: typeof passwordResets.$inferInsert, tx: TxClient = db) {
+    await tx.insert(passwordResets).values(reset);
   },
 
-  findResetByHash(tokenHash: string, tx: TxClient = db) {
-    return tx.select().from(passwordResets).where(eq(passwordResets.tokenHash, tokenHash)).get();
+  async findResetByHash(tokenHash: string, tx: TxClient = db) {
+    return (
+      await tx.select().from(passwordResets).where(eq(passwordResets.tokenHash, tokenHash)).limit(1)
+    )[0];
   },
 
-  markResetUsed(id: string, usedAt: string, tx: TxClient = db) {
-    return tx.update(passwordResets).set({ usedAt }).where(eq(passwordResets.id, id)).run();
+  async markResetUsed(id: string, usedAt: string, tx: TxClient = db) {
+    await tx.update(passwordResets).set({ usedAt }).where(eq(passwordResets.id, id));
   },
 
   // --- System Tokens ---
-  createSystemToken(token: typeof systemTokens.$inferInsert, tx: TxClient = db) {
-    return tx.insert(systemTokens).values(token).run();
+  async createSystemToken(token: typeof systemTokens.$inferInsert, tx: TxClient = db) {
+    await tx.insert(systemTokens).values(token);
   },
 
-  listSystemTokens(tx: TxClient = db) {
-    return tx
+  async listSystemTokens(tx: TxClient = db) {
+    return await tx
       .select({
         id: systemTokens.id,
         name: systemTokens.name,
@@ -89,31 +90,25 @@ export const userRepository = {
         createdAt: systemTokens.createdAt,
       })
       .from(systemTokens)
-      .orderBy(desc(systemTokens.createdAt))
-      .all();
+      .orderBy(desc(systemTokens.createdAt));
   },
 
-  findSystemTokenById(id: string, tx: TxClient = db) {
-    return tx.select().from(systemTokens).where(eq(systemTokens.id, id)).get();
+  async findSystemTokenById(id: string, tx: TxClient = db) {
+    return (await tx.select().from(systemTokens).where(eq(systemTokens.id, id)).limit(1))[0];
   },
 
-  revokeSystemToken(id: string, revokedAt: string, tx: TxClient = db) {
-    return tx.update(systemTokens).set({ revokedAt }).where(eq(systemTokens.id, id)).run();
+  async revokeSystemToken(id: string, revokedAt: string, tx: TxClient = db) {
+    await tx.update(systemTokens).set({ revokedAt }).where(eq(systemTokens.id, id));
   },
 
-  anonymizeSystemTokensCreatedBy(userId: string, tx: TxClient = db) {
-    return tx
+  async anonymizeSystemTokensCreatedBy(userId: string, tx: TxClient = db) {
+    await tx
       .update(systemTokens)
       .set({ createdBy: "[deleted]" })
-      .where(eq(systemTokens.createdBy, userId))
-      .run();
+      .where(eq(systemTokens.createdBy, userId));
   },
 
-  anonymizeInvitesCreatedBy(userId: string, tx: TxClient = db) {
-    return tx
-      .update(invites)
-      .set({ createdBy: "[deleted]" })
-      .where(eq(invites.createdBy, userId))
-      .run();
+  async anonymizeInvitesCreatedBy(userId: string, tx: TxClient = db) {
+    await tx.update(invites).set({ createdBy: "[deleted]" }).where(eq(invites.createdBy, userId));
   },
 };

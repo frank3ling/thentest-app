@@ -668,6 +668,27 @@ Status: `Resolved` (in Spec überführt), `Accepted` (bewusst so gelassen), `—
 **Spec-Lücke**: Keine.
 **Accepted**: Erweiterte Audit-Logs mit Freigabe-Begründungen, Vier-Augen-Prinzip-Kommentaren und HITL-Workflow-Transition-Metadaten sind Premium-Features. (2026-06-18)
 
+## F-API-094: Persistenz fest an better-sqlite3 (sync) gebunden — kein Postgres-Pfad
+
+**Kontext**: Das GTM/Scale-Gate-Konzept verspricht PostgreSQL als ungated Backend, aber `db.ts` ist hart an `better-sqlite3` gebunden und der gesamte Datenzugriff nutzt synchrone, sqlite-spezifische Terminatoren (`.all()`/`.get()`/`.run()`) und synchrone `db.transaction((tx) => …)`. Postgres-Treiber (`pg`) sind asynchron — ohne Portabilitätsschicht ist kein Backend-Wechsel möglich.
+**Entscheidung**: Eigene Persistenz-Spec mit Backend-Port-Grenze, deterministischer Backend-Auswahl (`DATABASE_URL` > `DATABASE_PATH` > SQLite), Verhaltensparität und Pro-Dialekt-Migrations. Code-Folge: Portabilitäts-Refactor auf async/`await`-Stil (SQLite zuerst), dann Postgres-Backend.
+**Spec-Lücke**: Kein Spec definierte den Persistenz-Mechanismus; das Backend-Thema lag nur als Lizenz-Aussage im Scale-Gate.
+**Resolved**: `spec/persistence.md` → gesamte Spec; `spec/cross-cutting/stack.md` → Datenbank-/Env-Sektion; `spec/scale-gate.md` → Verweis (2026-06-24)
+
+## F-API-095: `referenceUrl` fehlt im OpenAPI-Dokument (Contract-Drift)
+
+**Kontext**: Beim Generieren der CLI-Typen aus `/api/v1/openapi.json` (via `openapi-typescript`) fiel auf, dass `referenceUrl` im OpenAPI-Dokument komplett fehlt — weder im `Invariant`-Schema noch im Create-/Patch-Body. Die übrige API führt das Feld aber überall: DB-Schema (`schema.ts`, `NOT NULL`), Routen (`routes/invariants.ts`, `z.string().url()` required bei Create, optional bei Patch) und MCP-Tool. Die Spec führt ebenfalls (`spec/invariant-management.md`, REQ + INV-MGMT-007). Nur `openapi.ts` hing zurück → jeder OpenAPI-Konsument (CLI, ZAP, Docs) sah einen falschen Contract.
+**Entscheidung**: `referenceUrl` in `openapi.ts` nachgezogen, deckungsgleich zu `routes/invariants.ts`: `Invariant`-Schema (`z.string()`), Create-Body (`z.string().url()`), Patch-Body (`z.string().url().optional()`). CLI-Typen anschließend neu generiert.
+**Spec-Lücke**: Keine — die Spec (INV-MGMT-007) war korrekt, die OpenAPI-Deklaration lag zurück (Code-hinkt-Spec, kein Spec-Loch).
+**Resolved**: `code/api/src/openapi.ts` → Invariant/Create/Patch an `spec/invariant-management.md` (INV-MGMT-007) angeglichen (2026-06-24)
+
+## F-API-096: INV-DB-004 Boundary-Pfad weicht von der Spec ab und ist nicht maschinenprüfbar
+
+**Kontext**: `spec/persistence.md` (INV-DB-004 + Szenario „No driver imports outside the persistence module") formuliert die Treiber-/Dialekt-Grenze wörtlich auf den Ordner `src/persistence/`. Der Code legt die Boundary aber nicht in einen Ordner, sondern auf vier Module im `src`-Root: `db.ts` (Treiberwahl + Pool/Client + Migrator), `tables.ts` (aktive Tabellenauswahl), `schema.ts` (sqlite-core) und `schema.pg.ts` (pg-core). Funktional ist die Grenze sauber (alle `pg`/`@libsql`/`drizzle-orm/*-core`/`*/migrator`-Imports liegen in diesen Modulen), aber (a) der Pfadname in der Spec stimmt nicht, und (b) der Invariant war nur per Code-Review geschützt — kein automatischer Test, obwohl Repo-Konvention für kritische Invarianten Maschinenprüfbarkeit fordert. Nebenbefund: einige Tests importierten direkt aus `schema.js` (SQLite-Dialekt) statt aus `tables.js` (backend-neutral) UND nutzten die spec-verbotenen SQLite-Sync-Terminatoren `.run()`/`.get()`/`.all()` (bei node-postgres nicht vorhanden) — dadurch lief die Test-Suite faktisch nur gegen SQLite, nur `parity.test.ts` war backend-neutral.
+**Entscheidung**: Boundary maschinenprüfbar gemacht durch einen Boundary-Lint-Test, der den Quellbaum scannt und Treiber-/Dialekt-/Migrator-Importe außerhalb der Boundary-Module als Fehler meldet. Die vier Boundary-Module (`db.ts`/`tables.ts`/`schema.ts`/`schema.pg.ts`) wurden zudem physisch nach `src/persistence/` verschoben (`git mv` für getrackte Dateien), alle ~42 externen Importstellen sowie die beiden `drizzle.config*.ts`-Schema-Pfade nachgezogen; intra-Boundary-Imports bleiben relativ. Damit ist der Pfad `src/persistence/` real und der Boundary-Lint exemptiert genau dieses Verzeichnis.
+**Spec-Lücke**: `spec/persistence.md` band den Invariant an einen Pfad, der zunächst nicht gebaut war; Szenario war nicht ausführbar.
+**Resolved**: `spec/persistence.md` → INV-DB-004 + Requirement „Backend Port Boundary" + Szenario auf die Boundary-Modulgruppe umformuliert; Module nach `code/api/src/persistence/` verschoben; `code/api/src/__tests__/persistence-boundary.test.ts` → neuer enforcement-Test; Nebenbefund behoben: alle Test-Suiten von `schema.js` auf `tables.js` umgestellt und SQLite-Sync-Terminatoren (`.run()`/`.get()`/`.all()`) entfernt (→ await-Builder bzw. `.then((r) => r[0])`); gesamte Suite jetzt **150/150 gegen echtes Postgres** verifiziert (zuvor nur 7/7 parity) (2026-06-26)
+
 
 
 

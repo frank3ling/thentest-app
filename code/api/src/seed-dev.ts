@@ -6,8 +6,8 @@
  */
 import { randomUUID } from "crypto";
 import * as argon2 from "argon2";
-import { db } from "./db.js";
-import { users } from "./schema.js";
+import { db } from "./persistence/db.js";
+import { users } from "./persistence/schema.js";
 import { eq } from "drizzle-orm";
 
 const PASSWORD = "testtesttest";
@@ -27,18 +27,20 @@ const SEED_USERS: SeedUser[] = [
 ];
 
 async function upsertUser(user: SeedUser) {
-  const existing = db.select().from(users).where(eq(users.email, user.email)).get();
+  const existing = await db.select().from(users).where(eq(users.email, user.email)).get();
 
   const passwordHash = await argon2.hash(PASSWORD);
 
   if (existing) {
-    db.update(users)
+    await db
+      .update(users)
       .set({ passwordHash, role: user.role, status: user.status })
       .where(eq(users.id, existing.id))
       .run();
     console.log(`[seed] Updated ${user.email}`);
   } else {
-    db.insert(users)
+    await db
+      .insert(users)
       .values({
         id: randomUUID(),
         email: user.email,
@@ -60,9 +62,13 @@ async function seed() {
   }
 
   // Delete the "deleted" user to simulate a previously-deleted account
-  const deletedUser = db.select().from(users).where(eq(users.email, "deleted@test.local")).get();
+  const deletedUser = await db
+    .select()
+    .from(users)
+    .where(eq(users.email, "deleted@test.local"))
+    .get();
   if (deletedUser) {
-    db.delete(users).where(eq(users.id, deletedUser.id)).run();
+    await db.delete(users).where(eq(users.id, deletedUser.id)).run();
     console.log(`[seed] Deleted deleted@test.local (simulates hard-deleted user)`);
   }
 

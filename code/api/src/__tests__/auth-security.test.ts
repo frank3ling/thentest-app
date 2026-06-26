@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
-import { db } from "../db.js";
-import { users } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { users } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes } from "crypto";
 import { eq } from "drizzle-orm";
@@ -28,18 +28,16 @@ async function createTestUser(
   password = TEST_PASSWORD,
 ) {
   const hash = await argon2.hash(password);
-  db.insert(users)
-    .values({
-      id: randomBytes(16).toString("hex"),
-      email,
-      passwordHash: hash,
-      role,
-      status: "active",
-      failedLoginAttempts: 0,
-      isInitialAdmin: role === "admin",
-      createdAt: new Date().toISOString(),
-    })
-    .run();
+  await db.insert(users).values({
+    id: randomBytes(16).toString("hex"),
+    email,
+    passwordHash: hash,
+    role,
+    status: "active",
+    failedLoginAttempts: 0,
+    isInitialAdmin: role === "admin",
+    createdAt: new Date().toISOString(),
+  });
 }
 
 async function login(email = TEST_EMAIL, password = TEST_PASSWORD) {
@@ -343,7 +341,11 @@ describe("OWASP Auth Security Tests", () => {
       const cookie = getSessionCookie(loginRes);
 
       // Try to access role change endpoint (admin-only)
-      const user = db.select().from(users).where(eq(users.email, TEST_EMAIL)).get();
+      const user = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, TEST_EMAIL))
+        .then((r) => r[0]);
       const res = await app.request(`/api/v1/admin/users/${(user as { id: string }).id}/role`, {
         method: "PATCH",
         headers: {
@@ -402,18 +404,16 @@ describe("OWASP Auth Security Tests", () => {
       // 1. Create a temporary admin (isInitialAdmin = false, so it can be deleted)
       const hash = await argon2.hash(password);
       const tempAdminId = randomBytes(16).toString("hex");
-      db.insert(users)
-        .values({
-          id: tempAdminId,
-          email,
-          passwordHash: hash,
-          role: "admin",
-          status: "active",
-          failedLoginAttempts: 0,
-          isInitialAdmin: false,
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(users).values({
+        id: tempAdminId,
+        email,
+        passwordHash: hash,
+        role: "admin",
+        status: "active",
+        failedLoginAttempts: 0,
+        isInitialAdmin: false,
+        createdAt: new Date().toISOString(),
+      });
 
       // 2. Log in as temp admin to create a system token
       const loginRes = await app.request("/api/v1/auth/login", {

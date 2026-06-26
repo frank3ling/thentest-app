@@ -11,8 +11,7 @@ import adminRoutes from "./routes/admin.js";
 import { authMiddleware } from "./middleware/auth.js";
 import { bootstrap } from "./auth.js";
 import { openApiDocument } from "./openapi.js";
-import { db } from "./db.js";
-import { migrate } from "drizzle-orm/better-sqlite3/migrator";
+import { ping, runMigrations } from "./persistence/db.js";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -59,8 +58,15 @@ app.use("*", async (c, next) => {
 });
 
 // Public routes
-app.get("/api/v1/health", (c) => {
-  return c.json({ status: "ok", timestamp: new Date().toISOString() });
+app.get("/api/v1/health", async (c) => {
+  // Health reflects database reachability (INV-DB-006).
+  try {
+    await ping();
+    return c.json({ status: "ok", timestamp: new Date().toISOString() });
+  } catch (err) {
+    console.error("[health] database unreachable:", err);
+    return c.json({ status: "unavailable", timestamp: new Date().toISOString() }, 503);
+  }
 });
 app.get("/api/v1/openapi.json", (c) => {
   return c.json(openApiDocument);
@@ -107,7 +113,7 @@ async function start(): Promise<void> {
   if (process.env.NODE_ENV === "production") {
     console.log("[db] Running database migrations...");
     try {
-      migrate(db, { migrationsFolder: "./drizzle" });
+      await runMigrations();
       console.log("[db] Migrations completed successfully");
     } catch (err) {
       console.error("[db] Migration failed:", err);

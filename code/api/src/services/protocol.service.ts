@@ -1,25 +1,25 @@
 import { protocolRepository, ProtocolFilters } from "../repositories/protocol.repository.js";
 import { invariantRepository } from "../repositories/invariant.repository.js";
 import { userRepository } from "../repositories/user.repository.js";
-import { db } from "../db.js";
+import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 
-function resolveCreatedBy(createdBy: string): string {
+async function resolveCreatedBy(createdBy: string): Promise<string> {
   if (createdBy === "mcp-agent" || createdBy === "[deleted]") {
     return createdBy;
   }
   if (createdBy.startsWith("token:")) {
     const tokenId = createdBy.slice(6);
-    const token = userRepository.findSystemTokenById(tokenId);
+    const token = await userRepository.findSystemTokenById(tokenId);
     return token ? `Agent with ${token.name}` : createdBy;
   }
-  const user = userRepository.findById(createdBy);
+  const user = await userRepository.findById(createdBy);
   return user?.email ?? createdBy;
 }
 
 export const protocolService = {
   async createProtocolEntry(params: any, auth: any) {
-    const inv = invariantRepository.findById(params.invariantId);
+    const inv = await invariantRepository.findById(params.invariantId);
     if (!inv) {
       const error = new Error("Invariant not found") as any;
       error.statusCode = 404;
@@ -62,8 +62,8 @@ export const protocolService = {
       }
     }
 
-    db.transaction((tx) => {
-      protocolRepository.createProtocolEntry(record, tx);
+    await db.transaction(async (tx) => {
+      await protocolRepository.createProtocolEntry(record, tx);
 
       // Insert labels
       const labelRows = Object.entries(labelsToInsert).map(([key, value]) => ({
@@ -72,11 +72,11 @@ export const protocolService = {
         value,
       }));
       if (labelRows.length > 0) {
-        protocolRepository.insertLabels(labelRows, tx);
+        await protocolRepository.insertLabels(labelRows, tx);
       }
 
       // Denormalize stats onto the invariant (REQ-PROT-002)
-      invariantRepository.updateDenormalization(params.invariantId, params.result, now, tx);
+      await invariantRepository.updateDenormalization(params.invariantId, params.result, now, tx);
     });
 
     return {
@@ -102,21 +102,23 @@ export const protocolService = {
       obj[l.key] = l.value;
     }
 
-    const dataWithLabels = data.map((r) => ({
-      ...r,
-      labels: labelMap.get(r.id) ?? {},
-      attachments: r.attachments ?? [],
-      createdByDisplay: resolveCreatedBy(r.createdBy),
-    }));
+    const dataWithLabels = await Promise.all(
+      data.map(async (r) => ({
+        ...r,
+        labels: labelMap.get(r.id) ?? {},
+        attachments: r.attachments ?? [],
+        createdByDisplay: await resolveCreatedBy(r.createdBy),
+      })),
+    );
 
     return { data: dataWithLabels, total };
   },
 
   async getProtocolEntry(id: string) {
-    const result = protocolRepository.findById(id);
+    const result = await protocolRepository.findById(id);
     if (!result) return null;
 
-    const labels = protocolRepository.getLabels(id);
+    const labels = await protocolRepository.getLabels(id);
     const labelsObj = labels.reduce(
       (acc: Record<string, string>, row: { key: string; value: string }) => {
         acc[row.key] = row.value;
@@ -129,7 +131,7 @@ export const protocolService = {
       ...result,
       labels: labelsObj,
       attachments: result.attachments ?? [],
-      createdByDisplay: resolveCreatedBy(result.createdBy),
+      createdByDisplay: await resolveCreatedBy(result.createdBy),
     };
   },
 };

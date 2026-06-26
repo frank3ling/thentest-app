@@ -4,7 +4,7 @@
  * Run: cd code/api && npx tsx src/seed-normal.ts
  */
 import { randomUUID } from "crypto";
-import { db } from "./db.js";
+import { db } from "./persistence/db.js";
 import {
   invariants,
   invariantLabels,
@@ -12,7 +12,7 @@ import {
   protocolLabels,
   users,
   systemLogs,
-} from "./schema.js";
+} from "./persistence/schema.js";
 import { eq } from "drizzle-orm";
 
 // --- Helpers ---
@@ -91,11 +91,11 @@ function getSeedProtocolDetails(result: "passed" | "failed" | "not-testable", ti
 
 // --- Users ---
 
-const admin = db.select().from(users).where(eq(users.email, "admin@test.local")).get();
+const admin = await db.select().from(users).where(eq(users.email, "admin@test.local")).get();
 if (!admin) {
   throw new Error("Admin user not found for seeding");
 }
-const user = db.select().from(users).where(eq(users.email, "user@test.local")).get();
+const user = await db.select().from(users).where(eq(users.email, "user@test.local")).get();
 const USER_IDS = [admin.id, user?.id ?? admin.id];
 const ADMIN_ID = admin.id;
 
@@ -388,11 +388,11 @@ const INVARIANT_TITLES = [
 // --- Seed logic ---
 
 async function seed() {
-  db.delete(protocolLabels).run();
-  db.delete(protocolEntries).run();
-  db.delete(invariantLabels).run();
-  db.delete(invariants).run();
-  db.delete(systemLogs).run();
+  await db.delete(protocolLabels).run();
+  await db.delete(protocolEntries).run();
+  await db.delete(invariantLabels).run();
+  await db.delete(invariants).run();
+  await db.delete(systemLogs).run();
   console.log("[seed-normal] Cleared existing data");
 
   // Distribute invariants across statuses
@@ -512,7 +512,8 @@ curl -i -X POST http://localhost:3000/api/v1/invariants \\
 Ensure that the output status code is \`201\`.`;
       }
 
-      db.insert(invariants)
+      await db
+        .insert(invariants)
         .values({
           id,
           title: template.title,
@@ -571,7 +572,7 @@ Ensure that the output status code is \`201\`.`;
           key,
           value: pick(possibleValues[key]),
         }));
-        db.insert(invariantLabels).values(labelRows).run();
+        await db.insert(invariantLabels).values(labelRows).run();
       }
     }
   }
@@ -594,7 +595,8 @@ Ensure that the output status code is \`201\`.`;
       const agentName = pick(AGENTS);
       const details = getSeedProtocolDetails(result, inv.title);
 
-      db.insert(protocolEntries)
+      await db
+        .insert(protocolEntries)
         .values({
           id: entryId,
           invariantId: inv.id,
@@ -607,7 +609,8 @@ Ensure that the output status code is \`201\`.`;
         })
         .run();
 
-      db.insert(protocolLabels)
+      await db
+        .insert(protocolLabels)
         .values({
           protocolId: entryId,
           key: "agent",
@@ -616,7 +619,8 @@ Ensure that the output status code is \`201\`.`;
         .run();
 
       if (Math.random() > 0.3) {
-        db.insert(protocolLabels)
+        await db
+          .insert(protocolLabels)
           .values({
             protocolId: entryId,
             key: "session",
@@ -625,7 +629,8 @@ Ensure that the output status code is \`201\`.`;
           .run();
       }
       if (Math.random() > 0.5) {
-        db.insert(protocolLabels)
+        await db
+          .insert(protocolLabels)
           .values({
             protocolId: entryId,
             key: "release",
@@ -648,7 +653,8 @@ Ensure that the output status code is \`201\`.`;
       const resVal = pick(["passed", "passed", "failed"] as const);
       const details = getSeedProtocolDetails(resVal, inv.title);
 
-      db.insert(protocolEntries)
+      await db
+        .insert(protocolEntries)
         .values({
           id: entryId,
           invariantId: inv.id,
@@ -661,7 +667,8 @@ Ensure that the output status code is \`201\`.`;
         })
         .run();
 
-      db.insert(protocolLabels)
+      await db
+        .insert(protocolLabels)
         .values({
           protocolId: entryId,
           key: "agent",

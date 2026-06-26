@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
-import { db } from "../db.js";
-import { users, systemTokens, invariants, protocolEntries, systemLogs } from "../schema.js";
+import { db } from "../persistence/db.js";
+import {
+  users,
+  systemTokens,
+  invariants,
+  protocolEntries,
+  systemLogs,
+} from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "crypto";
 import { eq } from "drizzle-orm";
@@ -22,18 +28,16 @@ let userId: string;
 async function createUser(email: string, role: "admin" | "user", isInitial = false) {
   const hash = await argon2.hash(PASSWORD);
   const id = randomBytes(16).toString("hex");
-  db.insert(users)
-    .values({
-      id,
-      email,
-      passwordHash: hash,
-      role,
-      status: "active",
-      failedLoginAttempts: 0,
-      isInitialAdmin: isInitial,
-      createdAt: new Date().toISOString(),
-    })
-    .run();
+  await db.insert(users).values({
+    id,
+    email,
+    passwordHash: hash,
+    role,
+    status: "active",
+    failedLoginAttempts: 0,
+    isInitialAdmin: isInitial,
+    createdAt: new Date().toISOString(),
+  });
   return id;
 }
 
@@ -147,11 +151,11 @@ describe("Admin & Auth Flows", () => {
       const { id, token } = (await res.json()) as { id: string; token: string };
       const expectedHash = createHash("sha256").update(token).digest("hex");
 
-      const row = db
+      const row = await db
         .select({ tokenHash: systemTokens.tokenHash })
         .from(systemTokens)
         .where(eq(systemTokens.id, id))
-        .get();
+        .then((r) => r[0]);
       expect(row?.tokenHash).toBe(expectedHash);
     });
   });
@@ -177,8 +181,8 @@ describe("Admin & Auth Flows", () => {
       const sortedEmails = [...emails].sort((a, b) => a.localeCompare(b));
       expect(emails).toEqual(sortedEmails);
 
-      db.delete(users).where(eq(users.id, idZ)).run();
-      db.delete(users).where(eq(users.id, idA)).run();
+      await db.delete(users).where(eq(users.id, idZ));
+      await db.delete(users).where(eq(users.id, idA));
     });
 
     it("locks a user", async () => {
@@ -254,48 +258,42 @@ describe("Admin & Auth Flows", () => {
 
       // Insert invariant created by victim
       const invId = "inv-test-gdpr";
-      db.insert(invariants)
-        .values({
-          id: invId,
-          title: "GDPR Test Invariant",
-          statement: "An invariant for testing GDPR",
-          severity: "medium",
-          assertion: "true",
-          failureIndicator: "false",
-          referenceUrl: "https://example.com",
-          createdBy: victimId,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invariants).values({
+        id: invId,
+        title: "GDPR Test Invariant",
+        statement: "An invariant for testing GDPR",
+        severity: "medium",
+        assertion: "true",
+        failureIndicator: "false",
+        referenceUrl: "https://example.com",
+        createdBy: victimId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
 
       // Insert protocol entry created by victim
       const protId = "prot-test-gdpr";
-      db.insert(protocolEntries)
-        .values({
-          id: protId,
-          invariantId: invId,
-          result: "passed",
-          testedAt: new Date().toISOString(),
-          createdBy: victimId,
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(protocolEntries).values({
+        id: protId,
+        invariantId: invId,
+        result: "passed",
+        testedAt: new Date().toISOString(),
+        createdBy: victimId,
+        createdAt: new Date().toISOString(),
+      });
 
       // Create a token created by victim
       const tokenValue = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
       const tokenId = "tok-test-gdpr";
-      db.insert(systemTokens)
-        .values({
-          id: tokenId,
-          name: "victim-token",
-          tokenHash,
-          tokenSuffix: tokenValue.slice(-6),
-          createdBy: victimId,
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(systemTokens).values({
+        id: tokenId,
+        name: "victim-token",
+        tokenHash,
+        tokenSuffix: tokenValue.slice(-6),
+        createdBy: victimId,
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/admin/users/${victimId}`, {
         method: "DELETE",
@@ -304,21 +302,37 @@ describe("Admin & Auth Flows", () => {
       expect(res.status).toBe(200);
 
       // Verify user is gone
-      const user = db.select().from(users).where(eq(users.id, victimId)).get();
+      const user = await db
+        .select()
+        .from(users)
+        .where(eq(users.id, victimId))
+        .then((r) => r[0]);
       expect(user).toBeUndefined();
 
       // Verify references are anonymized to "[deleted]"
-      const inv = db.select().from(invariants).where(eq(invariants.id, invId)).get();
+      const inv = await db
+        .select()
+        .from(invariants)
+        .where(eq(invariants.id, invId))
+        .then((r) => r[0]);
       expect(inv?.createdBy).toBe("[deleted]");
 
-      const prot = db.select().from(protocolEntries).where(eq(protocolEntries.id, protId)).get();
+      const prot = await db
+        .select()
+        .from(protocolEntries)
+        .where(eq(protocolEntries.id, protId))
+        .then((r) => r[0]);
       expect(prot?.createdBy).toBe("[deleted]");
 
-      const token = db.select().from(systemTokens).where(eq(systemTokens.id, tokenId)).get();
+      const token = await db
+        .select()
+        .from(systemTokens)
+        .where(eq(systemTokens.id, tokenId))
+        .then((r) => r[0]);
       expect(token?.createdBy).toBe("[deleted]");
 
       // Verify audit logs keep email for auditability
-      const logs = db.select().from(systemLogs).where(eq(systemLogs.action, "user.deleted")).all();
+      const logs = await db.select().from(systemLogs).where(eq(systemLogs.action, "user.deleted"));
       const deleteLog = logs.find((l) => l.targetId === victimId);
       expect(deleteLog).toBeDefined();
       expect(deleteLog?.targetLabel).toBe("to-delete@test.local"); // email remains!
@@ -357,7 +371,7 @@ describe("Admin & Auth Flows", () => {
 
       // Reset password back for other tests
       const hash = await argon2.hash(PASSWORD);
-      db.update(users).set({ passwordHash: hash }).where(eq(users.email, USER_EMAIL)).run();
+      await db.update(users).set({ passwordHash: hash }).where(eq(users.email, USER_EMAIL));
     });
 
     it("rejects wrong current password", async () => {
@@ -407,7 +421,7 @@ describe("Admin & Auth Flows", () => {
 
       // Restore password
       const hash = await argon2.hash(PASSWORD);
-      db.update(users).set({ passwordHash: hash }).where(eq(users.id, userId)).run();
+      await db.update(users).set({ passwordHash: hash }).where(eq(users.id, userId));
     });
 
     it("rejects invalid reset token", async () => {
@@ -443,7 +457,7 @@ describe("Admin & Auth Flows", () => {
 
       // Restore password
       const hash = await argon2.hash(PASSWORD);
-      db.update(users).set({ passwordHash: hash }).where(eq(users.id, userId)).run();
+      await db.update(users).set({ passwordHash: hash }).where(eq(users.id, userId));
     });
 
     it("rejects short password on reset", async () => {
@@ -470,11 +484,11 @@ describe("Admin & Auth Flows", () => {
 
       // Expire the token by setting expiresAt in the past
       const tokenHash = (await import("crypto")).createHash("sha256").update(token).digest("hex");
-      const { passwordResets } = await import("../schema.js");
-      db.update(passwordResets)
+      const { passwordResets } = await import("../persistence/tables.js");
+      await db
+        .update(passwordResets)
         .set({ expiresAt: new Date(Date.now() - 60000).toISOString() })
-        .where(eq(passwordResets.tokenHash, tokenHash))
-        .run();
+        .where(eq(passwordResets.tokenHash, tokenHash));
 
       const res = await app.request(`/api/v1/auth/reset/${token}`, {
         method: "POST",
@@ -767,31 +781,31 @@ describe("Admin & Auth Flows", () => {
       const { protocolRepository } = await import("../repositories/protocol.repository.js");
 
       // user repo
-      userRepository.findInviteByHash("bogus-hash", db);
-      userRepository.listSystemTokens(db);
-      userRepository.findById("bogus-id", db);
-      userRepository.findResetByHash("bogus-hash", db);
-      userRepository.findSystemTokenById("bogus-id", db);
-      userRepository.findByEmail("bogus-email@test.local", db);
-      userRepository.listUsers(db);
-      userRepository.countAdmins(db);
+      await userRepository.findInviteByHash("bogus-hash", db);
+      await userRepository.listSystemTokens(db);
+      await userRepository.findById("bogus-id", db);
+      await userRepository.findResetByHash("bogus-hash", db);
+      await userRepository.findSystemTokenById("bogus-id", db);
+      await userRepository.findByEmail("bogus-email@test.local", db);
+      await userRepository.listUsers(db);
+      await userRepository.countAdmins(db);
 
       // invariant repo
-      invariantRepository.findById("bogus-id", db);
-      invariantRepository.getLabels("bogus-id", db);
-      invariantRepository.getLabelsForInvariants([], db);
-      invariantRepository.getLabelsForInvariants(["bogus-id"], db);
+      await invariantRepository.findById("bogus-id", db);
+      await invariantRepository.getLabels("bogus-id", db);
+      await invariantRepository.getLabelsForInvariants([], db);
+      await invariantRepository.getLabelsForInvariants(["bogus-id"], db);
 
       // audit repo
-      auditRepository.getActorEmail("bogus-id", db);
-      auditRepository.getTokenName("bogus-id", db);
+      await auditRepository.getActorEmail("bogus-id", db);
+      await auditRepository.getTokenName("bogus-id", db);
       await auditRepository.queryAndCount({}, 1, 0, db);
 
       // protocol repo
-      protocolRepository.findById("bogus-id", db);
-      protocolRepository.getLabels("bogus-id", db);
-      protocolRepository.getLabelsForProtocols([], db);
-      protocolRepository.getLabelsForProtocols(["bogus-id"], db);
+      await protocolRepository.findById("bogus-id", db);
+      await protocolRepository.getLabels("bogus-id", db);
+      await protocolRepository.getLabelsForProtocols([], db);
+      await protocolRepository.getLabelsForProtocols(["bogus-id"], db);
       await protocolRepository.queryAndCount({}, 1, 0, db);
     });
 

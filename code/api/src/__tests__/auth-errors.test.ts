@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
-import { db } from "../db.js";
-import { users, invites, systemLogs } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { users, invites, systemLogs } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, randomUUID, createHash } from "crypto";
 import { eq, and } from "drizzle-orm";
@@ -21,18 +21,16 @@ let adminId: string;
 async function createTestUser(email: string, role: "admin" | "user" = "admin", isInitial = false) {
   const hash = await argon2.hash(PASSWORD);
   const id = randomBytes(16).toString("hex");
-  db.insert(users)
-    .values({
-      id,
-      email,
-      passwordHash: hash,
-      role,
-      status: "active",
-      failedLoginAttempts: 0,
-      isInitialAdmin: isInitial,
-      createdAt: new Date().toISOString(),
-    })
-    .run();
+  await db.insert(users).values({
+    id,
+    email,
+    passwordHash: hash,
+    role,
+    status: "active",
+    failedLoginAttempts: 0,
+    isInitialAdmin: isInitial,
+    createdAt: new Date().toISOString(),
+  });
   return id;
 }
 
@@ -123,13 +121,13 @@ describe("Auth Error Messages", () => {
       const lockedId = await createTestUser(lockedEmail, "user");
 
       // Set user as locked
-      db.update(users)
+      await db
+        .update(users)
         .set({
           status: "locked",
           lockedUntil: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
         })
-        .where(eq(users.id, lockedId))
-        .run();
+        .where(eq(users.id, lockedId));
 
       const res = await app.request("/api/v1/auth/login", {
         method: "POST",
@@ -147,13 +145,13 @@ describe("Auth Error Messages", () => {
       const lockedId = await createTestUser(lockedEmail, "user");
 
       // Set user as locked
-      db.update(users)
+      await db
+        .update(users)
         .set({
           status: "locked",
           lockedUntil: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
         })
-        .where(eq(users.id, lockedId))
-        .run();
+        .where(eq(users.id, lockedId));
 
       const res = await app.request("/api/v1/auth/login", {
         method: "POST",
@@ -184,17 +182,15 @@ describe("Auth Error Messages", () => {
     it("returns 410 with 'Invite already used' for redeemed token", async () => {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
-      db.insert(invites)
-        .values({
-          id: randomUUID(),
-          email: "used-invite@test.local",
-          tokenHash,
-          createdBy: adminId,
-          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-          usedAt: new Date().toISOString(),
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invites).values({
+        id: randomUUID(),
+        email: "used-invite@test.local",
+        tokenHash,
+        createdBy: adminId,
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        usedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/auth/invite/${token}`, {
         method: "POST",
@@ -209,16 +205,14 @@ describe("Auth Error Messages", () => {
     it("returns 410 with 'Invite expired' for expired token", async () => {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
-      db.insert(invites)
-        .values({
-          id: randomUUID(),
-          email: "expired-invite@test.local",
-          tokenHash,
-          createdBy: adminId,
-          expiresAt: new Date(Date.now() - 1000).toISOString(), // expired
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invites).values({
+        id: randomUUID(),
+        email: "expired-invite@test.local",
+        tokenHash,
+        createdBy: adminId,
+        expiresAt: new Date(Date.now() - 1000).toISOString(), // expired
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/auth/invite/${token}`, {
         method: "POST",
@@ -233,16 +227,14 @@ describe("Auth Error Messages", () => {
     it("returns 400 for password too short", async () => {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
-      db.insert(invites)
-        .values({
-          id: randomUUID(),
-          email: "short-pw@test.local",
-          tokenHash,
-          createdBy: adminId,
-          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invites).values({
+        id: randomUUID(),
+        email: "short-pw@test.local",
+        tokenHash,
+        createdBy: adminId,
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/auth/invite/${token}`, {
         method: "POST",
@@ -333,16 +325,14 @@ describe("Auth Error Messages", () => {
     it("returns invite metadata for valid token", async () => {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
-      db.insert(invites)
-        .values({
-          id: randomUUID(),
-          email: "verify-invite@test.local",
-          tokenHash,
-          createdBy: adminId,
-          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invites).values({
+        id: randomUUID(),
+        email: "verify-invite@test.local",
+        tokenHash,
+        createdBy: adminId,
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/auth/invite/${token}`);
       expect(res.status).toBe(200);
@@ -354,16 +344,14 @@ describe("Auth Error Messages", () => {
     it("identifies a bootstrap (system) invite", async () => {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
-      db.insert(invites)
-        .values({
-          id: randomUUID(),
-          email: "setup@thentest.local",
-          tokenHash,
-          createdBy: "system",
-          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invites).values({
+        id: randomUUID(),
+        email: "setup@thentest.local",
+        tokenHash,
+        createdBy: "system",
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/auth/invite/${token}`);
       expect(res.status).toBe(200);
@@ -375,16 +363,14 @@ describe("Auth Error Messages", () => {
     it("allows email override when redeeming a system invite", async () => {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
-      db.insert(invites)
-        .values({
-          id: randomUUID(),
-          email: "setup@thentest.local",
-          tokenHash,
-          createdBy: "system",
-          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invites).values({
+        id: randomUUID(),
+        email: "setup@thentest.local",
+        tokenHash,
+        createdBy: "system",
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/auth/invite/${token}`, {
         method: "POST",
@@ -400,11 +386,11 @@ describe("Auth Error Messages", () => {
       expect(data.role).toBe("admin");
 
       // Verify the user is actually registered with the new email
-      const user = db
+      const user = await db
         .select()
         .from(users)
         .where(eq(users.email, "override-email@test.local"))
-        .get();
+        .then((r) => r[0]);
       expect(user).toBeDefined();
       expect(user?.role).toBe("admin");
       expect(user?.isInitialAdmin).toBe(true);
@@ -413,16 +399,14 @@ describe("Auth Error Messages", () => {
     it("does not override email for normal invites", async () => {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
-      db.insert(invites)
-        .values({
-          id: randomUUID(),
-          email: "normal-invite@test.local",
-          tokenHash,
-          createdBy: adminId,
-          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
-          createdAt: new Date().toISOString(),
-        })
-        .run();
+      await db.insert(invites).values({
+        id: randomUUID(),
+        email: "normal-invite@test.local",
+        tokenHash,
+        createdBy: adminId,
+        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString(),
+        createdAt: new Date().toISOString(),
+      });
 
       const res = await app.request(`/api/v1/auth/invite/${token}`, {
         method: "POST",
@@ -437,15 +421,19 @@ describe("Auth Error Messages", () => {
       // Email should NOT be overridden, it must remain the original invited email!
       expect(data.email).toBe("normal-invite@test.local");
 
-      const user = db.select().from(users).where(eq(users.email, "normal-invite@test.local")).get();
+      const user = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, "normal-invite@test.local"))
+        .then((r) => r[0]);
       expect(user).toBeDefined();
       expect(user?.isInitialAdmin).toBe(false);
 
-      const attemptedUser = db
+      const attemptedUser = await db
         .select()
         .from(users)
         .where(eq(users.email, "override-attempt@test.local"))
-        .get();
+        .then((r) => r[0]);
       expect(attemptedUser).toBeUndefined();
     });
   });
@@ -467,11 +455,11 @@ describe("Auth Error Messages", () => {
       expect(res.status).toBe(200);
 
       // Verify log entry was created in system_logs
-      const log = db
+      const log = await db
         .select()
         .from(systemLogs)
         .where(and(eq(systemLogs.action, "user.password-changed"), eq(systemLogs.actorId, id)))
-        .get();
+        .then((r) => r[0]);
       expect(log).toBeDefined();
       expect(log?.actorId).toBe(id);
       expect(log?.actorEmail).toBe(email);

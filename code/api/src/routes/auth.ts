@@ -64,9 +64,9 @@ app.post("/login", async (c) => {
 });
 
 // GET /api/v1/auth/me (session check — REQ-UI-024)
-app.get("/me", authMiddleware, (c) => {
+app.get("/me", authMiddleware, async (c) => {
   const auth = c.get("auth");
-  const user = userRepository.findById(auth.userId);
+  const user = await userRepository.findById(auth.userId);
   if (!user) {
     return c.json({ error: "User not found" }, 401);
   }
@@ -80,10 +80,10 @@ app.post("/logout", (c) => {
 });
 
 // GET /api/v1/auth/invite/:token
-app.get("/invite/:token", (c) => {
+app.get("/invite/:token", async (c) => {
   const token = c.req.param("token");
   try {
-    const invite = authService.getInvite(token);
+    const invite = await authService.getInvite(token);
     return c.json(invite);
   } catch (e: any) {
     return c.json({ error: e.message || "Invalid invite" }, 410);
@@ -143,10 +143,10 @@ app.patch("/password", authMiddleware, async (c) => {
 });
 
 // GET /api/v1/auth/reset/:token (public — verify a reset link)
-app.get("/reset/:token", (c) => {
+app.get("/reset/:token", async (c) => {
   const token = c.req.param("token");
   try {
-    const reset = authService.getReset(token);
+    const reset = await authService.getReset(token);
     return c.json(reset);
   } catch (e: any) {
     return c.json({ error: e.message || "Invalid or expired reset token" }, 410);

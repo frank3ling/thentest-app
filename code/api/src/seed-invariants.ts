@@ -2,8 +2,14 @@
  * Dev seed script — creates sample invariants across all statuses.
  * Run: cd code/api && npx tsx src/seed-invariants.ts
  */
-import { db } from "./db.js";
-import { invariants, protocolEntries, protocolLabels, invariantLabels, users } from "./schema.js";
+import { db } from "./persistence/db.js";
+import {
+  invariants,
+  protocolEntries,
+  protocolLabels,
+  invariantLabels,
+  users,
+} from "./persistence/schema.js";
 import { eq } from "drizzle-orm";
 
 function hoursAgo(h: number): string {
@@ -15,7 +21,7 @@ function daysAgo(d: number): string {
 }
 
 // Get the admin user ID for createdBy
-const admin = db.select().from(users).where(eq(users.email, "admin@test.local")).get();
+const admin = await db.select().from(users).where(eq(users.email, "admin@test.local")).get();
 if (!admin) {
   console.error("[seed-invariants] admin@test.local not found. Run seed:dev first.");
   process.exit(1);
@@ -220,13 +226,14 @@ const SEED_DATA: SeedInvariant[] = [
 
 async function seed() {
   // Clear existing invariants and protocol entries
-  db.delete(protocolEntries).run();
-  db.delete(invariantLabels).run();
-  db.delete(invariants).run();
+  await db.delete(protocolEntries).run();
+  await db.delete(invariantLabels).run();
+  await db.delete(invariants).run();
   console.log("[seed-invariants] Cleared existing data");
 
   for (const inv of SEED_DATA) {
-    db.insert(invariants)
+    await db
+      .insert(invariants)
       .values({
         id: inv.id,
         title: inv.title,
@@ -255,7 +262,7 @@ async function seed() {
         value,
       }));
       for (const row of labelRows) {
-        db.insert(invariantLabels).values(row).run();
+        await db.insert(invariantLabels).values(row).run();
       }
       console.log(`  └─ ${Object.keys(inv.labels).length} labels`);
     }
@@ -307,7 +314,8 @@ async function seed() {
     const summary =
       p.result === "failed" ? "Session verification failed during validation check" : null;
 
-    db.insert(protocolEntries)
+    await db
+      .insert(protocolEntries)
       .values({
         id: entryId,
         invariantId: p.invariantId,
@@ -319,7 +327,8 @@ async function seed() {
       })
       .run();
 
-    db.insert(protocolLabels)
+    await db
+      .insert(protocolLabels)
       .values({
         protocolId: entryId,
         key: "agent",

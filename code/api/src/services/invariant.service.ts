@@ -2,7 +2,7 @@ import { invariantRepository, InvariantFilters } from "../repositories/invariant
 import { userRepository } from "../repositories/user.repository.js";
 import { auditService } from "./audit.service.js";
 import { generateInvariantId } from "../invariant-service.js";
-import { db } from "../db.js";
+import { db } from "../persistence/db.js";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   pending: ["active", "archived"],
@@ -11,16 +11,16 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
   archived: ["pending"],
 };
 
-function resolveCreatedBy(createdBy: string): string {
+async function resolveCreatedBy(createdBy: string): Promise<string> {
   if (createdBy === "mcp-agent" || createdBy === "[deleted]") {
     return createdBy;
   }
   if (createdBy.startsWith("token:")) {
     const tokenId = createdBy.slice(6);
-    const token = userRepository.findSystemTokenById(tokenId);
+    const token = await userRepository.findSystemTokenById(tokenId);
     return token ? `Agent with ${token.name}` : createdBy;
   }
-  const user = userRepository.findById(createdBy);
+  const user = await userRepository.findById(createdBy);
   return user?.email ?? createdBy;
 }
 
@@ -44,8 +44,8 @@ export const invariantService = {
       updatedAt: now,
     };
 
-    db.transaction((tx) => {
-      invariantRepository.createInvariant(record, tx);
+    await db.transaction(async (tx) => {
+      await invariantRepository.createInvariant(record, tx);
 
       if (labels && Object.keys(labels).length > 0) {
         const labelRows = Object.entries(labels).map(([key, value]) => ({
@@ -53,10 +53,10 @@ export const invariantService = {
           key,
           value,
         }));
-        invariantRepository.insertLabels(labelRows, tx);
+        await invariantRepository.insertLabels(labelRows, tx);
       }
 
-      auditService.logEvent(tx, auth, "invariant.created", id, fields.title, {
+      await auditService.logEvent(tx, auth, "invariant.created", id, fields.title, {
         source: auth.source,
       });
     });
@@ -80,24 +80,26 @@ export const invariantService = {
       obj[l.key] = l.value;
     }
 
-    const dataWithLabels = data.map((r) => ({
-      ...r,
-      labels: labelMap.get(r.id) ?? {},
-      createdByDisplay: resolveCreatedBy(r.createdBy),
-    }));
+    const dataWithLabels = await Promise.all(
+      data.map(async (r) => ({
+        ...r,
+        labels: labelMap.get(r.id) ?? {},
+        createdByDisplay: await resolveCreatedBy(r.createdBy),
+      })),
+    );
 
     return { data: dataWithLabels, total };
   },
 
   async getInvariant(id: string) {
-    const result = invariantRepository.findById(id);
+    const result = await invariantRepository.findById(id);
     if (!result) return null;
 
-    const labels = invariantRepository.getLabels(id);
+    const labels = await invariantRepository.getLabels(id);
     const labelObj: Record<string, string> = {};
     for (const l of labels) labelObj[l.key] = l.value;
 
-    const createdByDisplay = resolveCreatedBy(result.createdBy);
+    const createdByDisplay = await resolveCreatedBy(result.createdBy);
 
     return { ...result, labels: labelObj, createdByDisplay };
   },
@@ -108,7 +110,7 @@ export const invariantService = {
     labels: Record<string, string> | undefined,
     auth: any,
   ) {
-    const existing = invariantRepository.findById(id);
+    const existing = await invariantRepository.findById(id);
     if (!existing) {
       const error = new Error("Not found") as any;
       error.statusCode = 404;
@@ -132,18 +134,18 @@ export const invariantService = {
       updatedAt: new Date().toISOString(),
     };
 
-    db.transaction((tx) => {
-      invariantRepository.updateInvariant(id, updates, tx);
+    await db.transaction(async (tx) => {
+      await invariantRepository.updateInvariant(id, updates, tx);
 
       if (labels !== undefined) {
-        invariantRepository.deleteLabels(id, tx);
+        await invariantRepository.deleteLabels(id, tx);
         if (Object.keys(labels).length > 0) {
           const labelRows = Object.entries(labels).map(([key, value]) => ({
             invariantId: id,
             key,
             value,
           }));
-          invariantRepository.insertLabels(labelRows, tx);
+          await invariantRepository.insertLabels(labelRows, tx);
         }
       }
 
@@ -155,7 +157,7 @@ export const invariantService = {
         }
       }
       if (labels !== undefined) {
-        const oldLabels = invariantRepository.getLabels(id, tx);
+        const oldLabels = await invariantRepository.getLabels(id, tx);
         const oldLabelsObj = oldLabels.reduce(
           (acc: Record<string, string>, row: { key: string; value: string }) => {
             acc[row.key] = row.value;
@@ -169,7 +171,9 @@ export const invariantService = {
       }
 
       if (fieldsChanged.length > 0) {
-        auditService.logEvent(tx, auth, "invariant.updated", id, existing.title, { fieldsChanged });
+        await auditService.logEvent(tx, auth, "invariant.updated", id, existing.title, {
+          fieldsChanged,
+        });
       }
     });
 
@@ -182,7 +186,7 @@ export const invariantService = {
     comment: string | undefined,
     auth: any,
   ) {
-    const existing = invariantRepository.findById(id);
+    const existing = await invariantRepository.findById(id);
     if (!existing) {
       const error = new Error("Not found") as any;
       error.statusCode = 404;
@@ -200,9 +204,15 @@ export const invariantService = {
       throw error;
     }
 
-    db.transaction((tx) => {
-      invariantRepository.updateStatus(id, targetStatus, auth.userId, new Date().toISOString(), tx);
-      auditService.logEvent(tx, auth, "invariant.status-changed", id, existing.title, {
+    await db.transaction(async (tx) => {
+      await invariantRepository.updateStatus(
+        id,
+        targetStatus,
+        auth.userId,
+        new Date().toISOString(),
+        tx,
+      );
+      await auditService.logEvent(tx, auth, "invariant.status-changed", id, existing.title, {
         oldStatus: existing.status,
         newStatus: targetStatus,
         comment: comment ?? null,

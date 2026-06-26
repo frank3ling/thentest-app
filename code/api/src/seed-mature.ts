@@ -3,7 +3,7 @@
  * ~300 invariants, ~3000 protocol entries.
  * Run: cd code/api && npx tsx src/seed-mature.ts
  */
-import { db } from "./db.js";
+import { db } from "./persistence/db.js";
 import {
   invariants,
   protocolEntries,
@@ -11,7 +11,7 @@ import {
   invariantLabels,
   users,
   systemLogs,
-} from "./schema.js";
+} from "./persistence/schema.js";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 
@@ -91,11 +91,11 @@ function getSeedProtocolDetails(result: "passed" | "failed" | "not-testable", ti
 
 // --- Users ---
 
-const admin = db.select().from(users).where(eq(users.email, "admin@test.local")).get();
+const admin = await db.select().from(users).where(eq(users.email, "admin@test.local")).get();
 if (!admin) {
   throw new Error("Admin user not found for seeding");
 }
-const user = db.select().from(users).where(eq(users.email, "user@test.local")).get();
+const user = await db.select().from(users).where(eq(users.email, "user@test.local")).get();
 const USER_IDS = [admin.id, user?.id ?? admin.id];
 const ADMIN_ID = admin.id;
 
@@ -293,11 +293,11 @@ function makeStatement(title: string): string {
 // --- Seed logic ---
 
 async function seed() {
-  db.delete(protocolLabels).run();
-  db.delete(protocolEntries).run();
-  db.delete(invariantLabels).run();
-  db.delete(invariants).run();
-  db.delete(systemLogs).run();
+  await db.delete(protocolLabels).run();
+  await db.delete(protocolEntries).run();
+  await db.delete(invariantLabels).run();
+  await db.delete(invariants).run();
+  await db.delete(systemLogs).run();
   console.log("[seed-mature] Cleared existing data");
 
   // Distribution for a mature system
@@ -404,7 +404,8 @@ npm run verify -- --id=${id}
 \`\`\``;
       }
 
-      db.insert(invariants)
+      await db
+        .insert(invariants)
         .values({
           id,
           title: titleStr,
@@ -457,7 +458,7 @@ npm run verify -- --id=${id}
           key,
           value: pick(possibleValues[key]),
         }));
-        db.insert(invariantLabels).values(labelRows).run();
+        await db.insert(invariantLabels).values(labelRows).run();
       }
     }
   }
@@ -485,7 +486,8 @@ npm run verify -- --id=${id}
       const releaseVer = Math.random() > 0.7 ? `v1.${between(0, 24)}.${between(0, 99)}` : null;
       const details = getSeedProtocolDetails(result, inv.title);
 
-      db.insert(protocolEntries)
+      await db
+        .insert(protocolEntries)
         .values({
           id: entryId,
           invariantId: inv.id,
@@ -498,7 +500,8 @@ npm run verify -- --id=${id}
         })
         .run();
 
-      db.insert(protocolLabels)
+      await db
+        .insert(protocolLabels)
         .values({
           protocolId: entryId,
           key: "agent",
@@ -507,7 +510,8 @@ npm run verify -- --id=${id}
         .run();
 
       if (sessId) {
-        db.insert(protocolLabels)
+        await db
+          .insert(protocolLabels)
           .values({
             protocolId: entryId,
             key: "session",
@@ -516,7 +520,8 @@ npm run verify -- --id=${id}
           .run();
       }
       if (releaseVer) {
-        db.insert(protocolLabels)
+        await db
+          .insert(protocolLabels)
           .values({
             protocolId: entryId,
             key: "release",
@@ -537,7 +542,8 @@ npm run verify -- --id=${id}
       const resVal = pick(["passed", "passed", "passed", "failed"] as const);
       const details = getSeedProtocolDetails(resVal, inv.title);
 
-      db.insert(protocolEntries)
+      await db
+        .insert(protocolEntries)
         .values({
           id: entryId,
           invariantId: inv.id,
@@ -550,7 +556,8 @@ npm run verify -- --id=${id}
         })
         .run();
 
-      db.insert(protocolLabels)
+      await db
+        .insert(protocolLabels)
         .values({
           protocolId: entryId,
           key: "agent",

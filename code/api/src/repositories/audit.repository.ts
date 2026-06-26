@@ -1,5 +1,5 @@
-import { db } from "../db.js";
-import { systemLogs, users, systemTokens } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { systemLogs, users, systemTokens } from "../persistence/tables.js";
 import { eq, and, sql, desc } from "drizzle-orm";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -12,22 +12,26 @@ export interface AuditLogFilters {
 }
 
 export const auditRepository = {
-  getActorEmail(userId: string, tx: TxClient = db): string | null {
-    const actor = tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).get();
+  async getActorEmail(userId: string, tx: TxClient = db): Promise<string | null> {
+    const actor = (
+      await tx.select({ email: users.email }).from(users).where(eq(users.id, userId)).limit(1)
+    )[0];
     return actor?.email ?? null;
   },
 
-  getTokenName(tokenId: string, tx: TxClient = db): string | null {
-    const token = tx
-      .select({ name: systemTokens.name })
-      .from(systemTokens)
-      .where(eq(systemTokens.id, tokenId))
-      .get();
+  async getTokenName(tokenId: string, tx: TxClient = db): Promise<string | null> {
+    const token = (
+      await tx
+        .select({ name: systemTokens.name })
+        .from(systemTokens)
+        .where(eq(systemTokens.id, tokenId))
+        .limit(1)
+    )[0];
     return token?.name ?? null;
   },
 
-  createLogEntry(record: typeof systemLogs.$inferInsert, tx: TxClient = db) {
-    return tx.insert(systemLogs).values(record).run();
+  async createLogEntry(record: typeof systemLogs.$inferInsert, tx: TxClient = db) {
+    await tx.insert(systemLogs).values(record);
   },
 
   async queryAndCount(
@@ -42,21 +46,21 @@ export const auditRepository = {
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const countResult = tx
-      .select({ count: sql<number>`count(*)` })
-      .from(systemLogs)
-      .where(where)
-      .get();
+    const countResult = (
+      await tx
+        .select({ count: sql<number>`count(*)` })
+        .from(systemLogs)
+        .where(where)
+    )[0];
     const total = countResult?.count ?? 0;
 
-    const results = tx
+    const results = await tx
       .select()
       .from(systemLogs)
       .where(where)
       .orderBy(desc(systemLogs.createdAt))
       .limit(limit)
-      .offset(offset)
-      .all();
+      .offset(offset);
 
     return { data: results, total };
   },

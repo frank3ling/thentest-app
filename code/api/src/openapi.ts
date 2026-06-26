@@ -27,6 +27,7 @@ const Invariant = z
     precondition: z.string().nullable(),
     assertion: z.string(),
     failureIndicator: z.string(),
+    referenceUrl: z.string(),
     verificationHint: z.string().nullable(),
     labels: z.record(z.string()),
     lastTestedAt: z.string().nullable(),
@@ -99,6 +100,17 @@ registry.registerPath({
         },
       },
     },
+    503: {
+      description: "Database unreachable (INV-DB-006)",
+      content: {
+        "application/json": {
+          schema: z.object({
+            status: z.literal("unavailable"),
+            timestamp: z.string().datetime(),
+          }),
+        },
+      },
+    },
   },
 });
 
@@ -119,6 +131,7 @@ registry.registerPath({
             severity: Severity,
             assertion: z.string().min(1),
             failureIndicator: z.string().min(1),
+            referenceUrl: z.string().url(),
             precondition: z.string().optional(),
             verificationHint: z.string().optional(),
             notes: z.string().optional(),
@@ -207,6 +220,7 @@ registry.registerPath({
             severity: Severity.optional(),
             assertion: z.string().min(1).optional(),
             failureIndicator: z.string().min(1).optional(),
+            referenceUrl: z.string().url().optional(),
             precondition: z.string().optional(),
             verificationHint: z.string().optional(),
             labels: z.record(z.string()).optional(),

@@ -61,8 +61,8 @@ app.post("/tokens", async (c) => {
 });
 
 // GET /api/v1/admin/tokens
-app.get("/tokens", (c) => {
-  const tokens = userService.listTokens();
+app.get("/tokens", async (c) => {
+  const tokens = await userService.listTokens();
   return c.json(tokens);
 });
 
@@ -79,8 +79,8 @@ app.delete("/tokens/:id", async (c) => {
 });
 
 // GET /api/v1/admin/users
-app.get("/users", (c) => {
-  const allUsers = userService.listUsers();
+app.get("/users", async (c) => {
+  const allUsers = await userService.listUsers();
   return c.json(allUsers);
 });
 

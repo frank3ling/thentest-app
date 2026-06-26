@@ -1,5 +1,5 @@
-import { db } from "../db.js";
-import { invariants, invariantLabels } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { invariants, invariantLabels } from "../persistence/tables.js";
 import { eq, and, or, like, lte, sql, inArray, desc } from "drizzle-orm";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,54 +16,53 @@ export interface InvariantFilters {
 }
 
 export const invariantRepository = {
-  findById(id: string, tx: TxClient = db) {
-    return tx.select().from(invariants).where(eq(invariants.id, id)).get();
+  async findById(id: string, tx: TxClient = db) {
+    return (await tx.select().from(invariants).where(eq(invariants.id, id)).limit(1))[0];
   },
 
-  createInvariant(record: typeof invariants.$inferInsert, tx: TxClient = db) {
-    return tx.insert(invariants).values(record).run();
+  async createInvariant(record: typeof invariants.$inferInsert, tx: TxClient = db) {
+    await tx.insert(invariants).values(record);
   },
 
-  insertLabels(rows: Array<typeof invariantLabels.$inferInsert>, tx: TxClient = db) {
-    return tx.insert(invariantLabels).values(rows).run();
+  async insertLabels(rows: Array<typeof invariantLabels.$inferInsert>, tx: TxClient = db) {
+    await tx.insert(invariantLabels).values(rows);
   },
 
-  deleteLabels(invariantId: string, tx: TxClient = db) {
-    return tx.delete(invariantLabels).where(eq(invariantLabels.invariantId, invariantId)).run();
+  async deleteLabels(invariantId: string, tx: TxClient = db) {
+    await tx.delete(invariantLabels).where(eq(invariantLabels.invariantId, invariantId));
   },
 
-  getLabels(invariantId: string, tx: TxClient = db) {
-    return tx
+  async getLabels(invariantId: string, tx: TxClient = db) {
+    return await tx
       .select()
       .from(invariantLabels)
-      .where(eq(invariantLabels.invariantId, invariantId))
-      .all();
+      .where(eq(invariantLabels.invariantId, invariantId));
   },
 
-  getLabelsForInvariants(ids: string[], tx: TxClient = db) {
+  async getLabelsForInvariants(ids: string[], tx: TxClient = db) {
     if (ids.length === 0) return [];
-    return tx.select().from(invariantLabels).where(inArray(invariantLabels.invariantId, ids)).all();
+    return await tx.select().from(invariantLabels).where(inArray(invariantLabels.invariantId, ids));
   },
 
-  updateInvariant(id: string, values: Partial<typeof invariants.$inferInsert>, tx: TxClient = db) {
-    return tx.update(invariants).set(values).where(eq(invariants.id, id)).run();
+  async updateInvariant(
+    id: string,
+    values: Partial<typeof invariants.$inferInsert>,
+    tx: TxClient = db,
+  ) {
+    await tx.update(invariants).set(values).where(eq(invariants.id, id));
   },
 
-  updateStatus(
+  async updateStatus(
     id: string,
     status: "pending" | "active" | "inactive" | "archived",
     updatedBy: string,
     updatedAt: string,
     tx: TxClient = db,
   ) {
-    return tx
-      .update(invariants)
-      .set({ status, updatedBy, updatedAt })
-      .where(eq(invariants.id, id))
-      .run();
+    await tx.update(invariants).set({ status, updatedBy, updatedAt }).where(eq(invariants.id, id));
   },
 
-  updateDenormalization(
+  async updateDenormalization(
     id: string,
     result: "passed" | "failed" | "not-testable",
     now: string,
@@ -77,23 +76,21 @@ export const invariantRepository = {
     if (result === "passed") {
       invUpdate.lastSuccessAt = now;
     }
-    return tx.update(invariants).set(invUpdate).where(eq(invariants.id, id)).run();
+    await tx.update(invariants).set(invUpdate).where(eq(invariants.id, id));
   },
 
-  anonymizeCreatedBy(userId: string, tx: TxClient = db) {
-    return tx
+  async anonymizeCreatedBy(userId: string, tx: TxClient = db) {
+    await tx
       .update(invariants)
       .set({ createdBy: "[deleted]" })
-      .where(eq(invariants.createdBy, userId))
-      .run();
+      .where(eq(invariants.createdBy, userId));
   },
 
-  anonymizeUpdatedBy(userId: string, tx: TxClient = db) {
-    return tx
+  async anonymizeUpdatedBy(userId: string, tx: TxClient = db) {
+    await tx
       .update(invariants)
       .set({ updatedBy: "[deleted]" })
-      .where(eq(invariants.updatedBy, userId))
-      .run();
+      .where(eq(invariants.updatedBy, userId));
   },
 
   async queryAndCount(
@@ -126,16 +123,15 @@ export const invariantRepository = {
         (lf) =>
           sql`(${invariantLabels.key} = ${lf.key} AND ${invariantLabels.value} = ${lf.value})`,
       );
-      const matchingIds = tx
+      const matchingRows = await tx
         .select({ invariantId: invariantLabels.invariantId })
         .from(invariantLabels)
         .where(or(...labelConditions))
         .groupBy(invariantLabels.invariantId)
         .having(
           sql`COUNT(DISTINCT ${invariantLabels.key} || ':' || ${invariantLabels.value}) = ${filters.labelFilters.length}`,
-        )
-        .all()
-        .map((r: any) => r.invariantId);
+        );
+      const matchingIds = matchingRows.map((r: any) => r.invariantId);
 
       if (matchingIds.length === 0) {
         return { data: [], total: 0 };
@@ -146,11 +142,12 @@ export const invariantRepository = {
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     // Total count
-    const countResult = tx
-      .select({ count: sql<number>`count(*)` })
-      .from(invariants)
-      .where(where)
-      .get();
+    const countResult = (
+      await tx
+        .select({ count: sql<number>`count(*)` })
+        .from(invariants)
+        .where(where)
+    )[0];
     const total = countResult?.count ?? 0;
 
     // Sorting
@@ -170,7 +167,7 @@ export const invariantRepository = {
         orderBy = [desc(invariants.createdAt)];
     }
 
-    const results = tx
+    const results = await tx
       .select({
         id: invariants.id,
         title: invariants.title,
@@ -188,8 +185,7 @@ export const invariantRepository = {
       .where(where)
       .orderBy(...orderBy)
       .limit(limit)
-      .offset(offset)
-      .all();
+      .offset(offset);
 
     return { data: results, total };
   },

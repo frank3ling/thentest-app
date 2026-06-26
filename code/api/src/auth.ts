@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID, createHash } from "crypto";
 import { eq } from "drizzle-orm";
-import { db } from "./db.js";
-import { users, invites } from "./schema.js";
+import { db } from "./persistence/db.js";
+import { users, invites } from "./persistence/tables.js";
 import fs from "node:fs";
 import path from "node:path";
 import { invariantRepository } from "./repositories/invariant.repository.js";
@@ -56,12 +56,9 @@ export async function bootstrap(): Promise<void> {
   // ADMIN_RESET: one-shot reset — generates new invite, then refuses to repeat
   if (process.env.ADMIN_RESET === "true") {
     // Guard: check if a pending system invite already exists for this email (prevents repeated resets)
-    const pendingInvite = db
-      .select()
-      .from(invites)
-      .where(eq(invites.email, adminEmail))
-      .all()
-      .find((i) => !i.usedAt && new Date(i.expiresAt) > new Date());
+    const pendingInvite = (
+      await db.select().from(invites).where(eq(invites.email, adminEmail))
+    ).find((i) => !i.usedAt && new Date(i.expiresAt) > new Date());
 
     if (pendingInvite) {
       console.log(
@@ -70,7 +67,7 @@ export async function bootstrap(): Promise<void> {
       return;
     }
 
-    const existing = db.select().from(users).where(eq(users.email, adminEmail)).get();
+    const existing = (await db.select().from(users).where(eq(users.email, adminEmail)).limit(1))[0];
     if (existing) {
       const token = randomBytes(32).toString("hex");
       const tokenHash = createHash("sha256").update(token).digest("hex");
@@ -78,24 +75,22 @@ export async function bootstrap(): Promise<void> {
       const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
 
       // Delete user, cleanly anonymize/cleanup its references and insert new invite in one transaction
-      db.transaction((tx) => {
-        invariantRepository.anonymizeCreatedBy(existing.id, tx);
-        invariantRepository.anonymizeUpdatedBy(existing.id, tx);
-        protocolRepository.anonymizeCreatedBy(existing.id, tx);
-        userRepository.anonymizeSystemTokensCreatedBy(existing.id, tx);
-        userRepository.anonymizeInvitesCreatedBy(existing.id, tx);
-        userRepository.deleteUser(existing.id, tx);
+      await db.transaction(async (tx) => {
+        await invariantRepository.anonymizeCreatedBy(existing.id, tx);
+        await invariantRepository.anonymizeUpdatedBy(existing.id, tx);
+        await protocolRepository.anonymizeCreatedBy(existing.id, tx);
+        await userRepository.anonymizeSystemTokensCreatedBy(existing.id, tx);
+        await userRepository.anonymizeInvitesCreatedBy(existing.id, tx);
+        await userRepository.deleteUser(existing.id, tx);
 
-        tx.insert(invites)
-          .values({
-            id: randomUUID(),
-            email: adminEmail,
-            tokenHash,
-            createdBy: "system",
-            expiresAt,
-            createdAt: now,
-          })
-          .run();
+        await tx.insert(invites).values({
+          id: randomUUID(),
+          email: adminEmail,
+          tokenHash,
+          createdBy: "system",
+          expiresAt,
+          createdAt: now,
+        });
       });
 
       console.log("");
@@ -114,7 +109,7 @@ export async function bootstrap(): Promise<void> {
     }
   }
 
-  const userCount = db.select().from(users).all().length;
+  const userCount = (await db.select().from(users)).length;
   if (userCount > 0) {
     return; // Already bootstrapped
   }
@@ -125,16 +120,14 @@ export async function bootstrap(): Promise<void> {
   const now = new Date().toISOString();
   const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
 
-  db.insert(invites)
-    .values({
-      id: randomUUID(),
-      email: adminEmail,
-      tokenHash,
-      createdBy: "system",
-      expiresAt,
-      createdAt: now,
-    })
-    .run();
+  await db.insert(invites).values({
+    id: randomUUID(),
+    email: adminEmail,
+    tokenHash,
+    createdBy: "system",
+    expiresAt,
+    createdAt: now,
+  });
 
   console.log("");
   console.log("╔══════════════════════════════════════════════════════════════╗");

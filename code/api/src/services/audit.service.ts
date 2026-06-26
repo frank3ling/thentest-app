@@ -1,5 +1,5 @@
 import { auditRepository, AuditLogFilters } from "../repositories/audit.repository.js";
-import { db } from "../db.js";
+import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -7,7 +7,7 @@ type TxClient = typeof db | any;
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
 export const auditService = {
-  logEvent(
+  async logEvent(
     tx: TxClient,
     auth: { userId: string; type: string; source: string; ipAddress?: string | null },
     action: string,
@@ -17,16 +17,16 @@ export const auditService = {
   ) {
     let actorEmail = "unknown";
     if (auth.type === "session") {
-      actorEmail = auditRepository.getActorEmail(auth.userId, tx) ?? "unknown";
+      actorEmail = (await auditRepository.getActorEmail(auth.userId, tx)) ?? "unknown";
     } else if (auth.type === "system-token") {
       const tokenId = auth.userId.startsWith("token:") ? auth.userId.slice(6) : auth.userId;
-      const tokenName = auditRepository.getTokenName(tokenId, tx);
+      const tokenName = await auditRepository.getTokenName(tokenId, tx);
       actorEmail = tokenName ? `Token: ${tokenName}` : auth.userId;
     } else {
       actorEmail = auth.userId;
     }
 
-    auditRepository.createLogEntry(
+    await auditRepository.createLogEntry(
       {
         id: randomUUID(),
         action,

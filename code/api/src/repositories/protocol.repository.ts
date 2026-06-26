@@ -1,5 +1,5 @@
-import { db } from "../db.js";
-import { protocolEntries, protocolLabels, invariants } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { protocolEntries, protocolLabels, invariants } from "../persistence/tables.js";
 import { eq, and, gte, lte, sql, inArray, desc } from "drizzle-orm";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -17,33 +17,32 @@ export interface ProtocolFilters {
 }
 
 export const protocolRepository = {
-  findById(id: string, tx: TxClient = db) {
-    return tx.select().from(protocolEntries).where(eq(protocolEntries.id, id)).get();
+  async findById(id: string, tx: TxClient = db) {
+    return (await tx.select().from(protocolEntries).where(eq(protocolEntries.id, id)).limit(1))[0];
   },
 
-  createProtocolEntry(record: typeof protocolEntries.$inferInsert, tx: TxClient = db) {
-    return tx.insert(protocolEntries).values(record).run();
+  async createProtocolEntry(record: typeof protocolEntries.$inferInsert, tx: TxClient = db) {
+    await tx.insert(protocolEntries).values(record);
   },
 
-  insertLabels(rows: Array<typeof protocolLabels.$inferInsert>, tx: TxClient = db) {
-    return tx.insert(protocolLabels).values(rows).run();
+  async insertLabels(rows: Array<typeof protocolLabels.$inferInsert>, tx: TxClient = db) {
+    await tx.insert(protocolLabels).values(rows);
   },
 
-  getLabels(protocolId: string, tx: TxClient = db) {
-    return tx.select().from(protocolLabels).where(eq(protocolLabels.protocolId, protocolId)).all();
+  async getLabels(protocolId: string, tx: TxClient = db) {
+    return await tx.select().from(protocolLabels).where(eq(protocolLabels.protocolId, protocolId));
   },
 
-  getLabelsForProtocols(ids: string[], tx: TxClient = db) {
+  async getLabelsForProtocols(ids: string[], tx: TxClient = db) {
     if (ids.length === 0) return [];
-    return tx.select().from(protocolLabels).where(inArray(protocolLabels.protocolId, ids)).all();
+    return await tx.select().from(protocolLabels).where(inArray(protocolLabels.protocolId, ids));
   },
 
-  anonymizeCreatedBy(userId: string, tx: TxClient = db) {
-    return tx
+  async anonymizeCreatedBy(userId: string, tx: TxClient = db) {
+    await tx
       .update(protocolEntries)
       .set({ createdBy: "[deleted]" })
-      .where(eq(protocolEntries.createdBy, userId))
-      .run();
+      .where(eq(protocolEntries.createdBy, userId));
   },
 
   async queryAndCount(
@@ -84,11 +83,11 @@ export const protocolRepository = {
           .leftJoin(invariants, eq(protocolEntries.invariantId, invariants.id))
       : tx.select({ count: sql<number>`count(*)` }).from(protocolEntries);
 
-    const countResult = countQuery.where(where).get();
+    const countResult = (await countQuery.where(where))[0];
     const total = countResult?.count ?? 0;
 
     // Results query
-    const results = tx
+    const results = await tx
       .select({
         id: protocolEntries.id,
         invariantId: protocolEntries.invariantId,
@@ -105,8 +104,7 @@ export const protocolRepository = {
       .where(where)
       .orderBy(desc(protocolEntries.testedAt))
       .limit(limit)
-      .offset(offset)
-      .all();
+      .offset(offset);
 
     return { data: results, total };
   },

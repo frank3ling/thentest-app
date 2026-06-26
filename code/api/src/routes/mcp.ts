@@ -3,8 +3,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { createMcpServer } from "../mcp.js";
 import { createHash } from "crypto";
 import { eq, and, isNull } from "drizzle-orm";
-import { db } from "../db.js";
-import { systemTokens, users } from "../schema.js";
+import { db } from "../persistence/db.js";
+import { systemTokens, users } from "../persistence/tables.js";
 
 const app = new Hono();
 
@@ -20,11 +20,13 @@ app.all("/", async (c) => {
   const tokenValue = authHeader.slice(7);
   const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
 
-  const token = db
-    .select()
-    .from(systemTokens)
-    .where(and(eq(systemTokens.tokenHash, tokenHash), isNull(systemTokens.revokedAt)))
-    .get();
+  const token = (
+    await db
+      .select()
+      .from(systemTokens)
+      .where(and(eq(systemTokens.tokenHash, tokenHash), isNull(systemTokens.revokedAt)))
+      .limit(1)
+  )[0];
 
   if (!token) {
     return c.json({ error: "Invalid token" }, 401);
@@ -35,11 +37,13 @@ app.all("/", async (c) => {
   }
 
   if (token.createdBy !== "[deleted]") {
-    const creator = db
-      .select({ status: users.status })
-      .from(users)
-      .where(eq(users.id, token.createdBy))
-      .get();
+    const creator = (
+      await db
+        .select({ status: users.status })
+        .from(users)
+        .where(eq(users.id, token.createdBy))
+        .limit(1)
+    )[0];
     if (!creator || creator.status === "locked") {
       return c.json({ error: "Token creator is locked or deleted" }, 401);
     }
