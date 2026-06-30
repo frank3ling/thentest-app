@@ -1,0 +1,205 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  commit-lint:
+    name: Conventional Commits Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check PR Title
+        if: github.event_name == 'pull_request'
+        run: |
+          TITLE="${{ github.event.pull_request.title }}"
+          REGEX="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9_-]+\))?: .+"
+          if [[ ! "$TITLE" =~ $REGEX ]]; then
+            echo "Error: PR title '$TITLE' does not follow Conventional Commits format."
+            exit 1
+          fi
+
+      - name: Check Commit Messages
+        if: github.event_name == 'push'
+        run: |
+          if [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            commits=$(git log -n 5 --format=%s)
+          else
+            commits=$(git log --format=%s ${{ github.event.before }}..${{ github.event.after }} 2>/dev/null || git log -1 --format=%s)
+          fi
+          REGEX="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9_-]+\))?: .+"
+          while IFS= read -r commit; do
+            if [ -n "$commit" ] && [[ ! "$commit" =~ $REGEX ]]; then
+              echo "Error: Commit message '$commit' does not follow Conventional Commits format."
+              exit 1
+            fi
+          done <<< "$commits"
+
+  gitleaks:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  semgrep:
+    name: Semgrep SAST Scan
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Run Semgrep
+        run: semgrep scan --config auto --error
+
+  quality-gate-api:
+    name: API Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: code/api/package-lock.json
+      - name: Install dependencies
+        run: cd code/api && npm ci
+      - name: Dependency Updates Check
+        run: cd code/api && npm outdated || true
+      - name: Run API Check
+        run: cd code/api && npm run check
+
+  parity-postgres:
+    name: Postgres Parity Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: thentest
+          POSTGRES_PASSWORD: thentest
+          POSTGRES_DB: thentest
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U thentest"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://thentest:thentest@localhost:5432/thentest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: code/api/package-lock.json
+      - name: Install dependencies
+        run: cd code/api && npm ci
+      - name: Run backend parity tests against Postgres (INV-DB-002)
+        run: cd code/api && npm run test:pg
+
+  quality-gate-frontend:
+    name: Frontend Quality Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: code/frontend/package-lock.json
+      - name: Install dependencies
+        run: cd code/frontend && npm ci
+      - name: Dependency Updates Check
+        run: cd code/frontend && npm outdated || true
+      - name: Run Frontend Check
+        run: cd code/frontend && npm run check
+
+  docker-build-scan-publish:
+    name: Docker Build, Scan & Publish
+    runs-on: ubuntu-latest
+    needs: [commit-lint, gitleaks, semgrep, quality-gate-api, quality-gate-frontend, parity-postgres]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          tags: thentest:local
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'thentest:local'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata (tags, labels) for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=ref,event=branch
+            type=ref,event=pr
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=
+
+      - name: Build and push Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
