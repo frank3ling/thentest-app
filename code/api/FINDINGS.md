@@ -37,7 +37,7 @@ Status: `Resolved` (in Spec überführt), `Accepted` (bewusst so gelassen), `—
 **Kontext**: `npm run check` führt tsc + eslint + prettier in einem Aufruf aus. Verhindert dass CI oder Agents Teile vergessen.
 **Entscheidung**: `"check": "tsc --noEmit && eslint src/ && prettier --check \"src/**/*.ts\""`.
 **Spec-Lücke**: Kein CI/Quality-Gate in stack.md definiert.
-**Resolved**: `spec/cross-cutting/stack.md` → Dev-Workflow-Tabelle + `.github/instructions/api-quality-gate.instructions.md` (2026-06-10)
+**Resolved**: `spec/cross-cutting/stack.md` → Dev-Workflow-Tabelle + `.agents/instructions/api-quality-gate.instructions.md` (2026-06-10)
 
 ## F-API-004: npm audit false positives in Dev-Dependencies
 
