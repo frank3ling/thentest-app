@@ -3,7 +3,7 @@
  * ~300 invariants, ~3000 protocol entries.
  * Run: cd code/api && npx tsx src/seed-mature.ts
  */
-import { db } from "./persistence/db.js";
+import { db } from "../db.js";
 import {
   invariants,
   protocolEntries,
@@ -11,7 +11,7 @@ import {
   invariantLabels,
   users,
   systemLogs,
-} from "./persistence/schema.js";
+} from "../schema.js";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 

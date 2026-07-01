@@ -5,7 +5,7 @@ import { createHash } from "crypto";
 import { eq, and, isNull } from "drizzle-orm";
 import { db } from "../persistence/db.js";
 import { systemTokens, users } from "../persistence/tables.js";
-import { getJwtSecret } from "../auth.js";
+import { getJwtSecret } from "../services/jwt.service.js";
 
 export interface AuthContext {
   userId: string;

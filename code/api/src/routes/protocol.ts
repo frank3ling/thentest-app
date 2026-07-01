@@ -1,7 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { protocolService } from "../services/protocol.service.js";
-import { handleRouteError } from "./utils.js";
+import { protocolRepository } from "../repositories/protocol.repository.js";
+import { licenseService } from "../services/license.service.js";
+import { handleRouteError } from "./error-handler.js";
+import {
+  registry,
+  ProtocolResult,
+  ProtocolEntry,
+  ErrorResponse,
+  bearerAuth,
+  cookieAuth,
+} from "../openapi/registry.js";
 
 const app = new Hono();
 
@@ -66,6 +76,18 @@ app.post("/", async (c) => {
 
   const auth = c.get("auth");
   try {
+    const testedAfter = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const count = await protocolRepository.countInWindow(testedAfter);
+    const limit = licenseService.getMaxProtocolsPerWindow();
+    if (count >= limit) {
+      return c.json(
+        {
+          error: `Protocol volume limit reached. The current license limit is maxProtocolsPerWindow = ${limit} per 30-day rolling window.`,
+        },
+        402,
+      );
+    }
+
     const record = await protocolService.createProtocolEntry(parsed.data, auth);
     return c.json(record, 201);
   } catch (e: any) {
@@ -161,6 +183,111 @@ app.all("/", (c) => {
     return c.json({ error: "Method not allowed on protocol collection" }, 405);
   }
   return c.json({ error: "Not Found" }, 404);
+});
+
+// --- OpenAPI registrations ---
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/protocol",
+  summary: "Create protocol entry",
+  description:
+    "Append-only verification result. Notes required when result is failed/not-testable.",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            invariantId: z.string().min(1),
+            result: ProtocolResult,
+            agent: z.string().optional(),
+            sessionId: z.string().optional(),
+            release: z.string().optional(),
+            notes: z.string().optional(),
+            context: z.record(z.string()).optional(),
+            summary: z.string().optional(),
+            attachments: z
+              .array(
+                z.object({
+                  url: z.string(),
+                  type: z.enum(["image", "video", "log", "other"]),
+                  name: z.string().optional(),
+                  sizeBytes: z.number().optional(),
+                }),
+              )
+              .optional(),
+            labels: z.record(z.string()).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "Protocol entry created",
+      content: { "application/json": { schema: ProtocolEntry } },
+    },
+    400: {
+      description: "Validation failed",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+    404: {
+      description: "Invariant not found",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/protocol",
+  summary: "List protocol entries",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: {
+    query: z.object({
+      invariantId: z.string().optional(),
+      result: ProtocolResult.optional(),
+      sessionId: z.string().optional(),
+      release: z.string().optional(),
+      testedAfter: z.string().optional(),
+      testedBefore: z.string().optional(),
+      limit: z.string().optional(),
+      offset: z.string().optional(),
+    }),
+  },
+  responses: {
+    200: {
+      description: "Paginated protocol list",
+      content: {
+        "application/json": {
+          schema: z.object({
+            data: z.array(ProtocolEntry),
+            limit: z.number(),
+            offset: z.number(),
+          }),
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/protocol/{id}",
+  summary: "Get protocol entry by ID",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      description: "Protocol entry found",
+      content: { "application/json": { schema: ProtocolEntry } },
+    },
+    404: {
+      description: "Not found",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
 });
 
 export default app;

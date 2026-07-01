@@ -1,8 +1,20 @@
 import { Hono } from "hono";
-import { requireSession } from "../middleware/auth.js";
+import { requireSession } from "../middleware/auth.middleware.js";
 import { invariantService } from "../services/invariant.service.js";
+import { invariantRepository } from "../repositories/invariant.repository.js";
+import { licenseService } from "../services/license.service.js";
 import { z } from "zod";
-import { handleRouteError } from "./utils.js";
+import { handleRouteError } from "./error-handler.js";
+import {
+  registry,
+  Severity,
+  InvariantStatus,
+  ProtocolResult,
+  Invariant,
+  ErrorResponse,
+  bearerAuth,
+  cookieAuth,
+} from "../openapi/registry.js";
 
 const app = new Hono();
 
@@ -57,6 +69,17 @@ app.post("/", async (c) => {
   const { labels, ...fields } = parsed.data;
 
   try {
+    const activeCount = await invariantRepository.countActive();
+    const limit = licenseService.getMaxActiveInvariants();
+    if (activeCount >= limit) {
+      return c.json(
+        {
+          error: `Active invariant limit reached. The current license limit is maxActiveInvariants = ${limit}.`,
+        },
+        402,
+      );
+    }
+
     const record = await invariantService.createInvariant(fields, labels, auth);
     return c.json(record, 201);
   } catch (e: any) {
@@ -200,6 +223,168 @@ app.all("/", (c) => {
     return c.json({ error: "Method not allowed on invariants collection" }, 405);
   }
   return c.json({ error: "Not Found" }, 404);
+});
+
+// --- OpenAPI registrations ---
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/invariants",
+  summary: "Create invariant",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            title: z.string().min(1),
+            statement: z.string().min(1),
+            severity: Severity,
+            assertion: z.string().min(1),
+            failureIndicator: z.string().min(1),
+            referenceUrl: z.string().url(),
+            precondition: z.string().optional(),
+            verificationHint: z.string().optional(),
+            notes: z.string().optional(),
+            labels: z.record(z.string()).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "Invariant created",
+      content: { "application/json": { schema: Invariant } },
+    },
+    400: {
+      description: "Validation failed",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/invariants",
+  summary: "List invariants",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: {
+    query: z.object({
+      status: InvariantStatus.optional(),
+      severity: Severity.optional(),
+      lastResult: ProtocolResult.optional(),
+      notTestedSinceDays: z.string().optional(),
+      q: z.string().optional(),
+      limit: z.string().optional(),
+      offset: z.string().optional(),
+    }),
+  },
+  responses: {
+    200: {
+      description: "Paginated invariant list",
+      content: {
+        "application/json": {
+          schema: z.object({
+            data: z.array(Invariant),
+            limit: z.number(),
+            offset: z.number(),
+          }),
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/invariants/{id}",
+  summary: "Get invariant by ID",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      description: "Invariant found",
+      content: { "application/json": { schema: Invariant } },
+    },
+    404: {
+      description: "Not found",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/invariants/{id}",
+  summary: "Update invariant fields",
+  description: "Updates mutable fields. Status changes use the /status endpoint.",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            title: z.string().min(1).optional(),
+            statement: z.string().min(1).optional(),
+            severity: Severity.optional(),
+            assertion: z.string().min(1).optional(),
+            failureIndicator: z.string().min(1).optional(),
+            referenceUrl: z.string().url().optional(),
+            precondition: z.string().optional(),
+            verificationHint: z.string().optional(),
+            labels: z.record(z.string()).optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "Updated invariant",
+      content: { "application/json": { schema: Invariant } },
+    },
+    404: {
+      description: "Not found",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+    409: {
+      description: "Cannot edit archived invariant",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/invariants/{id}/status",
+  summary: "Transition invariant status",
+  description: "Human-in-the-loop status transition (requires session, not API token alone).",
+  security: [{ [cookieAuth.name]: [] }],
+  request: {
+    params: z.object({ id: z.string() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            status: InvariantStatus,
+            comment: z.string().optional(),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "Status transitioned",
+      content: { "application/json": { schema: Invariant } },
+    },
+    409: {
+      description: "Invalid transition",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
 });
 
 export default app;

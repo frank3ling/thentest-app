@@ -4,26 +4,29 @@ export default defineConfig({
   test: {
     globals: false,
     environment: "node",
-    include: ["src/__tests__/**/*.test.ts"],
-    setupFiles: ["src/__tests__/setup.ts"],
-    globalSetup: ["src/__tests__/global-setup.ts"],
+    include: ["src/**/*.test.ts"],
+    setupFiles: ["src/test-setup.ts"],
+    globalSetup: ["src/test-global-setup.ts"],
     fileParallelism: false,
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],
       exclude: [
-        "src/__tests__/**",
+        "src/test-setup.ts",
+        "src/test-global-setup.ts",
+        "src/**/*.test.ts",
         "src/index.ts",
         // MCP tools are verified via invariants (blackbox/LLM-agent), not unit tests
-        "src/mcp.ts",
+        "src/mcp/**",
         "src/routes/mcp.ts",
         // Bootstrap is one-shot startup code — tested manually on fresh deploy
-        "src/auth.ts",
+        "src/services/bootstrap.service.ts",
+        // JWT secret management — filesystem I/O, tested manually
+        "src/services/jwt.service.ts",
         // OpenAPI spec definition — no logic, just schema declarations
         "src/openapi.ts",
         // Seed and migration scripts
-        "src/seed*.ts",
-        "src/seed-dev.ts",
+        "src/persistence/seeds/**",
       ],
       reporter: ["text", "text-summary"],
       thresholds: {

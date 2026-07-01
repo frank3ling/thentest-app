@@ -4,7 +4,7 @@
  * Run: cd code/api && npx tsx src/seed-normal.ts
  */
 import { randomUUID } from "crypto";
-import { db } from "./persistence/db.js";
+import { db } from "../db.js";
 import {
   invariants,
   invariantLabels,
@@ -12,7 +12,7 @@ import {
   protocolLabels,
   users,
   systemLogs,
-} from "./persistence/schema.js";
+} from "../schema.js";
 import { eq } from "drizzle-orm";
 
 // --- Helpers ---

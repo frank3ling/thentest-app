@@ -2,6 +2,5 @@ node_modules/
 dist/
 data/
 *.db
-zap-reports/
 .env
 .env.local

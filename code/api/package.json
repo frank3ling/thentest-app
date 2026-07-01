@@ -15,14 +15,14 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:pg": "vitest run src/__tests__/parity.test.ts",
+    "test:pg": "vitest run src/persistence/parity.test.ts",
     "zap": "../../scripts/zap-scan.sh",
     "zap:baseline": "../../scripts/zap-scan.sh --baseline",
-    "seed:dev": "tsx src/seed-dev.ts",
-    "seed:invariants": "tsx src/seed-invariants.ts",
-    "seed:normal": "tsx src/seed-normal.ts",
-    "seed:mature": "tsx src/seed-mature.ts",
-    "db:reset": "drizzle-kit push && tsx src/seed-dev.ts && tsx src/seed-normal.ts",
+    "seed:dev": "tsx src/persistence/seeds/seed-dev.ts",
+    "seed:invariants": "tsx src/persistence/seeds/seed-invariants.ts",
+    "seed:normal": "tsx src/persistence/seeds/seed-normal.ts",
+    "seed:mature": "tsx src/persistence/seeds/seed-mature.ts",
+    "db:reset": "drizzle-kit push && tsx src/persistence/seeds/seed-dev.ts && tsx src/persistence/seeds/seed-normal.ts",
     "db:push:pg": "drizzle-kit push --config drizzle.config.pg.ts"
   },
   "dependencies": {
@@ -30,7 +30,6 @@
     "@hono/node-server": "^2.0.4",
     "@libsql/client": "^0.17.4",
     "@modelcontextprotocol/sdk": "^1.29.0",
-    "@types/pg": "^8.20.0",
     "argon2": "^0.44.0",
     "drizzle-orm": "^0.45.2",
     "hono": "^4.6.0",
@@ -41,6 +40,7 @@
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "@types/node": "^22.0.0",
+    "@types/pg": "^8.20.0",
     "@vitest/coverage-v8": "^4.1.8",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9.0.0",
@@ -49,5 +49,12 @@
     "typescript": "^5.4.0",
     "typescript-eslint": "^8.0.0",
     "vitest": "^4.1.8"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.0": true,
+    "argon2@0.44.0": true,
+    "fsevents@2.3.3": true
   }
 }

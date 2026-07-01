@@ -1,8 +1,10 @@
 import { invariantRepository, InvariantFilters } from "../repositories/invariant.repository.js";
 import { userRepository } from "../repositories/user.repository.js";
 import { auditService } from "./audit.service.js";
-import { generateInvariantId } from "../invariant-service.js";
 import { db } from "../persistence/db.js";
+import { randomUUID } from "crypto";
+
+const generateInvariantId = () => randomUUID();
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   pending: ["active", "archived"],

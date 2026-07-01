@@ -10,7 +10,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-REPORT_DIR="$PROJECT_ROOT/code/api/zap-reports"
+REPORT_DIR="$PROJECT_ROOT/../../reports"
 OPENAPI_URL="http://host.docker.internal:3000/api/v1/openapi.json"
 ZAP_IMAGE="ghcr.io/zaproxy/zaproxy:stable"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)
@@ -66,4 +66,4 @@ echo "=== Scan complete ==="
 echo "HTML report: $REPORT_DIR/zap-report-$TIMESTAMP.html"
 echo "JSON report: $REPORT_DIR/zap-report-$TIMESTAMP.json"
 echo ""
-echo "Review findings and document relevant ones in code/api/FINDINGS.md"
+echo "Review findings and document relevant ones in spec/FINDINGS.md"

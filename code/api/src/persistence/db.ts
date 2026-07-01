@@ -66,9 +66,9 @@ export async function runMigrations(): Promise<void> {
   if (backend === "postgres") {
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await migrate(db as any, { migrationsFolder: "./drizzle-pg" });
+    await migrate(db as any, { migrationsFolder: "./drizzle/postgres" });
   } else {
     const { migrate } = await import("drizzle-orm/libsql/migrator");
-    await migrate(db, { migrationsFolder: "./drizzle" });
+    await migrate(db, { migrationsFolder: "./drizzle/sqlite" });
   }
 }

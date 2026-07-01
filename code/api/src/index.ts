@@ -8,9 +8,10 @@ import protocolRoutes from "./routes/protocol.js";
 import mcpRoutes from "./routes/mcp.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
-import { authMiddleware } from "./middleware/auth.js";
-import { bootstrap } from "./auth.js";
-import { openApiDocument } from "./openapi.js";
+import { authMiddleware } from "./middleware/auth.middleware.js";
+import { bootstrap } from "./services/bootstrap.service.js";
+import { licenseService } from "./services/license.service.js";
+import { getOpenApiDocument } from "./openapi.js";
 import { ping, runMigrations } from "./persistence/db.js";
 import fs from "node:fs";
 import path from "node:path";
@@ -69,7 +70,7 @@ app.get("/api/v1/health", async (c) => {
   }
 });
 app.get("/api/v1/openapi.json", (c) => {
-  return c.json(openApiDocument);
+  return c.json(getOpenApiDocument());
 });
 app.route("/api/v1/auth", authRoutes);
 
@@ -122,6 +123,7 @@ async function start(): Promise<void> {
   }
 
   await bootstrap();
+  await licenseService.loadLicense();
 
   serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Server running on http://localhost:${info.port}`);

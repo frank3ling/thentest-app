@@ -189,4 +189,12 @@ export const invariantRepository = {
 
     return { data: results, total };
   },
+
+  async countActive(tx: TxClient = db): Promise<number> {
+    const result = await tx
+      .select({ count: sql<number>`count(*)` })
+      .from(invariants)
+      .where(sql`${invariants.status} != 'archived'`);
+    return result[0]?.count ?? 0;
+  },
 };

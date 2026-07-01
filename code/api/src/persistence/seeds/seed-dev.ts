@@ -6,8 +6,8 @@
  */
 import { randomUUID } from "crypto";
 import * as argon2 from "argon2";
-import { db } from "./persistence/db.js";
-import { users } from "./persistence/schema.js";
+import { db } from "../db.js";
+import { users } from "../schema.js";
 import { eq } from "drizzle-orm";
 
 const PASSWORD = "testtesttest";

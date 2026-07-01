@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
-import { db } from "../persistence/db.js";
-import { users } from "../persistence/tables.js";
+import { db } from "./db.js";
+import { users } from "./tables.js";
 import * as argon2 from "argon2";
 import { randomBytes } from "crypto";
 

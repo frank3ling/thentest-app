@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import { createMcpServer } from "../mcp.js";
+import { createMcpServer } from "../mcp/server.js";
 import { createHash } from "crypto";
 import { eq, and, isNull } from "drizzle-orm";
 import { db } from "../persistence/db.js";

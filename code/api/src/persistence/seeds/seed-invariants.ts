@@ -2,14 +2,8 @@
  * Dev seed script — creates sample invariants across all statuses.
  * Run: cd code/api && npx tsx src/seed-invariants.ts
  */
-import { db } from "./persistence/db.js";
-import {
-  invariants,
-  protocolEntries,
-  protocolLabels,
-  invariantLabels,
-  users,
-} from "./persistence/schema.js";
+import { db } from "../db.js";
+import { invariants, protocolEntries, protocolLabels, invariantLabels, users } from "../schema.js";
 import { eq } from "drizzle-orm";
 
 function hoursAgo(h: number): string {

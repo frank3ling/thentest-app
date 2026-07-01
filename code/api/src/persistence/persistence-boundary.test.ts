@@ -29,9 +29,14 @@ function tsFiles(dir: string): string[] {
     const full = join(dir, entry);
     // The persistence boundary modules are the one place drivers may be imported.
     if (entry === BOUNDARY_DIR) continue;
-    // The test harness (__tests__) provisions databases and is not part of the
-    // application data path the boundary protects (routes/services/repositories).
-    if (entry === "__tests__") continue;
+    // Test files, setups, and global setup scripts are not part of the application data path.
+    if (
+      entry.endsWith(".test.ts") ||
+      entry.includes("test-setup") ||
+      entry.includes("test-global-setup")
+    ) {
+      continue;
+    }
     if (statSync(full).isDirectory()) out.push(...tsFiles(full));
     else if (entry.endsWith(".ts")) out.push(full);
   }

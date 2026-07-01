@@ -2,7 +2,7 @@ import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({
   schema: "./src/persistence/schema.pg.ts",
-  out: "./drizzle-pg",
+  out: "./drizzle/postgres",
   dialect: "postgresql",
   dbCredentials: {
     url:

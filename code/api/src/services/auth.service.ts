@@ -1,7 +1,7 @@
 import { userRepository } from "../repositories/user.repository.js";
 import * as argon2 from "argon2";
 import { SignJWT } from "jose";
-import { getJwtSecret } from "../auth.js";
+import { getJwtSecret } from "./jwt.service.js";
 import { createHash, randomUUID } from "crypto";
 import { db } from "../persistence/db.js";
 import { auditService } from "./audit.service.js";

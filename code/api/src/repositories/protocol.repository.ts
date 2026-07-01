@@ -108,4 +108,12 @@ export const protocolRepository = {
 
     return { data: results, total };
   },
+
+  async countInWindow(testedAfter: string, tx: TxClient = db): Promise<number> {
+    const result = await tx
+      .select({ count: sql<number>`count(*)` })
+      .from(protocolEntries)
+      .where(gte(protocolEntries.testedAt, testedAfter));
+    return result[0]?.count ?? 0;
+  },
 };

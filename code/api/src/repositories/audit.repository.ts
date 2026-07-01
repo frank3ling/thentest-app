@@ -9,6 +9,7 @@ type TxClient = typeof db | any;
 export interface AuditLogFilters {
   action?: string;
   actorEmail?: string;
+  excludeInvariants?: boolean;
 }
 
 export const auditRepository = {
@@ -43,6 +44,9 @@ export const auditRepository = {
     const conditions = [];
     if (filters.action) conditions.push(eq(systemLogs.action, filters.action));
     if (filters.actorEmail) conditions.push(eq(systemLogs.actorEmail, filters.actorEmail));
+    if (filters.excludeInvariants) {
+      conditions.push(sql`${systemLogs.action} NOT LIKE 'invariant.%'`);
+    }
 
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 

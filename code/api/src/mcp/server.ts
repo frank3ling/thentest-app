@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { invariantService } from "./services/invariant.service.js";
-import { protocolService } from "./services/protocol.service.js";
+import { invariantService } from "../services/invariant.service.js";
+import { protocolService } from "../services/protocol.service.js";
 
 export function createMcpServer(): McpServer {
   const server = new McpServer({

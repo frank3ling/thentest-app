@@ -1,9 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { setCookie, deleteCookie } from "hono/cookie";
-import { authMiddleware, getClientIp } from "../middleware/auth.js";
+import { authMiddleware, getClientIp } from "../middleware/auth.middleware.js";
 import { authService } from "../services/auth.service.js";
 import { userRepository } from "../repositories/user.repository.js";
+import { registry, ErrorResponse, cookieAuth } from "../openapi/registry.js";
 
 const app = new Hono();
 
@@ -169,6 +170,151 @@ app.post("/reset/:token", async (c) => {
   } catch (e: any) {
     return c.json({ error: e.message || "Reset token redemption failed" }, 410);
   }
+});
+
+// --- OpenAPI registrations ---
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/login",
+  summary: "Login with email and password",
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            email: z.string().email(),
+            password: z.string().min(1),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "Login successful, session cookie set",
+      content: {
+        "application/json": {
+          schema: z.object({
+            id: z.string(),
+            email: z.string().email(),
+            role: z.enum(["admin", "user"]),
+          }),
+        },
+      },
+    },
+    401: {
+      description: "Invalid credentials",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+    423: {
+      description: "Account locked",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/logout",
+  summary: "Logout (clears session cookie)",
+  responses: {
+    200: {
+      description: "Logged out",
+      content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/invite/{token}",
+  summary: "Redeem invite and set password",
+  request: {
+    params: z.object({ token: z.string() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            password: z.string().min(10),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    201: {
+      description: "Account created",
+      content: {
+        "application/json": {
+          schema: z.object({
+            id: z.string(),
+            email: z.string().email(),
+            role: z.enum(["admin", "user"]),
+          }),
+        },
+      },
+    },
+    410: {
+      description: "Invite invalid, used, or expired",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "patch",
+  path: "/api/v1/auth/password",
+  summary: "Change own password",
+  security: [{ [cookieAuth.name]: [] }],
+  request: {
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({
+            currentPassword: z.string().min(1),
+            newPassword: z.string().min(10),
+          }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "Password changed",
+      content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } },
+    },
+    401: {
+      description: "Current password incorrect",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/auth/reset/{token}",
+  summary: "Redeem password reset token",
+  request: {
+    params: z.object({ token: z.string() }),
+    body: {
+      content: {
+        "application/json": {
+          schema: z.object({ password: z.string().min(10) }),
+        },
+      },
+    },
+  },
+  responses: {
+    200: {
+      description: "Password reset successful",
+      content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } },
+    },
+    410: {
+      description: "Token invalid, used, or expired",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
 });
 
 export default app;
