@@ -69,5 +69,5 @@ export function parseRoute(): { route: string; param?: string } {
   if (simpleRoutes.includes(simple)) return { route: simple }
 
   // Default fallback
-  return { route: 'dashboard' }
+  return { route: 'not-found' }
 }

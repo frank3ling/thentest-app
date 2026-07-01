@@ -1,10 +1,6 @@
-import { db } from "../persistence/db.js";
+import { db, type TxClient } from "../persistence/db.js";
 import { protocolEntries, protocolLabels, invariants } from "../persistence/tables.js";
 import { eq, and, gte, lte, sql, inArray, desc } from "drizzle-orm";
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type TxClient = typeof db | any;
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export interface ProtocolFilters {
   invariantId?: string;

@@ -1,29 +1,34 @@
 import { protocolRepository, ProtocolFilters } from "../repositories/protocol.repository.js";
 import { invariantRepository } from "../repositories/invariant.repository.js";
-import { userRepository } from "../repositories/user.repository.js";
 import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
+import { AppError } from "../errors.js";
+import { resolveCreatedBy } from "../utils.js";
+import type { AuthContext } from "../middleware/auth.middleware.js";
 
-async function resolveCreatedBy(createdBy: string): Promise<string> {
-  if (createdBy === "mcp-agent" || createdBy === "[deleted]") {
-    return createdBy;
-  }
-  if (createdBy.startsWith("token:")) {
-    const tokenId = createdBy.slice(6);
-    const token = await userRepository.findSystemTokenById(tokenId);
-    return token ? `Agent with ${token.name}` : createdBy;
-  }
-  const user = await userRepository.findById(createdBy);
-  return user?.email ?? createdBy;
+export interface CreateProtocolInput {
+  invariantId: string;
+  result: "passed" | "failed" | "not-testable";
+  agent?: string;
+  sessionId?: string;
+  release?: string;
+  notes?: string;
+  summary?: string;
+  context?: Record<string, string>;
+  attachments?: Array<{
+    url: string;
+    type: "image" | "video" | "log" | "other";
+    name?: string;
+    sizeBytes?: number;
+  }>;
+  labels?: Record<string, string>;
 }
 
 export const protocolService = {
-  async createProtocolEntry(params: any, auth: any) {
+  async createProtocolEntry(params: CreateProtocolInput, auth: AuthContext) {
     const inv = await invariantRepository.findById(params.invariantId);
     if (!inv) {
-      const error = new Error("Invariant not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("Invariant not found", 404);
     }
 
     const now = new Date().toISOString();

@@ -5,6 +5,7 @@ import { invariantRepository } from "../repositories/invariant.repository.js";
 import { licenseService } from "../services/license.service.js";
 import { z } from "zod";
 import { handleRouteError } from "./error-handler.js";
+import { buildPaginationMeta } from "../utils.js";
 import {
   registry,
   Severity,
@@ -14,6 +15,7 @@ import {
   ErrorResponse,
   bearerAuth,
   cookieAuth,
+  makePaginatedSchema,
 } from "../openapi/registry.js";
 
 const app = new Hono();
@@ -122,9 +124,8 @@ app.get("/", async (c) => {
       limit,
       offset,
     );
-    const page = Math.floor(offset / limit) + 1;
-    const totalPages = Math.ceil(total / limit);
-    return c.json({ data, meta: { total, limit, offset, page, totalPages } });
+    const meta = buildPaginationMeta(total, limit, offset);
+    return c.json({ data, meta });
   } catch (e: any) {
     return handleRouteError(c, e, "Failed to list invariants");
   }
@@ -157,17 +158,7 @@ app.patch("/:id", async (c) => {
     );
   }
 
-  const parsed = updateSchema.safeParse({
-    title: body.title,
-    statement: body.statement,
-    severity: body.severity,
-    assertion: body.assertion,
-    failureIndicator: body.failureIndicator,
-    referenceUrl: body.referenceUrl,
-    precondition: body.precondition,
-    verificationHint: body.verificationHint,
-    labels: body.labels,
-  });
+  const parsed = updateSchema.safeParse(body);
   if (!parsed.success) {
     return c.json({ error: "Validation failed", details: parsed.error.issues }, 400);
   }
@@ -245,7 +236,6 @@ registry.registerPath({
             referenceUrl: z.string().url(),
             precondition: z.string().optional(),
             verificationHint: z.string().optional(),
-            notes: z.string().optional(),
             labels: z.record(z.string()).optional(),
           }),
         },
@@ -285,11 +275,7 @@ registry.registerPath({
       description: "Paginated invariant list",
       content: {
         "application/json": {
-          schema: z.object({
-            data: z.array(Invariant),
-            limit: z.number(),
-            offset: z.number(),
-          }),
+          schema: makePaginatedSchema(Invariant),
         },
       },
     },

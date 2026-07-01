@@ -1,8 +1,10 @@
 import { invariantRepository, InvariantFilters } from "../repositories/invariant.repository.js";
-import { userRepository } from "../repositories/user.repository.js";
 import { auditService } from "./audit.service.js";
 import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
+import { AppError } from "../errors.js";
+import { resolveCreatedBy } from "../utils.js";
+import type { AuthContext } from "../middleware/auth.middleware.js";
 
 const generateInvariantId = () => randomUUID();
 
@@ -13,21 +15,34 @@ const VALID_TRANSITIONS: Record<string, string[]> = {
   archived: ["pending"],
 };
 
-async function resolveCreatedBy(createdBy: string): Promise<string> {
-  if (createdBy === "mcp-agent" || createdBy === "[deleted]") {
-    return createdBy;
-  }
-  if (createdBy.startsWith("token:")) {
-    const tokenId = createdBy.slice(6);
-    const token = await userRepository.findSystemTokenById(tokenId);
-    return token ? `Agent with ${token.name}` : createdBy;
-  }
-  const user = await userRepository.findById(createdBy);
-  return user?.email ?? createdBy;
+export interface CreateInvariantInput {
+  title: string;
+  statement: string;
+  severity: "critical" | "high" | "medium" | "low";
+  assertion: string;
+  failureIndicator: string;
+  referenceUrl: string;
+  precondition?: string;
+  verificationHint?: string;
+}
+
+export interface UpdateInvariantInput {
+  title?: string;
+  statement?: string;
+  severity?: "critical" | "high" | "medium" | "low";
+  assertion?: string;
+  failureIndicator?: string;
+  referenceUrl?: string;
+  precondition?: string;
+  verificationHint?: string;
 }
 
 export const invariantService = {
-  async createInvariant(fields: any, labels: Record<string, string> | undefined, auth: any) {
+  async createInvariant(
+    fields: CreateInvariantInput,
+    labels: Record<string, string> | undefined,
+    auth: AuthContext,
+  ) {
     const now = new Date().toISOString();
     const createdBy = auth.userId;
     const id = generateInvariantId();
@@ -108,23 +123,19 @@ export const invariantService = {
 
   async updateInvariant(
     id: string,
-    fields: any,
+    fields: UpdateInvariantInput,
     labels: Record<string, string> | undefined,
-    auth: any,
+    auth: AuthContext,
   ) {
     const existing = await invariantRepository.findById(id);
     if (!existing) {
-      const error = new Error("Not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("Not found", 404);
     }
     if (existing.status === "archived") {
-      const error = new Error("Cannot edit archived invariant") as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError("Cannot edit archived invariant", 409);
     }
 
-    const allowedFields = { ...fields } as any;
+    const allowedFields = { ...fields } as Record<string, any>;
     delete allowedFields.id;
     delete allowedFields.createdAt;
     delete allowedFields.createdBy;
@@ -186,13 +197,11 @@ export const invariantService = {
     id: string,
     targetStatus: "pending" | "active" | "inactive" | "archived",
     comment: string | undefined,
-    auth: any,
+    auth: AuthContext,
   ) {
     const existing = await invariantRepository.findById(id);
     if (!existing) {
-      const error = new Error("Not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("Not found", 404);
     }
 
     if (existing.status === targetStatus) {
@@ -201,9 +210,7 @@ export const invariantService = {
 
     const validTargets = VALID_TRANSITIONS[existing.status] || [];
     if (!validTargets.includes(targetStatus)) {
-      const error = new Error(`Invalid transition: ${existing.status} → ${targetStatus}`) as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError(`Invalid transition: ${existing.status} → ${targetStatus}`, 409);
     }
 
     await db.transaction(async (tx) => {

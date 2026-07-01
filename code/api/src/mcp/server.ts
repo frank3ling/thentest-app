@@ -1,7 +1,22 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import fs from "node:fs";
+import path from "node:path";
 import { invariantService } from "../services/invariant.service.js";
 import { protocolService } from "../services/protocol.service.js";
+
+function loadPromptFile(filename: string): string {
+  // Try prod path first (relative to project root in container)
+  let filePath = path.resolve(process.cwd(), "prompts", filename);
+  if (!fs.existsSync(filePath)) {
+    // Try dev path (two levels up from api root)
+    filePath = path.resolve(process.cwd(), "..", "..", "prompts", filename);
+  }
+  if (!fs.existsSync(filePath)) {
+    throw new Error(`Prompt file ${filename} not found at any resolved path`);
+  }
+  return fs.readFileSync(filePath, "utf-8");
+}
 
 export function createMcpServer(): McpServer {
   const server = new McpServer({
@@ -9,7 +24,7 @@ export function createMcpServer(): McpServer {
     version: "0.1.0",
   });
 
-  const mcpAuth = { userId: "mcp-agent", type: "mcp", source: "ai" };
+  const mcpAuth = { userId: "mcp-agent", type: "mcp", source: "ai" } as const;
 
   function sanitizeMcpError(e: any): string {
     if (e.statusCode && e.statusCode < 500) {
@@ -173,8 +188,8 @@ export function createMcpServer(): McpServer {
     {
       invariantId: z.string().describe("ID of the invariant being verified"),
       result: z.enum(["passed", "failed", "not-testable"]),
-      notes: z.string().optional().describe("Observation (legacy, maps to summary)"),
-      summary: z.string().optional().describe("Markdown summary of verification"),
+      notes: z.string().optional().describe("Observation (legacy, maps to summary). For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template)."),
+      summary: z.string().optional().describe("Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template)."),
       agent: z.string().optional().describe("Name/ID of the verifying agent"),
       sessionId: z.string().optional().describe("Session ID for grouping"),
       release: z.string().optional().describe("Release/version being tested"),
@@ -285,6 +300,187 @@ export function createMcpServer(): McpServer {
         };
       }
     },
+  );
+
+  // --- Prompts ---
+  server.prompt(
+    "reporting_instructions",
+    "Get system instructions for how an AI agent must format protocol entries (test results) when using ThenTest.",
+    {},
+    () => {
+      try {
+        const text = loadPromptFile("PROTOCOL_REPORTING.md");
+        return {
+          description: "Instructions on how to structure a protocol entry summary",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text,
+              },
+            },
+          ],
+        };
+      } catch (e: any) {
+        return {
+          description: "Instructions on how to structure a protocol entry summary (fallback)",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text: "Format failed/not-testable summaries with sections: Expectation, Reality, Execution Path, Diagnostic Data.",
+              },
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  server.prompt(
+    "migrate_testcases",
+    "Get system instructions on how to translate legacy test cases (Excel, test management, code) into ThenTest invariants.",
+    {},
+    () => {
+      try {
+        const text = loadPromptFile("MIGRATION.md");
+        return {
+          description: "Instructions on how to migrate legacy test suites to timeless invariants",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text,
+              },
+            },
+          ],
+        };
+      } catch (e: any) {
+        return {
+          description: "Instructions on how to migrate legacy test suites to timeless invariants (fallback)",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text: "Analyze legacy tests, extract timeless invariants (what always holds true), and return them as a JSON array.",
+              },
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  server.prompt(
+    "draft_invariants",
+    "Get system instructions on how to draft invariants from user stories and requirements.",
+    {},
+    () => {
+      try {
+        const text = loadPromptFile("STORY_REVIEW.md");
+        return {
+          description: "Instructions on how to review requirements and draft invariants",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text,
+              },
+            },
+          ],
+        };
+      } catch (e: any) {
+        return {
+          description: "Instructions on how to review requirements and draft invariants (fallback)",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text: "Read user story/criteria, identify core safety properties, and return drafted invariants in JSON format.",
+              },
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  server.prompt(
+    "analyze_failures",
+    "Get system instructions for how an AI agent must diagnose and root-cause invariant failures.",
+    {},
+    () => {
+      try {
+        const text = loadPromptFile("FAILURE_ANALYSIS.md");
+        return {
+          description: "Instructions on diagnosing violated invariants",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text,
+              },
+            },
+          ],
+        };
+      } catch (e: any) {
+        return {
+          description: "Instructions on diagnosing violated invariants (fallback)",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text: "Systematically isolate context, gather logs/evidence, query db, formulate hypotheses, and write RCA summary.",
+              },
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  server.prompt(
+    "explain_invariant",
+    "Get system instructions for explaining invariants to humans or other agents.",
+    {},
+    () => {
+      try {
+        const text = loadPromptFile("INVARIANT_EXPLANATION.md");
+        return {
+          description: "Instructions on explaining the business and technical logic of an invariant",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text,
+              },
+            },
+          ],
+        };
+      } catch (e: any) {
+        return {
+          description: "Instructions on explaining invariants (fallback)",
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text: "Break down the business meaning, technical assertion, verification strategy, and failure implications of the invariant.",
+              },
+            },
+          ],
+        };
+      }
+    }
   );
 
   return server;

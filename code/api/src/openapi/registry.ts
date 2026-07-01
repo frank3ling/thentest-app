@@ -34,18 +34,39 @@ export const Invariant = z
     lastResult: ProtocolResult.nullable(),
     lastSuccessAt: z.string().nullable(),
     createdBy: z.string(),
+    createdByDisplay: z.string().nullable(),
     updatedBy: z.string().nullable(),
+    source: z.string(),
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
   })
   .openapi("Invariant");
+
+export const PaginationMeta = z
+  .object({
+    total: z.number(),
+    limit: z.number(),
+    offset: z.number(),
+    page: z.number(),
+    totalPages: z.number(),
+  })
+  .openapi("PaginationMeta");
+
+export function makePaginatedSchema<T extends z.ZodTypeAny>(itemSchema: T) {
+  return z.object({
+    data: z.array(itemSchema),
+    meta: PaginationMeta,
+  });
+}
 
 export const ProtocolEntry = z
   .object({
     id: z.string().uuid(),
     invariantId: z.string(),
     result: ProtocolResult,
-    summary: z.string().nullable(),
+    summary: z.string().nullable().openapi({
+      description: "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template)."
+    }),
     attachments: z
       .array(
         z.object({

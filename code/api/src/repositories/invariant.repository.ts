@@ -1,10 +1,7 @@
-import { db } from "../persistence/db.js";
+import { db, type TxClient } from "../persistence/db.js";
 import { invariants, invariantLabels } from "../persistence/tables.js";
 import { eq, and, or, like, lte, sql, inArray, desc } from "drizzle-orm";
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type TxClient = typeof db | any;
-/* eslint-enable @typescript-eslint/no-explicit-any */
+import { escapeLikeQuery } from "../utils.js";
 
 export interface InvariantFilters {
   status?: "pending" | "active" | "inactive" | "archived";
@@ -113,8 +110,9 @@ export const invariantRepository = {
     }
 
     if (filters.q) {
+      const escaped = escapeLikeQuery(filters.q);
       conditions.push(
-        or(like(invariants.title, `%${filters.q}%`), like(invariants.statement, `%${filters.q}%`)),
+        or(like(invariants.title, `%${escaped}%`), like(invariants.statement, `%${escaped}%`)),
       );
     }
 
@@ -190,6 +188,10 @@ export const invariantRepository = {
     return { data: results, total };
   },
 
+  /**
+   * Counts all non-archived invariants (pending, active, inactive).
+   * This is used for licensing limits where the tier quota applies to all managed invariants.
+   */
   async countActive(tx: TxClient = db): Promise<number> {
     const result = await tx
       .select({ count: sql<number>`count(*)` })

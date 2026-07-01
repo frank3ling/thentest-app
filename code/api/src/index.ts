@@ -3,6 +3,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { cors } from "hono/cors";
+import { bodyLimit } from "hono/body-limit";
 import invariantRoutes from "./routes/invariants.js";
 import protocolRoutes from "./routes/protocol.js";
 import mcpRoutes from "./routes/mcp.js";
@@ -19,6 +20,19 @@ import path from "node:path";
 export const app = new Hono();
 
 app.use("*", logger());
+
+app.use(
+  "/api/*",
+  bodyLimit({
+    maxSize: 1024 * 1024, // 1MB
+  }),
+);
+app.use(
+  "/mcp",
+  bodyLimit({
+    maxSize: 1024 * 1024, // 1MB
+  }),
+);
 
 // Configure CORS policy (F-API-081)
 app.use(

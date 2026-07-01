@@ -29,7 +29,9 @@ export function getJwtSecret(): Uint8Array {
           const generated = randomBytes(32).toString("hex");
           fs.writeFileSync(keyPath, generated, { encoding: "utf-8", mode: 0o600 });
           console.warn(
-            `[auth] JWT_SECRET environment variable not set. Generated a random secret and saved it to ${keyPath}`,
+            `[auth] WARNING: JWT_SECRET environment variable not set. Generated a random secret and saved it to ${keyPath}. ` +
+            `If running in a stateless container (e.g. Cloud Run, Kubernetes) without persistent volume storage, ` +
+            `restarts will invalid all active user sessions. Set JWT_SECRET in production to prevent this.`
           );
           jwtSecret = new TextEncoder().encode(generated);
         }

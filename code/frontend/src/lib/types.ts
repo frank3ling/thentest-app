@@ -8,18 +8,19 @@ export interface Invariant {
   statement: string
   status: InvariantStatus
   severity: Severity
-  precondition?: string
+  precondition: string | null
   assertion: string
   failureIndicator: string
   referenceUrl: string
-  verificationHint?: string
-  labels?: Record<string, string>
-  lastTestedAt?: string
-  lastResult?: TestResult
-  lastSuccessAt?: string
+  verificationHint: string | null
+  labels: Record<string, string>
+  lastTestedAt: string | null
+  lastResult: TestResult | null
+  lastSuccessAt: string | null
   createdBy: string
-  createdByDisplay?: string
-  updatedBy?: string
+  createdByDisplay: string | null
+  updatedBy: string | null
+  source: string
   createdAt: string
   updatedAt: string
 }

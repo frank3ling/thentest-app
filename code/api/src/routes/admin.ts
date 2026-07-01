@@ -4,6 +4,7 @@ import { requireAdmin } from "../middleware/auth.middleware.js";
 import { userService } from "../services/user.service.js";
 import { auditService } from "../services/audit.service.js";
 import { handleRouteError } from "./error-handler.js";
+import { buildPaginationMeta } from "../utils.js";
 import { registry, ErrorResponse, SystemLogEntry, cookieAuth } from "../openapi/registry.js";
 
 const app = new Hono();
@@ -146,10 +147,9 @@ app.get("/system-log", async (c) => {
   const { action, actorEmail } = parsed.data;
 
   const { data, total } = await auditService.getAuditTrail({ action, actorEmail }, limit, offset);
-  const page = Math.floor(offset / limit) + 1;
-  const totalPages = Math.ceil(total / limit);
+  const meta = buildPaginationMeta(total, limit, offset);
 
-  return c.json({ data, meta: { total, limit, offset, page, totalPages } });
+  return c.json({ data, meta });
 });
 
 // Method not allowed checks (INV-COMPL-008)

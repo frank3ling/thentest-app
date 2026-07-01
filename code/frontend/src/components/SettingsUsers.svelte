@@ -7,10 +7,11 @@
     deleteUser,
     resetUserPassword,
     type User,
-  } from '../lib/admin.svelte'
+  } from '../lib/admin'
   import Panel from './common/Panel.svelte'
   import Button from './common/Button.svelte'
-  import Modal from './common/Modal.svelte'
+  import ConfirmModal from './common/ConfirmModal.svelte'
+  import CopyTextModal from './common/CopyTextModal.svelte'
   import StatusBadge from './common/StatusBadge.svelte'
   import InlineBanner from './common/InlineBanner.svelte'
   import { formatDate } from '../lib/date'
@@ -156,10 +157,7 @@
     confirmMessage = ''
   }
 
-  function copyToClipboard(text: string) {
-    navigator.clipboard.writeText(text)
-    linkModal = null
-  }
+
 
   $effect(() => {
     loadUsers()
@@ -179,26 +177,22 @@
     <InlineBanner type="success" message={successMsg} />
   {/if}
 
-  <Modal isOpen={!!confirmAction} title={t.confirmTitle} onclose={confirmNo}>
-    <p>{confirmMessage}</p>
-    {#snippet actions()}
-      <button class="secondary" onclick={confirmNo} disabled={loading}>{t.confirmCancel}</button>
-      <button class="danger" onclick={confirmYes} disabled={loading}>{t.confirmYes}</button>
-    {#if loading}
-      <span class="spinner" aria-hidden="true" style="margin-left: 8px; vertical-align: middle;"></span>
-    {/if}
-    {/snippet}
-  </Modal>
+  <ConfirmModal
+    isOpen={!!confirmAction}
+    title={t.confirmTitle}
+    message={confirmMessage}
+    {loading}
+    onconfirm={confirmYes}
+    oncancel={confirmNo}
+  />
 
-  <Modal isOpen={!!linkModal} title={linkModal?.title ?? ''} onclose={() => (linkModal = null)}>
-    {#if linkModal}
-      <p id="invite-link-hint" class="hint" style="margin-bottom: var(--space-4);">{linkModal.hint}</p>
-      <div class="link-row">
-        <input type="text" id="invite-link-input" readonly value={linkModal.url} aria-label={linkModal.title} aria-describedby="invite-link-hint" style="width: 100%;" />
-        <button class="primary" onclick={() => copyToClipboard(linkModal!.url)} disabled={loading}>{t.btnCopy}</button>
-      </div>
-    {/if}
-  </Modal>
+  <CopyTextModal
+    isOpen={!!linkModal}
+    title={linkModal?.title ?? ''}
+    warningText={linkModal?.hint ?? ''}
+    value={linkModal?.url || ''}
+    onclose={() => (linkModal = null)}
+  />
 
   <div class="form-panel-wrapper">
     <Panel padding="var(--space-6)">
@@ -331,18 +325,6 @@
     min-width: 180px;
   }
 
-  .link-row {
-    display: flex;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
-    margin-bottom: var(--space-4);
-  }
-  .link-row input {
-    flex: 1;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    background: var(--color-bg);
-  }
 
 
   /* Table styles are global */

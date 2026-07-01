@@ -36,9 +36,12 @@ function createDb() {
 
   const databasePath = process.env.DATABASE_PATH || "./data/invariants.db";
   const client = createClient({ url: `file:${databasePath}` });
-  // Preserve prior pragmas: WAL for safe concurrent writes, FK enforcement.
-  void client.execute("PRAGMA journal_mode = WAL;");
-  void client.execute("PRAGMA foreign_keys = ON;");
+  client.execute("PRAGMA journal_mode = WAL;").catch((err) => {
+    console.error("[db] Failed to set WAL mode:", err);
+  });
+  client.execute("PRAGMA foreign_keys = ON;").catch((err) => {
+    console.error("[db] Failed to enable foreign keys:", err);
+  });
   pingImpl = async () => {
     await client.execute("SELECT 1");
   };
@@ -46,6 +49,10 @@ function createDb() {
 }
 
 export const db = createDb() as unknown as LibSQLDatabase<typeof sqliteSchema>;
+
+export type TxClient =
+  | typeof db
+  | Record<string, any>;
 
 /**
  * Liveness query against the active backend (INV-DB-006). Resolves when the

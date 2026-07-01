@@ -4,10 +4,11 @@
     createToken,
     revokeToken,
     type SystemToken,
-  } from '../lib/admin.svelte'
+  } from '../lib/admin'
   import Panel from './common/Panel.svelte'
   import Button from './common/Button.svelte'
-  import Modal from './common/Modal.svelte'
+  import ConfirmModal from './common/ConfirmModal.svelte'
+  import CopyTextModal from './common/CopyTextModal.svelte'
   import StatusBadge from './common/StatusBadge.svelte'
   import InlineBanner from './common/InlineBanner.svelte'
   import { formatDate } from '../lib/date'
@@ -119,10 +120,7 @@
     confirmMessage = ''
   }
 
-  function copyToClipboard(text: string) {
-    navigator.clipboard.writeText(text)
-    tokenModal = null
-  }
+
 
   $effect(() => {
     loadTokens()
@@ -142,16 +140,14 @@
     <InlineBanner type="success" message={successMsg} />
   {/if}
 
-  <Modal isOpen={!!confirmAction} title={t.confirmTitle} onclose={confirmNo}>
-    <p>{confirmMessage}</p>
-    {#snippet actions()}
-      <button class="secondary" onclick={confirmNo} disabled={loading}>{t.confirmCancel}</button>
-      <button class="danger" onclick={confirmYes} disabled={loading}>{t.confirmYes}</button>
-    {#if loading}
-      <span class="spinner" aria-hidden="true" style="margin-left: 8px; vertical-align: middle;"></span>
-    {/if}
-    {/snippet}
-  </Modal>
+  <ConfirmModal
+    isOpen={!!confirmAction}
+    title={t.confirmTitle}
+    message={confirmMessage}
+    {loading}
+    onconfirm={confirmYes}
+    oncancel={confirmNo}
+  />
 
   <div class="form-panel-wrapper">
     <Panel padding="var(--space-6)">
@@ -179,15 +175,13 @@
     </Panel>
   </div>
 
-  <Modal isOpen={!!tokenModal} title={t.modalTitle} onclose={() => (tokenModal = null)}>
-    {#if tokenModal}
-      <p id="token-created-hint" class="hint warning-text" style="margin-bottom: var(--space-4);">{t.modalWarning}</p>
-      <div class="link-row">
-        <input type="text" id="system-token-input" readonly value={tokenModal.token} aria-label="System token" aria-describedby="token-created-hint" style="width: 100%;" />
-        <button class="primary" onclick={() => copyToClipboard(tokenModal!.token)}>{t.btnCopy}</button>
-      </div>
-    {/if}
-  </Modal>
+  <CopyTextModal
+    isOpen={!!tokenModal}
+    title={t.modalTitle}
+    warningText={t.modalWarning}
+    value={tokenModal?.token || ''}
+    onclose={() => (tokenModal = null)}
+  />
 
   <div class="table-header">
     <h3>{t.activeKeysTitle}</h3>
@@ -309,26 +303,6 @@
     font-size: var(--font-size-sm);
   }
 
-  .link-row {
-    display: flex;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
-    margin-bottom: var(--space-4);
-  }
-  .link-row input {
-    flex: 1;
-    font-family: var(--font-mono);
-    font-size: var(--font-size-sm);
-    background: var(--color-bg);
-  }
-
-  .warning-text {
-    color: var(--color-warning);
-    font-weight: 500;
-    font-size: var(--font-size-sm);
-    line-height: 1.5;
-    margin: 0 0 var(--space-2);
-  }
 
   /* Table styles are global */
   .actions {

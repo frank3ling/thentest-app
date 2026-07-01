@@ -1,0 +1,279 @@
+<script lang="ts">
+  import NavIcon from './common/NavIcon.svelte';
+
+  interface Props {
+    route: string;
+    param?: string;
+    reviewHasNew: boolean;
+    protocolHasNew: boolean;
+    lastListRoute: string;
+    navigate: (path: string) => void;
+  }
+
+  const {
+    route,
+    param,
+    reviewHasNew,
+    protocolHasNew,
+    lastListRoute,
+    navigate,
+  }: Props = $props();
+
+  const tabs = [
+    { route: 'dashboard', label: 'Dashboard', href: '/dashboard', dot: () => false, icon: 'dashboard' },
+    { route: 'protocol', label: 'Protocol', href: '/protocol', dot: () => protocolHasNew, icon: 'protocol' },
+    { route: 'review', label: 'Review', href: '/review', dot: () => reviewHasNew, icon: 'review' },
+    { route: 'active', label: 'Active', href: '/active', dot: () => false, icon: 'active' },
+    { route: 'inactive', label: 'Inactive', href: '/inactive', dot: () => false, icon: 'inactive' },
+    { route: 'archived', label: 'Archived', href: '/archived', dot: () => false, icon: 'archived' },
+  ];
+
+  function handleNavigate(e: MouseEvent, href: string) {
+    e.preventDefault();
+    navigate(href);
+  }
+</script>
+
+<nav class="sidebar" aria-label="Main navigation">
+  {#if route === 'settings'}
+    <div class="nav-links" role="tablist" aria-label="Settings pages">
+      <a
+        href="/dashboard"
+        class="nav-action-back"
+        onclick={(e) => handleNavigate(e, '/dashboard')}
+      >
+        <NavIcon name="back" class="back-icon" />
+        <span>Back to App</span>
+      </a>
+      <hr class="nav-divider" />
+      
+      <a
+        href="/settings/profile"
+        class:active={param === 'profile' || !param}
+        role="tab"
+        aria-selected={param === 'profile' || !param ? 'true' : 'false'}
+        onclick={(e) => handleNavigate(e, '/settings/profile')}
+      >
+        <NavIcon name="profile" />
+        <span>Profile</span>
+      </a>
+      <a
+        href="/settings/users"
+        class:active={param === 'users'}
+        role="tab"
+        aria-selected={param === 'users' ? 'true' : 'false'}
+        onclick={(e) => handleNavigate(e, '/settings/users')}
+      >
+        <NavIcon name="users" />
+        <span>Users</span>
+      </a>
+      <a
+        href="/settings/tokens"
+        class:active={param === 'tokens'}
+        role="tab"
+        aria-selected={param === 'tokens' ? 'true' : 'false'}
+        onclick={(e) => handleNavigate(e, '/settings/tokens')}
+      >
+        <NavIcon name="key" />
+        <span>API keys</span>
+      </a>
+      <a
+        href="/settings/log"
+        class:active={param === 'log'}
+        role="tab"
+        aria-selected={param === 'log' ? 'true' : 'false'}
+        onclick={(e) => handleNavigate(e, '/settings/log')}
+      >
+        <NavIcon name="log" />
+        <span>Audit log</span>
+      </a>
+    </div>
+  {:else if route === 'playground'}
+    <div class="nav-links" role="tablist" aria-label="Playground sections">
+      <a
+        href="/dashboard"
+        class="nav-action-back"
+        onclick={(e) => handleNavigate(e, '/dashboard')}
+      >
+        <NavIcon name="back" class="back-icon" />
+        <span>Back to App</span>
+      </a>
+      <hr class="nav-divider" />
+      
+      <a href="#section-panel">
+        <NavIcon name="panel" />
+        <span>Panels</span>
+      </a>
+      <a href="#section-button">
+        <NavIcon name="button" />
+        <span>Buttons</span>
+      </a>
+      <a href="#section-filters">
+        <NavIcon name="filter" />
+        <span>Filters</span>
+      </a>
+      <a href="#section-banners">
+        <NavIcon name="banner" />
+        <span>Banners</span>
+      </a>
+      <a href="#section-modal">
+        <NavIcon name="modal" />
+        <span>Modals</span>
+      </a>
+      <a href="#section-badges">
+        <NavIcon name="badge" />
+        <span>Badges</span>
+      </a>
+      <a href="#section-kpis">
+        <NavIcon name="kpi" />
+        <span>KPI Cards</span>
+      </a>
+      <a href="#section-attachments">
+        <NavIcon name="media" />
+        <span>Media</span>
+      </a>
+      <a href="#section-tables">
+        <NavIcon name="table" />
+        <span>Tables</span>
+      </a>
+      <a href="#section-copy-inputs">
+        <NavIcon name="copy" />
+        <span>Copy Keys</span>
+      </a>
+      <a href="#section-pagination">
+        <NavIcon name="pagination" />
+        <span>Pagination</span>
+      </a>
+    </div>
+  {:else}
+    <div class="nav-links" role="tablist" aria-label="Main navigation">
+      {#each tabs as tab}
+        {@const isActive = route === tab.route || (tab.route === 'protocol' && route === 'protocol-filtered') || (route === 'detail' && tab.route === lastListRoute)}
+        <a
+          href={tab.href}
+          class:active={isActive}
+          role="tab"
+          aria-selected={isActive ? 'true' : 'false'}
+          onclick={(e) => handleNavigate(e, tab.href)}
+        >
+          <NavIcon name={tab.icon} />
+          <span>{tab.label}</span>
+          {#if tab.dot()}
+            <span class="notification-dot" aria-label="New items"></span>
+          {/if}
+        </a>
+        {#if tab.route === 'protocol'}
+          <hr class="nav-divider" />
+        {/if}
+      {/each}
+    </div>
+    <hr class="nav-divider" />
+    <a
+      href="/create"
+      class="nav-action"
+      class:active={route === 'create'}
+      onclick={(e) => handleNavigate(e, '/create')}
+    >
+      <NavIcon name="create" />
+      <span>Create</span>
+    </a>
+  {/if}
+</nav>
+
+<style>
+  .sidebar {
+    position: fixed;
+    top: 49px;
+    left: 0;
+    bottom: 0;
+    width: 180px;
+    display: flex;
+    flex-direction: column;
+    padding: var(--space-4) var(--space-3);
+    border-right: 1px solid var(--color-border);
+    background: var(--color-surface);
+  }
+
+  .nav-links {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  .sidebar a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    color: var(--color-text-muted);
+    text-decoration: none;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    border-radius: var(--radius);
+    transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .sidebar a:hover {
+    color: var(--color-text);
+    background: var(--color-surface-raised);
+  }
+  .sidebar a.active {
+    color: var(--color-primary);
+    background: var(--color-surface-raised);
+    font-weight: 600;
+  }
+
+  .nav-divider {
+    border: none;
+    border-top: 1px solid var(--color-border);
+    margin: var(--space-3) var(--space-3);
+  }
+
+  .sidebar .nav-action,
+  .sidebar .nav-action-back {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: transparent;
+    color: var(--color-text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .sidebar .nav-action:hover,
+  .sidebar .nav-action-back:hover {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    background: transparent;
+  }
+  .sidebar .nav-action.active {
+    background: var(--color-primary);
+    color: white;
+    border-color: var(--color-primary);
+  }
+
+  .notification-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #ef4444;
+    display: inline-block;
+    box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+  }
+
+  :global(.sidebar .nav-icon) {
+    flex-shrink: 0;
+    opacity: 0.6;
+    transition: opacity 150ms ease;
+  }
+  :global(.sidebar a:hover .nav-icon),
+  :global(.sidebar a.active .nav-icon) {
+    opacity: 1;
+  }
+  :global(.sidebar .back-icon) {
+    stroke-width: 2.5px;
+  }
+</style>

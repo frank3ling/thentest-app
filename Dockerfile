@@ -17,6 +17,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --chown=node:node code/api/package.json code/api/package-lock.json ./
 RUN npm ci --omit=dev
+COPY --chown=node:node prompts ./prompts
 COPY --chown=node:node --from=api-builder /app/dist ./dist
 COPY --chown=node:node --from=frontend /app/frontend/dist ./public
 COPY --chown=node:node code/api/drizzle ./drizzle

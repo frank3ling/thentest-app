@@ -1,11 +1,7 @@
 import { auditRepository, AuditLogFilters } from "../repositories/audit.repository.js";
 import { licenseService } from "./license.service.js";
-import { db } from "../persistence/db.js";
+import { type TxClient } from "../persistence/db.js";
 import { randomUUID } from "crypto";
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type TxClient = typeof db | any;
-/* eslint-enable @typescript-eslint/no-explicit-any */
 
 export const auditService = {
   async logEvent(

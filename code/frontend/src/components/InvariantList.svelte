@@ -2,7 +2,7 @@
   import { fetchInvariants, type ListFilters } from '../lib/invariants'
   import type { Invariant, InvariantStatus, PaginationMeta } from '../lib/types'
   import { navigate } from '../lib/router.svelte'
-  import { getLastSeenAt, markSeen } from '../lib/activity.svelte'
+  import { getLastSeenAt, markSeen } from '../lib/activity'
   import { formatDate, formatRelativeTime } from '../lib/date'
   import FilterBar from './common/FilterBar.svelte'
   import FilterSelect from './common/FilterSelect.svelte'

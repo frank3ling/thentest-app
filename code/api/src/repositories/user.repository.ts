@@ -1,10 +1,6 @@
-import { db } from "../persistence/db.js";
+import { db, type TxClient } from "../persistence/db.js";
 import { users, invites, passwordResets, systemTokens } from "../persistence/tables.js";
-import { eq, desc, asc } from "drizzle-orm";
-
-/* eslint-disable @typescript-eslint/no-explicit-any */
-type TxClient = typeof db | any;
-/* eslint-enable @typescript-eslint/no-explicit-any */
+import { eq, and, isNull, desc, asc } from "drizzle-orm";
 
 export const userRepository = {
   async findByEmail(email: string, tx: TxClient = db) {
@@ -110,5 +106,29 @@ export const userRepository = {
 
   async anonymizeInvitesCreatedBy(userId: string, tx: TxClient = db) {
     await tx.update(invites).set({ createdBy: "[deleted]" }).where(eq(invites.createdBy, userId));
+  },
+
+  async findSystemTokenByHash(tokenHash: string, tx: TxClient = db) {
+    return (
+      await tx
+        .select()
+        .from(systemTokens)
+        .where(eq(systemTokens.tokenHash, tokenHash))
+        .limit(1)
+    )[0];
+  },
+
+  async invalidatePendingInvites(email: string, now: string, tx: TxClient = db) {
+    await tx
+      .update(invites)
+      .set({ usedAt: now })
+      .where(and(eq(invites.email, email), isNull(invites.usedAt)));
+  },
+
+  async invalidatePendingResets(userId: string, now: string, tx: TxClient = db) {
+    await tx
+      .update(passwordResets)
+      .set({ usedAt: now })
+      .where(and(eq(passwordResets.userId, userId), isNull(passwordResets.usedAt)));
   },
 };

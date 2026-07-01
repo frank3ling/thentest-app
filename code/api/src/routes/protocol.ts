@@ -4,6 +4,7 @@ import { protocolService } from "../services/protocol.service.js";
 import { protocolRepository } from "../repositories/protocol.repository.js";
 import { licenseService } from "../services/license.service.js";
 import { handleRouteError } from "./error-handler.js";
+import { buildPaginationMeta } from "../utils.js";
 import {
   registry,
   ProtocolResult,
@@ -11,6 +12,7 @@ import {
   ErrorResponse,
   bearerAuth,
   cookieAuth,
+  makePaginatedSchema,
 } from "../openapi/registry.js";
 
 const app = new Hono();
@@ -48,7 +50,7 @@ const createSchema = z
       return true;
     },
     {
-      message: "summary is required when result is 'failed' or 'not-testable'",
+      message: "summary (describing expectation, reality, execution path, and diagnostics) is required when result is 'failed' or 'not-testable'",
       path: ["summary"],
     },
   );
@@ -144,9 +146,8 @@ app.get("/", async (c) => {
       limit,
       offset,
     );
-    const page = Math.floor(offset / limit) + 1;
-    const totalPages = Math.ceil(total / limit);
-    return c.json({ data, meta: { total, limit, offset, page, totalPages } });
+    const meta = buildPaginationMeta(total, limit, offset);
+    return c.json({ data, meta });
   } catch (e: any) {
     return handleRouteError(c, e, "Failed to list protocol entries");
   }
@@ -261,11 +262,7 @@ registry.registerPath({
       description: "Paginated protocol list",
       content: {
         "application/json": {
-          schema: z.object({
-            data: z.array(ProtocolEntry),
-            limit: z.number(),
-            offset: z.number(),
-          }),
+          schema: makePaginatedSchema(ProtocolEntry),
         },
       },
     },

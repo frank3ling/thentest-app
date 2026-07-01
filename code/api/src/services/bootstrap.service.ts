@@ -66,7 +66,7 @@ export async function bootstrap(): Promise<void> {
       console.log(`║  Redeem: POST /api/v1/auth/invite/${token}`);
       console.log(`║  Expires: ${expiresAt}`);
       console.log("╠══════════════════════════════════════════════════════════════╣");
-      console.log("║  ⚠️  Remove ADMIN_RESET=true from environment NOW!           ║");
+      console.warn("║  ⚠️  CRITICAL: Remove ADMIN_RESET=true from environment NOW!  ║");
       console.log("╚══════════════════════════════════════════════════════════════╝");
       console.log("");
       return;

@@ -4,8 +4,7 @@ import { protocolRepository } from "../repositories/protocol.repository.js";
 import { auditService } from "./audit.service.js";
 import { db } from "../persistence/db.js";
 import { randomUUID, randomBytes, createHash } from "crypto";
-import { eq, and, isNull } from "drizzle-orm";
-import { invites, passwordResets } from "../persistence/tables.js";
+import { AppError } from "../errors.js";
 
 export const userService = {
   listUsers() {
@@ -15,9 +14,7 @@ export const userService = {
   async createInvite(email: string, auth: { userId: string; type: string; source: string }) {
     const existing = await userRepository.findByEmail(email);
     if (existing) {
-      const error = new Error("Email already registered") as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError("Email already registered", 409);
     }
 
     const token = randomBytes(32).toString("hex");
@@ -27,10 +24,7 @@ export const userService = {
     const id = randomUUID();
 
     await db.transaction(async (tx) => {
-      await tx
-        .update(invites)
-        .set({ usedAt: now })
-        .where(and(eq(invites.email, email), isNull(invites.usedAt)));
+      await userRepository.invalidatePendingInvites(email, now, tx);
 
       await userRepository.createInvite(
         {
@@ -93,9 +87,7 @@ export const userService = {
   async revokeToken(id: string, auth: { userId: string; type: string; source: string }) {
     const token = await userRepository.findSystemTokenById(id);
     if (!token) {
-      const error = new Error("Token not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("Token not found", 404);
     }
 
     await db.transaction(async (tx) => {
@@ -110,9 +102,7 @@ export const userService = {
   ) {
     const user = await userRepository.findById(userId);
     if (!user) {
-      const error = new Error("User not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("User not found", 404);
     }
 
     const tokenValue = randomBytes(32).toString("hex");
@@ -121,10 +111,7 @@ export const userService = {
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15 min TTL
 
     await db.transaction(async (tx) => {
-      await tx
-        .update(passwordResets)
-        .set({ usedAt: now })
-        .where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt)));
+      await userRepository.invalidatePendingResets(user.id, now, tx);
 
       await userRepository.createPasswordReset(
         {
@@ -146,19 +133,13 @@ export const userService = {
   async lockUser(id: string, auth: { userId: string; type: string; source: string }) {
     const user = await userRepository.findById(id);
     if (!user) {
-      const error = new Error("User not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("User not found", 404);
     }
     if (user.id === auth.userId) {
-      const error = new Error("Cannot lock own account") as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError("Cannot lock own account", 409);
     }
     if (user.isInitialAdmin) {
-      const error = new Error("Cannot lock initial admin") as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError("Cannot lock initial admin", 409);
     }
 
     await db.transaction(async (tx) => {
@@ -170,9 +151,7 @@ export const userService = {
   async unlockUser(id: string, auth: { userId: string; type: string; source: string }) {
     const user = await userRepository.findById(id);
     if (!user) {
-      const error = new Error("User not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("User not found", 404);
     }
 
     await db.transaction(async (tx) => {
@@ -188,19 +167,13 @@ export const userService = {
   async deleteUser(id: string, auth: { userId: string; type: string; source: string }) {
     const user = await userRepository.findById(id);
     if (!user) {
-      const error = new Error("User not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("User not found", 404);
     }
     if (user.isInitialAdmin) {
-      const error = new Error("Cannot delete initial admin") as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError("Cannot delete initial admin", 409);
     }
     if (user.id === auth.userId) {
-      const error = new Error("Cannot delete own account") as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError("Cannot delete own account", 409);
     }
 
     await db.transaction(async (tx) => {

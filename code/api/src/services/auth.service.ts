@@ -5,6 +5,7 @@ import { getJwtSecret } from "./jwt.service.js";
 import { createHash, randomUUID } from "crypto";
 import { db } from "../persistence/db.js";
 import { auditService } from "./audit.service.js";
+import { AppError } from "../errors.js";
 
 const DUMMY_HASH =
   "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$dummyhashvaluefortimingnormalization";
@@ -16,7 +17,7 @@ export const authService = {
     if (!user) {
       // Constant-time: run argon2 verify against dummy hash to prevent timing enumeration (INV-AUTH-010)
       await argon2.verify(DUMMY_HASH, password).catch(() => {});
-      throw new Error("Invalid credentials");
+      throw new AppError("Invalid credentials", 401);
     }
 
     const isLocked = user.status === "locked";
@@ -27,12 +28,10 @@ export const authService = {
       await argon2.verify(user.passwordHash, password).catch(() => {});
 
       if (!user.lockedUntil) {
-        throw new Error("Account locked by administrator");
+        throw new AppError("Account locked by administrator", 423);
       }
       const remaining = Math.ceil((new Date(user.lockedUntil).getTime() - Date.now()) / 1000);
-      const error = new Error("Account locked") as any;
-      error.retryAfter = remaining;
-      throw error;
+      throw new AppError("Account locked", 423, remaining);
     }
 
     const valid = await argon2.verify(user.passwordHash, password);
@@ -54,7 +53,7 @@ export const authService = {
         updates.lockedUntil = new Date(now + 15 * 60 * 1000).toISOString();
       }
       await userRepository.updateUser(user.id, updates);
-      throw new Error("Invalid credentials");
+      throw new AppError("Invalid credentials", 401);
     }
 
     // Success — reset attempts, set lastLogin, reset lock if it was expired
@@ -84,13 +83,13 @@ export const authService = {
     const invite = await userRepository.findInviteByHash(tokenHash);
 
     if (!invite) {
-      throw new Error("Invalid invite");
+      throw new AppError("Invalid invite", 410);
     }
     if (invite.usedAt) {
-      throw new Error("Invite already used");
+      throw new AppError("Invite already used", 410);
     }
     if (new Date(invite.expiresAt) < new Date()) {
-      throw new Error("Invite expired");
+      throw new AppError("Invite expired", 410);
     }
 
     return {
@@ -104,13 +103,13 @@ export const authService = {
     const invite = await userRepository.findInviteByHash(tokenHash);
 
     if (!invite) {
-      throw new Error("Invalid invite");
+      throw new AppError("Invalid invite", 410);
     }
     if (invite.usedAt) {
-      throw new Error("Invite already used");
+      throw new AppError("Invite already used", 410);
     }
     if (new Date(invite.expiresAt) < new Date()) {
-      throw new Error("Invite expired");
+      throw new AppError("Invite expired", 410);
     }
 
     const isBootstrap = invite.createdBy === "system";
@@ -121,9 +120,7 @@ export const authService = {
 
     const existing = await userRepository.findByEmail(targetEmail);
     if (existing) {
-      const error = new Error("Email already registered") as any;
-      error.statusCode = 409;
-      throw error;
+      throw new AppError("Email already registered", 409);
     }
 
     const passwordHash = await argon2.hash(password);
@@ -157,16 +154,12 @@ export const authService = {
   async changePassword(userId: string, current: string, newPass: string, auth?: any) {
     const user = await userRepository.findById(userId);
     if (!user) {
-      const error = new Error("User not found") as any;
-      error.statusCode = 404;
-      throw error;
+      throw new AppError("User not found", 404);
     }
 
     const valid = await argon2.verify(user.passwordHash, current);
     if (!valid) {
-      const error = new Error("Current password is incorrect") as any;
-      error.statusCode = 401;
-      throw error;
+      throw new AppError("Current password is incorrect", 401);
     }
 
     const passwordHash = await argon2.hash(newPass);
@@ -183,13 +176,13 @@ export const authService = {
     const reset = await userRepository.findResetByHash(tokenHash);
 
     if (!reset) {
-      throw new Error("Invalid reset token");
+      throw new AppError("Invalid reset token", 410);
     }
     if (reset.usedAt) {
-      throw new Error("Reset token already used");
+      throw new AppError("Reset token already used", 410);
     }
     if (new Date(reset.expiresAt) < new Date()) {
-      throw new Error("Reset token expired");
+      throw new AppError("Reset token expired", 410);
     }
 
     const user = await userRepository.findById(reset.userId);
@@ -223,18 +216,18 @@ export const authService = {
     const reset = await userRepository.findResetByHash(tokenHash);
 
     if (!reset) {
-      throw new Error("Invalid reset token");
+      throw new AppError("Invalid reset token", 410);
     }
     if (reset.usedAt) {
-      throw new Error("Reset token already used");
+      throw new AppError("Reset token already used", 410);
     }
     if (new Date(reset.expiresAt) < new Date()) {
-      throw new Error("Reset token expired");
+      throw new AppError("Reset token expired", 410);
     }
 
     const user = await userRepository.findById(reset.userId);
     if (!user) {
-      throw new Error("User not found");
+      throw new AppError("User not found", 404);
     }
 
     return {
