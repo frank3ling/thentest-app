@@ -10,7 +10,6 @@ import {
   protocolLabels,
   invariantLabels,
   users,
-  systemLogs,
 } from "../schema.js";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
@@ -297,7 +296,6 @@ async function seed() {
   await db.delete(protocolEntries).run();
   await db.delete(invariantLabels).run();
   await db.delete(invariants).run();
-  await db.delete(systemLogs).run();
   console.log("[seed-mature] Cleared existing data");
 
   // Distribution for a mature system

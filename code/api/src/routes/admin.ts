@@ -2,10 +2,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { requireAdmin } from "../middleware/auth.middleware.js";
 import { userService } from "../services/user.service.js";
-import { auditService } from "../services/audit.service.js";
 import { handleRouteError } from "./error-handler.js";
 import { buildPaginationMeta } from "../utils.js";
-import { registry, ErrorResponse, SystemLogEntry, cookieAuth } from "../openapi/registry.js";
+import { registry, ErrorResponse, cookieAuth } from "../openapi/registry.js";
 
 const app = new Hono();
 
@@ -21,12 +20,7 @@ const createTokenSchema = z.object({
   expiresIn: z.number().positive().optional(),
 });
 
-const systemLogQuerySchema = z.object({
-  limit: z.coerce.number().int().positive().max(200).optional(),
-  offset: z.coerce.number().int().min(0).optional(),
-  action: z.string().optional(),
-  actorEmail: z.string().optional(),
-});
+
 
 // POST /api/v1/admin/invites
 app.post("/invites", async (c) => {
@@ -134,34 +128,6 @@ app.delete("/users/:id", async (c) => {
   }
 });
 
-// GET /api/v1/admin/system-log
-app.get("/system-log", async (c) => {
-  const raw = c.req.query();
-  const parsed = systemLogQuerySchema.safeParse(raw);
-  if (!parsed.success) {
-    return c.json({ error: "Invalid query parameters", details: parsed.error.issues }, 400);
-  }
-
-  const limit = parsed.data.limit ?? 50;
-  const offset = parsed.data.offset ?? 0;
-  const { action, actorEmail } = parsed.data;
-
-  const { data, total } = await auditService.getAuditTrail({ action, actorEmail }, limit, offset);
-  const meta = buildPaginationMeta(total, limit, offset);
-
-  return c.json({ data, meta });
-});
-
-// Method not allowed checks (INV-COMPL-008)
-app.all("/system-log", (c) => {
-  return c.json({ error: "Method not allowed — system log is append-only" }, 405);
-});
-app.all("/system-log/:id", (c) => {
-  if (c.req.method === "GET") {
-    return c.json({ error: "Not Found" }, 404);
-  }
-  return c.json({ error: "Method not allowed — system log is append-only" }, 405);
-});
 
 // --- OpenAPI registrations ---
 
@@ -372,43 +338,5 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: "get",
-  path: "/api/v1/admin/system-log",
-  summary: "Get system audit log",
-  description: "Retrieve security-relevant audit logs (admin access only).",
-  security: [{ [cookieAuth.name]: [] }],
-  request: {
-    query: z.object({
-      limit: z.string().optional(),
-      offset: z.string().optional(),
-      action: z.string().optional(),
-      actorEmail: z.string().optional(),
-    }),
-  },
-  responses: {
-    200: {
-      description: "Audit log list",
-      content: {
-        "application/json": {
-          schema: z.object({
-            data: z.array(SystemLogEntry),
-            meta: z.object({
-              total: z.number(),
-              limit: z.number(),
-              offset: z.number(),
-              page: z.number(),
-              totalPages: z.number(),
-            }),
-          }),
-        },
-      },
-    },
-    403: {
-      description: "Forbidden — admin only",
-      content: { "application/json": { schema: ErrorResponse } },
-    },
-  },
-});
 
 export default app;

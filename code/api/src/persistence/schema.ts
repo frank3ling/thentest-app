@@ -78,25 +78,6 @@ export const protocolLabels = sqliteTable(
   ],
 );
 
-export const systemLogs = sqliteTable(
-  "system_logs",
-  {
-    id: text("id").primaryKey(),
-    action: text("action").notNull(),
-    actorId: text("actor_id").notNull(),
-    actorEmail: text("actor_email").notNull(),
-    targetId: text("target_id"),
-    targetLabel: text("target_label"),
-    meta: text("meta", { mode: "json" }).$type<Record<string, unknown>>(),
-    ipAddress: text("ip_address"),
-    createdAt: text("created_at").notNull(),
-  },
-  (table) => [
-    index("idx_system_logs_created_at").on(table.createdAt),
-    index("idx_system_logs_action").on(table.action),
-  ],
-);
-
 export const invariantLabels = sqliteTable(
   "invariant_labels",
   {

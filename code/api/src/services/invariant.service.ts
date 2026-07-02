@@ -1,5 +1,5 @@
 import { invariantRepository, InvariantFilters } from "../repositories/invariant.repository.js";
-import { auditService } from "./audit.service.js";
+import { events } from "../events.js";
 import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 import { AppError } from "../errors.js";
@@ -73,8 +73,10 @@ export const invariantService = {
         await invariantRepository.insertLabels(labelRows, tx);
       }
 
-      await auditService.logEvent(tx, auth, "invariant.created", id, fields.title, {
-        source: auth.source,
+      await events.emit("invariant:created", {
+        tx,
+        auth,
+        record: { id, title: fields.title, source: auth.source },
       });
     });
 
@@ -184,8 +186,10 @@ export const invariantService = {
       }
 
       if (fieldsChanged.length > 0) {
-        await auditService.logEvent(tx, auth, "invariant.updated", id, existing.title, {
-          fieldsChanged,
+        await events.emit("invariant:updated", {
+          tx,
+          auth,
+          record: { id, title: existing.title, fieldsChanged },
         });
       }
     });
@@ -221,10 +225,16 @@ export const invariantService = {
         new Date().toISOString(),
         tx,
       );
-      await auditService.logEvent(tx, auth, "invariant.status-changed", id, existing.title, {
-        oldStatus: existing.status,
-        newStatus: targetStatus,
-        comment: comment ?? null,
+      await events.emit("invariant:status-changed", {
+        tx,
+        auth,
+        record: {
+          id,
+          title: existing.title,
+          oldStatus: existing.status,
+          newStatus: targetStatus,
+          comment: comment ?? null,
+        },
       });
     });
 

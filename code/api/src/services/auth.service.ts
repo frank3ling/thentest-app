@@ -4,7 +4,7 @@ import { SignJWT } from "jose";
 import { getJwtSecret } from "./jwt.service.js";
 import { createHash, randomUUID } from "crypto";
 import { db } from "../persistence/db.js";
-import { auditService } from "./audit.service.js";
+import { events } from "../events.js";
 import { AppError } from "../errors.js";
 
 const DUMMY_HASH =
@@ -166,7 +166,7 @@ export const authService = {
     await db.transaction(async (tx) => {
       await userRepository.updateUser(user.id, { passwordHash }, tx);
       if (auth) {
-        await auditService.logEvent(tx, auth, "user.password-changed", user.id, user.email);
+        await events.emit("user:password-changed", { tx, auth, record: { id: user.id, email: user.email } });
       }
     });
   },
@@ -201,13 +201,11 @@ export const authService = {
         source: "human",
         ipAddress,
       };
-      await auditService.logEvent(
+      await events.emit("user:password-reset-redeemed", {
         tx,
-        mockAuth,
-        "user.password-reset-redeemed",
-        reset.userId,
-        email,
-      );
+        auth: mockAuth,
+        record: { id: reset.userId, email },
+      });
     });
   },
 

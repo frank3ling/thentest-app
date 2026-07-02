@@ -6,7 +6,6 @@ import {
   systemTokens,
   invariants,
   protocolEntries,
-  systemLogs,
 } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "crypto";
@@ -330,12 +329,6 @@ describe("Admin & Auth Flows", () => {
         .where(eq(systemTokens.id, tokenId))
         .then((r) => r[0]);
       expect(token?.createdBy).toBe("[deleted]");
-
-      // Verify audit logs keep email for auditability
-      const logs = await db.select().from(systemLogs).where(eq(systemLogs.action, "user.deleted"));
-      const deleteLog = logs.find((l) => l.targetId === victimId);
-      expect(deleteLog).toBeDefined();
-      expect(deleteLog?.targetLabel).toBe("to-delete@test.local"); // email remains!
     });
 
     it("rejects deleting initial admin", async () => {
@@ -671,62 +664,8 @@ describe("Admin & Auth Flows", () => {
     });
   });
 
-  // --- System Log (Audit Trail) Tests ---
-  describe("System Audit Log", () => {
-    it("allows admin to retrieve log with pagination and filters", async () => {
-      const res = await app.request("/api/v1/admin/system-log?limit=5&offset=0", {
-        headers: h(adminCookie),
-      });
-      expect(res.status).toBe(200);
-      const body = (await res.json()) as {
-        data: Record<string, unknown>[];
-        meta: Record<string, unknown>;
-      };
-      expect(body.data).toBeInstanceOf(Array);
-      expect(body.meta.limit).toBe(5);
-      expect(body.meta.offset).toBe(0);
-
-      if (body.data.length > 0) {
-        const firstAction = body.data[0].action as string;
-        const filterRes = await app.request(`/api/v1/admin/system-log?action=${firstAction}`, {
-          headers: h(adminCookie),
-        });
-        expect(filterRes.status).toBe(200);
-        const filterBody = (await filterRes.json()) as { data: Record<string, unknown>[] };
-        for (const log of filterBody.data) {
-          expect(log.action).toBe(firstAction);
-        }
-      }
-    });
-
-    it("rejects non-admin access with 403", async () => {
-      const userCookie = await login(USER_EMAIL);
-      const res = await app.request("/api/v1/admin/system-log", {
-        headers: h(userCookie),
-      });
-      expect(res.status).toBe(403);
-    });
-
-    it("rejects PUT/PATCH/DELETE on system-log with 405", async () => {
-      for (const method of ["PUT", "PATCH", "DELETE"]) {
-        const res = await app.request("/api/v1/admin/system-log", {
-          method,
-          headers: h(adminCookie),
-          body: JSON.stringify({}),
-        });
-        expect(res.status).toBe(405);
-      }
-    });
-  });
-
   // --- Branch Coverage Edge Cases ---
   describe("Branch Coverage Edge Cases", () => {
-    it("rejects invalid query parameters on system-log (400)", async () => {
-      const res = await app.request("/api/v1/admin/system-log?limit=abc", {
-        headers: h(adminCookie),
-      });
-      expect(res.status).toBe(400);
-    });
 
     it("rejects password change when authenticated via system token (403)", async () => {
       // Create a system token first
@@ -777,7 +716,6 @@ describe("Admin & Auth Flows", () => {
     it("exercises repository default parameter branches directly", async () => {
       const { userRepository } = await import("../repositories/user.repository.js");
       const { invariantRepository } = await import("../repositories/invariant.repository.js");
-      const { auditRepository } = await import("../repositories/audit.repository.js");
       const { protocolRepository } = await import("../repositories/protocol.repository.js");
 
       // user repo
@@ -796,28 +734,12 @@ describe("Admin & Auth Flows", () => {
       await invariantRepository.getLabelsForInvariants([], db);
       await invariantRepository.getLabelsForInvariants(["bogus-id"], db);
 
-      // audit repo
-      await auditRepository.getActorEmail("bogus-id", db);
-      await auditRepository.getTokenName("bogus-id", db);
-      await auditRepository.queryAndCount({}, 1, 0, db);
-
       // protocol repo
       await protocolRepository.findById("bogus-id", db);
       await protocolRepository.getLabels("bogus-id", db);
       await protocolRepository.getLabelsForProtocols([], db);
       await protocolRepository.getLabelsForProtocols(["bogus-id"], db);
       await protocolRepository.queryAndCount({}, 1, 0, db);
-    });
-
-    it("rejects PUT/PATCH/DELETE on system-log with ID with 405", async () => {
-      for (const method of ["PUT", "PATCH", "DELETE"]) {
-        const res = await app.request("/api/v1/admin/system-log/some-id", {
-          method,
-          headers: h(adminCookie),
-          body: JSON.stringify({}),
-        });
-        expect(res.status).toBe(405);
-      }
     });
 
     it("returns 401 on /me if user has been deleted", async () => {

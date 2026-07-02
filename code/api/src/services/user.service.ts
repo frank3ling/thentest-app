@@ -1,7 +1,7 @@
 import { userRepository } from "../repositories/user.repository.js";
 import { invariantRepository } from "../repositories/invariant.repository.js";
 import { protocolRepository } from "../repositories/protocol.repository.js";
-import { auditService } from "./audit.service.js";
+import { events } from "../events.js";
 import { db } from "../persistence/db.js";
 import { randomUUID, randomBytes, createHash } from "crypto";
 import { AppError } from "../errors.js";
@@ -38,7 +38,7 @@ export const userService = {
         tx,
       );
 
-      await auditService.logEvent(tx, auth, "user.invited", id, email);
+      await events.emit("user:invited", { tx, auth, record: { id, email } });
     });
 
     return { id, email, token, expiresAt };
@@ -72,9 +72,7 @@ export const userService = {
         tx,
       );
 
-      await auditService.logEvent(tx, auth, "token.created", id, name, {
-        expiresIn: expiresInDays ?? null,
-      });
+      await events.emit("token:created", { tx, auth, record: { id, name, expiresIn: expiresInDays ?? null } });
     });
 
     return { id, name, token: tokenValue, expiresAt };
@@ -92,7 +90,7 @@ export const userService = {
 
     await db.transaction(async (tx) => {
       await userRepository.revokeSystemToken(id, new Date().toISOString(), tx);
-      await auditService.logEvent(tx, auth, "token.revoked", token.id, token.name);
+      await events.emit("token:revoked", { tx, auth, record: { id: token.id, name: token.name } });
     });
   },
 
@@ -124,7 +122,7 @@ export const userService = {
         tx,
       );
 
-      await auditService.logEvent(tx, auth, "user.password-reset-requested", user.id, user.email);
+      await events.emit("user:password-reset-requested", { tx, auth, record: { id: user.id, email: user.email } });
     });
 
     return { token: tokenValue, expiresAt, email: user.email };
@@ -144,7 +142,7 @@ export const userService = {
 
     await db.transaction(async (tx) => {
       await userRepository.updateUser(id, { status: "locked", lockedUntil: null }, tx);
-      await auditService.logEvent(tx, auth, "user.locked", user.id, user.email);
+      await events.emit("user:locked", { tx, auth, record: { id: user.id, email: user.email } });
     });
   },
 
@@ -160,7 +158,7 @@ export const userService = {
         { status: "active", failedLoginAttempts: 0, lockedUntil: null },
         tx,
       );
-      await auditService.logEvent(tx, auth, "user.unlocked", user.id, user.email);
+      await events.emit("user:unlocked", { tx, auth, record: { id: user.id, email: user.email } });
     });
   },
 
@@ -184,7 +182,7 @@ export const userService = {
       await userRepository.anonymizeInvitesCreatedBy(id, tx);
       await userRepository.deleteUser(id, tx);
 
-      await auditService.logEvent(tx, auth, "user.deleted", user.id, user.email);
+      await events.emit("user:deleted", { tx, auth, record: { id: user.id, email: user.email } });
     });
   },
 };

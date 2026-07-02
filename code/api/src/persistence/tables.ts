@@ -16,7 +16,6 @@ export const {
   invariantLabels,
   protocolEntries,
   protocolLabels,
-  systemLogs,
   users,
   invites,
   systemTokens,

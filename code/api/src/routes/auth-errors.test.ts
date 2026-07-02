@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
 import { db } from "../persistence/db.js";
-import { users, invites, systemLogs } from "../persistence/tables.js";
+import { users, invites } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, randomUUID, createHash } from "crypto";
 import { eq, and } from "drizzle-orm";
@@ -453,16 +453,6 @@ describe("Auth Error Messages", () => {
         }),
       });
       expect(res.status).toBe(200);
-
-      // Verify log entry was created in system_logs
-      const log = await db
-        .select()
-        .from(systemLogs)
-        .where(and(eq(systemLogs.action, "user.password-changed"), eq(systemLogs.actorId, id)))
-        .then((r) => r[0]);
-      expect(log).toBeDefined();
-      expect(log?.actorId).toBe(id);
-      expect(log?.actorEmail).toBe(email);
     });
   });
 

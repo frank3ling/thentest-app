@@ -11,7 +11,6 @@ import {
   protocolEntries,
   protocolLabels,
   users,
-  systemLogs,
 } from "../schema.js";
 import { eq } from "drizzle-orm";
 
@@ -392,7 +391,6 @@ async function seed() {
   await db.delete(protocolEntries).run();
   await db.delete(invariantLabels).run();
   await db.delete(invariants).run();
-  await db.delete(systemLogs).run();
   console.log("[seed-normal] Cleared existing data");
 
   // Distribute invariants across statuses

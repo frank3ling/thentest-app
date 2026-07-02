@@ -3,7 +3,6 @@
   import SettingsProfile from './SettingsProfile.svelte'
   import SettingsUsers from './SettingsUsers.svelte'
   import SettingsTokens from './SettingsTokens.svelte'
-  import SettingsLog from './SettingsLog.svelte'
 
   const parsed = $derived(parseRoute())
   const activePage = $derived(parsed.param || 'profile')
@@ -12,7 +11,6 @@
     { id: 'profile', label: 'Profile', href: '/settings/profile', icon: 'profile' },
     { id: 'users', label: 'Users', href: '/settings/users', icon: 'users' },
     { id: 'tokens', label: 'API keys', href: '/settings/tokens', icon: 'tokens' },
-    { id: 'log', label: 'Audit log', href: '/settings/log', icon: 'log' },
   ]
 </script>
 
@@ -24,8 +22,6 @@
       <SettingsUsers />
     {:else if activePage === 'tokens'}
       <SettingsTokens />
-    {:else if activePage === 'log'}
-      <SettingsLog />
     {:else}
       <SettingsProfile />
     {/if}

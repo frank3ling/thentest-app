@@ -91,19 +91,6 @@ export const ErrorResponse = z
   })
   .openapi("ErrorResponse");
 
-export const SystemLogEntry = z
-  .object({
-    id: z.string().uuid(),
-    action: z.string(),
-    actorId: z.string(),
-    actorEmail: z.string().email(),
-    targetId: z.string().nullable(),
-    targetLabel: z.string().nullable(),
-    meta: z.record(z.any()).nullable(),
-    createdAt: z.string().datetime(),
-  })
-  .openapi("SystemLogEntry");
-
 // --- Security ---
 
 export const bearerAuth = registry.registerComponent("securitySchemes", "BearerToken", {

@@ -77,16 +77,6 @@
         <NavIcon name="key" />
         <span>API keys</span>
       </a>
-      <a
-        href="/settings/log"
-        class:active={param === 'log'}
-        role="tab"
-        aria-selected={param === 'log' ? 'true' : 'false'}
-        onclick={(e) => handleNavigate(e, '/settings/log')}
-      >
-        <NavIcon name="log" />
-        <span>Audit log</span>
-      </a>
     </div>
   {:else if route === 'playground'}
     <div class="nav-links" role="tablist" aria-label="Playground sections">
