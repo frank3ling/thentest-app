@@ -1,8 +1,6 @@
 import { Hono } from "hono";
 import { requireSession } from "../middleware/auth.middleware.js";
 import { invariantService } from "../services/invariant.service.js";
-import { invariantRepository } from "../repositories/invariant.repository.js";
-import { licenseService } from "../services/license.service.js";
 import { z } from "zod";
 import { handleRouteError } from "./error-handler.js";
 import { buildPaginationMeta } from "../utils.js";
@@ -71,17 +69,6 @@ app.post("/", async (c) => {
   const { labels, ...fields } = parsed.data;
 
   try {
-    const activeCount = await invariantRepository.countActive();
-    const limit = licenseService.getMaxActiveInvariants();
-    if (activeCount >= limit) {
-      return c.json(
-        {
-          error: `Active invariant limit reached. The current license limit is maxActiveInvariants = ${limit}.`,
-        },
-        402,
-      );
-    }
-
     const record = await invariantService.createInvariant(fields, labels, auth);
     return c.json(record, 201);
   } catch (e: any) {

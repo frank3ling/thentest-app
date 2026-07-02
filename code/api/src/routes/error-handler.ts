@@ -1,5 +1,4 @@
 import { Context } from "hono";
-import { AppError } from "../errors.js";
 
 export function handleRouteError(
   c: Context,

@@ -1,5 +1,4 @@
 import { auditRepository, AuditLogFilters } from "../repositories/audit.repository.js";
-import { licenseService } from "./license.service.js";
 import { type TxClient } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 
@@ -40,10 +39,6 @@ export const auditService = {
   },
 
   async getAuditTrail(filters: AuditLogFilters, limit: number, offset: number) {
-    const finalFilters = { ...filters };
-    if (!licenseService.isFeatureAllowed("pro")) {
-      finalFilters.excludeInvariants = true;
-    }
-    return auditRepository.queryAndCount(finalFilters, limit, offset);
+    return auditRepository.queryAndCount(filters, limit, offset);
   },
 };

@@ -1,8 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { protocolService } from "../services/protocol.service.js";
-import { protocolRepository } from "../repositories/protocol.repository.js";
-import { licenseService } from "../services/license.service.js";
 import { handleRouteError } from "./error-handler.js";
 import { buildPaginationMeta } from "../utils.js";
 import {
@@ -78,18 +76,6 @@ app.post("/", async (c) => {
 
   const auth = c.get("auth");
   try {
-    const testedAfter = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-    const count = await protocolRepository.countInWindow(testedAfter);
-    const limit = licenseService.getMaxProtocolsPerWindow();
-    if (count >= limit) {
-      return c.json(
-        {
-          error: `Protocol volume limit reached. The current license limit is maxProtocolsPerWindow = ${limit} per 30-day rolling window.`,
-        },
-        402,
-      );
-    }
-
     const record = await protocolService.createProtocolEntry(parsed.data, auth);
     return c.json(record, 201);
   } catch (e: any) {
