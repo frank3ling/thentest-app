@@ -65,7 +65,8 @@ export const ProtocolEntry = z
     invariantId: z.string(),
     result: ProtocolResult,
     summary: z.string().nullable().openapi({
-      description: "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template)."
+      description:
+        "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
     }),
     attachments: z
       .array(

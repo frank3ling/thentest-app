@@ -188,8 +188,18 @@ export function createMcpServer(): McpServer {
     {
       invariantId: z.string().describe("ID of the invariant being verified"),
       result: z.enum(["passed", "failed", "not-testable"]),
-      notes: z.string().optional().describe("Observation (legacy, maps to summary). For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template)."),
-      summary: z.string().optional().describe("Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template)."),
+      notes: z
+        .string()
+        .optional()
+        .describe(
+          "Observation (legacy, maps to summary). For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
+        ),
+      summary: z
+        .string()
+        .optional()
+        .describe(
+          "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
+        ),
       agent: z.string().optional().describe("Name/ID of the verifying agent"),
       sessionId: z.string().optional().describe("Session ID for grouping"),
       release: z.string().optional().describe("Release/version being tested"),
@@ -322,7 +332,7 @@ export function createMcpServer(): McpServer {
             },
           ],
         };
-      } catch (e: any) {
+      } catch {
         return {
           description: "Instructions on how to structure a protocol entry summary (fallback)",
           messages: [
@@ -336,7 +346,7 @@ export function createMcpServer(): McpServer {
           ],
         };
       }
-    }
+    },
   );
 
   server.prompt(
@@ -358,9 +368,10 @@ export function createMcpServer(): McpServer {
             },
           ],
         };
-      } catch (e: any) {
+      } catch {
         return {
-          description: "Instructions on how to migrate legacy test suites to timeless invariants (fallback)",
+          description:
+            "Instructions on how to migrate legacy test suites to timeless invariants (fallback)",
           messages: [
             {
               role: "user",
@@ -372,7 +383,7 @@ export function createMcpServer(): McpServer {
           ],
         };
       }
-    }
+    },
   );
 
   server.prompt(
@@ -394,7 +405,7 @@ export function createMcpServer(): McpServer {
             },
           ],
         };
-      } catch (e: any) {
+      } catch {
         return {
           description: "Instructions on how to review requirements and draft invariants (fallback)",
           messages: [
@@ -408,7 +419,7 @@ export function createMcpServer(): McpServer {
           ],
         };
       }
-    }
+    },
   );
 
   server.prompt(
@@ -430,7 +441,7 @@ export function createMcpServer(): McpServer {
             },
           ],
         };
-      } catch (e: any) {
+      } catch {
         return {
           description: "Instructions on diagnosing violated invariants (fallback)",
           messages: [
@@ -444,7 +455,7 @@ export function createMcpServer(): McpServer {
           ],
         };
       }
-    }
+    },
   );
 
   server.prompt(
@@ -455,7 +466,8 @@ export function createMcpServer(): McpServer {
       try {
         const text = loadPromptFile("INVARIANT_EXPLANATION.md");
         return {
-          description: "Instructions on explaining the business and technical logic of an invariant",
+          description:
+            "Instructions on explaining the business and technical logic of an invariant",
           messages: [
             {
               role: "user",
@@ -466,7 +478,7 @@ export function createMcpServer(): McpServer {
             },
           ],
         };
-      } catch (e: any) {
+      } catch {
         return {
           description: "Instructions on explaining invariants (fallback)",
           messages: [
@@ -480,7 +492,7 @@ export function createMcpServer(): McpServer {
           ],
         };
       }
-    }
+    },
   );
 
   return server;

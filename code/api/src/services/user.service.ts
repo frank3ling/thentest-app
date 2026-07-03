@@ -72,7 +72,11 @@ export const userService = {
         tx,
       );
 
-      await events.emit("token:created", { tx, auth, record: { id, name, expiresIn: expiresInDays ?? null } });
+      await events.emit("token:created", {
+        tx,
+        auth,
+        record: { id, name, expiresIn: expiresInDays ?? null },
+      });
     });
 
     return { id, name, token: tokenValue, expiresAt };
@@ -122,7 +126,11 @@ export const userService = {
         tx,
       );
 
-      await events.emit("user:password-reset-requested", { tx, auth, record: { id: user.id, email: user.email } });
+      await events.emit("user:password-reset-requested", {
+        tx,
+        auth,
+        record: { id: user.id, email: user.email },
+      });
     });
 
     return { token: tokenValue, expiresAt, email: user.email };

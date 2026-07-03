@@ -1,12 +1,7 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
 import { db } from "../persistence/db.js";
-import {
-  users,
-  systemTokens,
-  invariants,
-  protocolEntries,
-} from "../persistence/tables.js";
+import { users, systemTokens, invariants, protocolEntries } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "crypto";
 import { eq } from "drizzle-orm";
@@ -666,7 +661,6 @@ describe("Admin & Auth Flows", () => {
 
   // --- Branch Coverage Edge Cases ---
   describe("Branch Coverage Edge Cases", () => {
-
     it("rejects password change when authenticated via system token (403)", async () => {
       // Create a system token first
       const createRes = await app.request("/api/v1/admin/tokens", {

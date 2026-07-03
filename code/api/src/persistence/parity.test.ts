@@ -1,24 +1,17 @@
-import { describe, it, expect, beforeAll } from "vitest";
-import { app } from "../index.js";
-import { db } from "./db.js";
-import { users } from "./tables.js";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import * as argon2 from "argon2";
 import { randomBytes } from "crypto";
-
-/**
- * Backend Parity (INV-DB-002) — black-box parity test.
- *
- * Runs against whichever backend is active (libSQL by default, PostgreSQL when
- * DATABASE_URL is set). It only touches the HTTP API plus one portable admin
- * seed, so the SAME assertions must hold on both backends. This is the executable
- * proof of the behavioral-parity invariant in spec/persistence.md.
- */
+import { PostgreSqlContainer, type StartedPostgreSqlContainer } from "@testcontainers/postgresql";
 
 const ADMIN_EMAIL = "parity-admin@test.local";
 const PASSWORD = "ParityTestPassword123!";
 let cookie: string;
 
-const backend = process.env.DATABASE_URL ? "postgres" : "sqlite";
+let container: StartedPostgreSqlContainer | null = null;
+let app: any;
+let db: any;
+let users: any;
+let backend = "sqlite";
 
 async function authHeaders(extra: Record<string, string> = {}) {
   return { Cookie: `session=${cookie}`, "Content-Type": "application/json", ...extra };
@@ -41,8 +34,43 @@ async function createInvariant(overrides: Record<string, unknown> = {}) {
   return res;
 }
 
-describe(`Backend Parity [${backend}]`, () => {
+describe("Backend Parity", () => {
   beforeAll(async () => {
+    // Attempt to spin up Postgres via Testcontainers
+    try {
+      console.log("[parity-test] Starting PostgreSQL Testcontainer...");
+      container = await new PostgreSqlContainer("postgres:16-alpine")
+        .withDatabase("thentest")
+        .withUsername("thentest")
+        .withPassword("thentest")
+        .start();
+
+      process.env.DATABASE_URL = container.getConnectionUri();
+      backend = "postgres";
+      console.log(`[parity-test] Testcontainer started at: ${process.env.DATABASE_URL}`);
+    } catch (err: any) {
+      console.warn(
+        `[parity-test] Could not start PostgreSQL Testcontainer (${err.message}). ` +
+          `Falling back to default SQLite backend.`,
+      );
+      backend = "sqlite";
+    }
+
+    // Dynamically import modules so they receive the updated process.env.DATABASE_URL
+    const dbModule = await import("./db.js");
+    db = dbModule.db;
+
+    if (backend === "postgres") {
+      const { runMigrations } = await import("./db.js");
+      await runMigrations();
+    }
+
+    const tablesModule = await import("./tables.js");
+    users = tablesModule.users;
+
+    const indexModule = await import("../index.js");
+    app = indexModule.app;
+
     const hash = await argon2.hash(PASSWORD);
     await db.insert(users).values({
       id: randomBytes(16).toString("hex"),
@@ -64,6 +92,13 @@ describe(`Backend Parity [${backend}]`, () => {
     const setCookie = res.headers.get("set-cookie") ?? "";
     cookie = setCookie.match(/session=([^;]+)/)?.[1] ?? "";
     expect(cookie).not.toBe("");
+  });
+
+  afterAll(async () => {
+    if (container) {
+      console.log("[parity-test] Stopping PostgreSQL Testcontainer...");
+      await container.stop();
+    }
   });
 
   it("creates an invariant: 201, UUID id, pending, referenceUrl echoed", async () => {

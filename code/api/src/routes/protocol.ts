@@ -48,7 +48,8 @@ const createSchema = z
       return true;
     },
     {
-      message: "summary (describing expectation, reality, execution path, and diagnostics) is required when result is 'failed' or 'not-testable'",
+      message:
+        "summary (describing expectation, reality, execution path, and diagnostics) is required when result is 'failed' or 'not-testable'",
       path: ["summary"],
     },
   );

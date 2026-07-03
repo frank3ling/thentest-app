@@ -110,11 +110,7 @@ export const userRepository = {
 
   async findSystemTokenByHash(tokenHash: string, tx: TxClient = db) {
     return (
-      await tx
-        .select()
-        .from(systemTokens)
-        .where(eq(systemTokens.tokenHash, tokenHash))
-        .limit(1)
+      await tx.select().from(systemTokens).where(eq(systemTokens.tokenHash, tokenHash)).limit(1)
     )[0];
   },
 

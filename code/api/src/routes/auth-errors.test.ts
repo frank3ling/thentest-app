@@ -4,7 +4,7 @@ import { db } from "../persistence/db.js";
 import { users, invites } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, randomUUID, createHash } from "crypto";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 /**
  * Error message & session tests.
@@ -441,7 +441,7 @@ describe("Auth Error Messages", () => {
   describe("PATCH /api/v1/auth/password (Change Password & Audit Log)", () => {
     it("successfully changes password and logs event", async () => {
       const email = "pwd-change-test@test.local";
-      const id = await createTestUser(email, "user");
+      await createTestUser(email, "user");
       const cookie = await login(email);
 
       const res = await app.request("/api/v1/auth/password", {

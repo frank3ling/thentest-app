@@ -50,9 +50,7 @@ function createDb() {
 
 export const db = createDb() as unknown as LibSQLDatabase<typeof sqliteSchema>;
 
-export type TxClient =
-  | typeof db
-  | Record<string, any>;
+export type TxClient = typeof db | Record<string, any>;
 
 /**
  * Liveness query against the active backend (INV-DB-006). Resolves when the

@@ -3,7 +3,6 @@ import { z } from "zod";
 import { requireAdmin } from "../middleware/auth.middleware.js";
 import { userService } from "../services/user.service.js";
 import { handleRouteError } from "./error-handler.js";
-import { buildPaginationMeta } from "../utils.js";
 import { registry, ErrorResponse, cookieAuth } from "../openapi/registry.js";
 
 const app = new Hono();
@@ -19,8 +18,6 @@ const createTokenSchema = z.object({
   name: z.string().min(1),
   expiresIn: z.number().positive().optional(),
 });
-
-
 
 // POST /api/v1/admin/invites
 app.post("/invites", async (c) => {
@@ -127,7 +124,6 @@ app.delete("/users/:id", async (c) => {
     return handleRouteError(c, e, "Failed to delete user");
   }
 });
-
 
 // --- OpenAPI registrations ---
 
@@ -337,6 +333,5 @@ registry.registerPath({
     },
   },
 });
-
 
 export default app;

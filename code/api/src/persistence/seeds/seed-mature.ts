@@ -4,13 +4,7 @@
  * Run: cd code/api && npx tsx src/seed-mature.ts
  */
 import { db } from "../db.js";
-import {
-  invariants,
-  protocolEntries,
-  protocolLabels,
-  invariantLabels,
-  users,
-} from "../schema.js";
+import { invariants, protocolEntries, protocolLabels, invariantLabels, users } from "../schema.js";
 import { eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 

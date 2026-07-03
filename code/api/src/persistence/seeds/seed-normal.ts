@@ -5,13 +5,7 @@
  */
 import { randomUUID } from "crypto";
 import { db } from "../db.js";
-import {
-  invariants,
-  invariantLabels,
-  protocolEntries,
-  protocolLabels,
-  users,
-} from "../schema.js";
+import { invariants, invariantLabels, protocolEntries, protocolLabels, users } from "../schema.js";
 import { eq } from "drizzle-orm";
 
 // --- Helpers ---

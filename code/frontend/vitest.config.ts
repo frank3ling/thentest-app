@@ -45,6 +45,8 @@ export default defineConfig({
         'src/lib/invariant-markdown.ts',
         'src/components/ProtocolDetail.svelte',
         'src/components/common/**/*.svelte',
+        'src/components/Sidebar.svelte',
+        'src/components/NotFound.svelte',
       ],
       reporter: ['text', 'text-summary'],
       thresholds: {

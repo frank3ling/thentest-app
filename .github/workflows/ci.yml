@@ -1,0 +1,331 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, premium ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, premium ]
+
+jobs:
+  lint-and-audit:
+    name: Code Linting & Dependency Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            code/api/package-lock.json
+            code/frontend/package-lock.json
+
+      # --- Conventional Commits Check ---
+      - name: Check PR Title
+        if: github.event_name == 'pull_request'
+        run: |
+          TITLE="${{ github.event.pull_request.title }}"
+          REGEX="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9_-]+\))?: .+"
+          if [[ ! "$TITLE" =~ $REGEX ]]; then
+            echo "Error: PR title '$TITLE' does not follow Conventional Commits format."
+            exit 1
+          fi
+
+      # --- Backend Checks ---
+      - name: Install Backend Dependencies
+        run: cd code/api && npm ci
+
+      - name: Backend Dependency Audit (Sec Check)
+        run: cd code/api && npm audit --audit-level=high
+
+      - name: Run Backend Lint & Type-Check
+        run: |
+          cd code/api
+          npm run check
+
+      # --- Frontend Checks ---
+      - name: Install Frontend Dependencies
+        run: cd code/frontend && npm ci
+
+      - name: Frontend Dependency Audit (Sec Check)
+        run: cd code/frontend && npm audit --audit-level=high
+
+      - name: Run Frontend Lint & Type-Check
+        run: |
+          cd code/frontend
+          npm run check
+
+  secret-scan:
+    name: Gitleaks Secret Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  sast-scan:
+    name: Semgrep SAST Scan
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Run Semgrep
+        run: semgrep scan --config auto --error
+
+  vitest-unit-tests:
+    name: Unit & Integration Tests (Vitest)
+    runs-on: ubuntu-latest
+    needs: lint-and-audit
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            code/api/package-lock.json
+            code/frontend/package-lock.json
+
+      - name: Install Dependencies
+        run: |
+          cd code/api && npm ci
+          cd code/frontend && npm ci
+
+      - name: Run API Unit Tests
+        run: cd code/api && npm run test
+
+      - name: Run Frontend Unit Tests
+        run: cd code/frontend && npm run test:unit
+
+  postgres-parity:
+    name: Postgres Parity Tests (Testcontainers)
+    runs-on: ubuntu-latest
+    needs: lint-and-audit
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: code/api/package-lock.json
+
+      - name: Install Backend Dependencies
+        run: cd code/api && npm ci
+
+      # Testcontainers will automatically spin up PostgreSQL inside Docker.
+      # Docker is pre-installed and running on GitHub-hosted runners by default.
+      - name: Run Postgres Parity Tests
+        run: cd code/api && npm run test:pg
+        env:
+          NODE_ENV: test
+          JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars
+
+  playwright-e2e:
+    name: Playwright E2E Tests
+    runs-on: ubuntu-latest
+    needs: vitest-unit-tests
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            code/api/package-lock.json
+            code/frontend/package-lock.json
+
+      - name: Install Dependencies
+        run: |
+          cd code/api && npm ci
+          cd code/frontend && npm ci
+
+      - name: Setup SQLite Database
+        run: |
+          cd code/api
+          npm run db:reset
+        env:
+          NODE_ENV: test
+          DATABASE_PATH: ./data/invariants-test.db
+
+      - name: Start Hono API Backend
+        run: |
+          cd code/api
+          DATABASE_PATH=./data/invariants-test.db npm run dev &
+          npx wait-on http://localhost:3000/api/v1/health --timeout 30000
+        env:
+          NODE_ENV: test
+          API_PORT: 3000
+          DATABASE_PATH: ./data/invariants-test.db
+          JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars
+
+      - name: Install Playwright Browsers & Deps
+        run: |
+          cd code/frontend
+          npx playwright install --with-deps
+
+      - name: Run Playwright E2E Tests
+        run: |
+          cd code/frontend
+          npm run test:e2e
+        env:
+          CI: true
+
+  owasp-zap-dast:
+    name: OWASP ZAP DAST Vulnerability Scan
+    runs-on: ubuntu-latest
+    needs: vitest-unit-tests
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: code/api/package-lock.json
+
+      - name: Install Backend Dependencies
+        run: cd code/api && npm ci
+
+      - name: Setup SQLite Database
+        run: |
+          cd code/api
+          npm run db:reset
+        env:
+          NODE_ENV: test
+          DATABASE_PATH: ./data/invariants-test.db
+
+      - name: Start Hono API Backend
+        run: |
+          cd code/api
+          DATABASE_PATH=./data/invariants-test.db npm run dev &
+          npx wait-on http://localhost:3000/api/v1/health --timeout 30000
+        env:
+          NODE_ENV: test
+          API_PORT: 3000
+          DATABASE_PATH: ./data/invariants-test.db
+          JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars
+
+      - name: Run OWASP ZAP Baseline Scan (DAST)
+        run: |
+          chmod +x scripts/zap-scan.sh
+          ./scripts/zap-scan.sh --baseline
+
+  docker-build-scan-publish:
+    name: Docker Build, Scan & Publish
+    runs-on: ubuntu-latest
+    needs: [lint-and-audit, secret-scan, sast-scan, vitest-unit-tests, postgres-parity, playwright-e2e, owasp-zap-dast]
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # --- Build Local Image ---
+      - name: Build local image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          load: true
+          tags: thentest:local
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # --- Trivy Security Vulnerability Scan ---
+      - name: Run Trivy vulnerability scanner (Docker Sec Scan)
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'thentest:local'
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      # --- Login to Registries (GHCR & Docker Hub) ---
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/premium' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/premium' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # --- Set Dynamic Image Names & Tags Based on Branch ---
+      # main branch builds 'free', premium branch builds 'pro'
+      - name: Determine Registry Names & Tags
+        id: meta
+        run: |
+          BRANCH_NAME="${GITHUB_REF##*/}"
+          
+          # Base name
+          REPO_OWNER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          
+          if [ "$BRANCH_NAME" = "premium" ] || [[ "$GITHUB_REF" == *"-pro"* ]]; then
+            SUFFIX="pro"
+          else
+            SUFFIX="free"
+          fi
+          
+          GHCR_IMAGE="ghcr.io/${REPO_OWNER}-${SUFFIX}"
+          DOCKER_IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/thentest-${SUFFIX}"
+          
+          echo "ghcr_image=$GHCR_IMAGE" >> $GITHUB_OUTPUT
+          echo "docker_image=$DOCKER_IMAGE" >> $GITHUB_OUTPUT
+          
+          # Tag outputs
+          TAG_LATEST="${GHCR_IMAGE}:latest,${DOCKER_IMAGE}:latest"
+          TAG_SHA="${GHCR_IMAGE}:${{ github.sha }},${DOCKER_IMAGE}:${{ github.sha }}"
+          
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            TAG_VER="${GHCR_IMAGE}:${BRANCH_NAME},${DOCKER_IMAGE}:${BRANCH_NAME}"
+            echo "tags=${TAG_LATEST},${TAG_SHA},${TAG_VER}" >> $GITHUB_OUTPUT
+          else
+            echo "tags=${TAG_LATEST},${TAG_SHA}" >> $GITHUB_OUTPUT
+          fi
+
+      # --- Build and Push Docker image ---
+      - name: Build and push Docker image
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/premium' || startsWith(github.ref, 'refs/tags/v'))
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

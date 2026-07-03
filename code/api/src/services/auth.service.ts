@@ -166,7 +166,11 @@ export const authService = {
     await db.transaction(async (tx) => {
       await userRepository.updateUser(user.id, { passwordHash }, tx);
       if (auth) {
-        await events.emit("user:password-changed", { tx, auth, record: { id: user.id, email: user.email } });
+        await events.emit("user:password-changed", {
+          tx,
+          auth,
+          record: { id: user.id, email: user.email },
+        });
       }
     });
   },
