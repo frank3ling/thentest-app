@@ -71,7 +71,7 @@ If a run fails, supply a markdown `summary` containing stack traces or test cont
 ThenTest is designed to fit seamlessly into automated and AI-assisted QA workflows. The typical lifecycle looks like this:
 
 1. **Drafting Invariants**: When planning a feature or reviewing requirements, use the **[Story Review & Invariant Drafting Prompt](prompts/STORY_REVIEW.md)** to generate invariants directly in JSON format.
-2. **Integrating Pipelines**: Integrate via standard HTTP requests. When the server is running, the raw schema is exposed at `http://localhost:3000/api/v1/openapi.json`. You can inspect the API endpoints statically in the codebase at [registry.ts](code/api/src/openapi/registry.ts).
+2. **Integrating Pipelines**: Integrate via standard HTTP requests. When the server is running, the raw schema is exposed at `http://localhost:3000/api/v1/openapi.json`. You can inspect the static API specification directly in the repository at [openapi.json](openapi.json).
 3. **Verifying & Reporting**: In automated CI/CD pipelines (like Playwright or Vitest), report results directly to the API endpoint. For interactive manual/AI testing in coding assistants, use the **[Protocol Reporting Prompt](prompts/PROTOCOL_REPORTING.md)** to construct structured test summaries.
 4. **Failure Diagnosis**: When an invariant is violated, use the **[Failure Diagnosis Prompt](prompts/FAILURE_ANALYSIS.md)** to help an assistant isolate the regression, analyze server/DB state, and suggest a fix.
 5. **Explaining & Aligning**: Use the **[Invariant Explanation Prompt](prompts/INVARIANT_EXPLANATION.md)** to generate human-readable technical breakdowns of any invariant for team discussions.
