@@ -71,8 +71,8 @@ Sollte ein Test fehlschlagen, übergeben Sie im Feld `summary` einen Markdown-Te
 ThenTest fügt sich nahtlos in automatisierte und KI-gestützte QA-Workflows ein. Der typische Zyklus sieht wie folgt aus:
 
 1. **Invarianten entwerfen**: Nutzen Sie bei der Feature-Planung oder beim Review von Anforderungen den **[Story-Review & Invariant-Drafting Prompt](prompts/STORY_REVIEW.md)**, um Invarianten direkt im passenden JSON-Format zu generieren.
-2. **Schnittstellen integrieren**: Für die Anbindung eigener Tools oder Testrunner steht die OpenAPI-Spezifikation bereit. Bei laufendem Server kann das Schema unter `http://localhost:3000/api/v1/openapi.json` abgerufen werden.
-3. **Verifizieren & Protokollieren**: Verwenden Sie in Ihren Testrunnern oder KI-Assistenten den **[Protocol-Reporting Prompt](prompts/PROTOCOL_REPORTING.md)**, um strukturierte Protokolle (inkl. Markdown-Logs und Metadaten-Labels) zu schreiben und per API zu melden.
+2. **Schnittstellen integrieren**: Binden Sie eigene Tools oder Testrunner über Standard-HTTP-Anfragen an. Bei laufendem Server kann das OpenAPI-Schema unter `http://localhost:3000/api/v1/openapi.json` abgerufen werden. Statisch lassen sich die API-Endpunkte direkt im Code unter [registry.ts](code/api/src/openapi/registry.ts) einsehen.
+3. **Verifizieren & Protokollieren**: In automatisierten CI/CD-Pipelines (wie Playwright oder Vitest) melden Sie Ergebnisse direkt an den API-Endpunkt. Für interaktive manuelle oder KI-gestützte Tests in Coding-Assistenten nutzen Sie den **[Protocol-Reporting Prompt](prompts/PROTOCOL_REPORTING.md)**, um strukturierte Markdown-Zusammenfassungen zu erstellen.
 4. **Fehler diagnostizieren**: Wenn eine Invariante verletzt wird, hilft der **[Fehlerdiagnose-Prompt](prompts/FAILURE_ANALYSIS.md)** einem KI-Assistenten, die Regression einzugrenzen, Server- oder DB-Zustände zu prüfen und einen Fix vorzuschlagen.
 5. **Erklären & Abstimmen**: Nutzen Sie den **[Invariant-Explanation Prompt](prompts/INVARIANT_EXPLANATION.md)**, um technische Details einer Invariante für Team-Diskussionen oder Produktmanager verständlich aufzubereiten.
 
@@ -82,4 +82,4 @@ ThenTest fügt sich nahtlos in automatisierte und KI-gestützte QA-Workflows ein
 
 ## Lizenz & Fair Source
 
-ThenTest steht unter der [Fair Source License (FSL)](LICENSE). Das Tool ist für Einzelpersonen und Teams komplett kostenlos und unbegrenzt nutzbar.
+ThenTest steht unter der [Fair Source License (FSL)](LICENSE). Das Core-Tool ist dauerhaft kostenfrei und für Einzelpersonen sowie Teams unbegrenzt nutzbar.
