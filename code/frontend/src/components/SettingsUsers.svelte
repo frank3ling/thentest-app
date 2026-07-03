@@ -25,7 +25,7 @@
 
   let confirmAction = $state<(() => Promise<void>) | null>(null)
   let confirmMessage = $state('')
-  let loading = $state(false)
+  let loadingAction = $state<string | null>(null)
 
   const t = {
     confirmTitle: 'Confirm action',
@@ -66,10 +66,10 @@
   }
 
   async function handleInvite() {
-    if (loading) return
+    if (loadingAction) return
     error = ''
     linkModal = null
-    loading = true
+    loadingAction = 'invite'
     try {
       const result = await createInvite(inviteEmail)
       linkModal = {
@@ -82,14 +82,14 @@
     } catch (e: any) {
       error = e.message || 'Failed to create invite'
     } finally {
-      loading = false
+      loadingAction = null
     }
   }
 
   async function handleToggleLock(user: User) {
-    if (loading) return
+    if (loadingAction) return
     error = ''
-    loading = true
+    loadingAction = `${user.id}:lock`
     try {
       if (user.status === 'locked') {
         await unlockUser(user.id)
@@ -100,19 +100,22 @@
     } catch (e: any) {
       error = e.message || 'Failed to update user'
     } finally {
-      loading = false
+      loadingAction = null
     }
   }
 
   function requestDelete(user: User) {
     confirmMessage = `Delete user "${user.email}" permanently? Protocol entries will be anonymized. This cannot be undone.`
     confirmAction = async () => {
+      loadingAction = `${user.id}:delete`
       try {
         await deleteUser(user.id)
         showSuccess('User deleted')
         await loadUsers()
       } catch (e: any) {
         error = e.message || 'Failed to delete user'
+      } finally {
+        loadingAction = null
       }
     }
   }
@@ -120,10 +123,10 @@
 
 
   async function handleReset(user: User) {
-    if (loading) return
+    if (loadingAction) return
     error = ''
     linkModal = null
-    loading = true
+    loadingAction = `${user.id}:reset`
     try {
       const result = await resetUserPassword(user.id)
       linkModal = {
@@ -134,7 +137,7 @@
     } catch (e: any) {
       error = e.message || 'Failed to generate reset link'
     } finally {
-      loading = false
+      loadingAction = null
     }
   }
 
@@ -143,12 +146,7 @@
     confirmAction = null
     confirmMessage = ''
     if (action) {
-      loading = true
-      try {
-        await action()
-      } finally {
-        loading = false
-      }
+      await action()
     }
   }
 
@@ -181,7 +179,7 @@
     isOpen={!!confirmAction}
     title={t.confirmTitle}
     message={confirmMessage}
-    {loading}
+    loading={loadingAction?.endsWith(':delete')}
     onconfirm={confirmYes}
     oncancel={confirmNo}
   />
@@ -206,9 +204,9 @@
           bind:value={inviteEmail}
           required
           aria-label={t.ariaInviteEmail}
-          disabled={loading}
+          disabled={!!loadingAction}
         />
-        <Button type="submit" variant="primary" loading={loading} disabled={loading}>{t.btnInvite}</Button>
+        <Button type="submit" variant="primary" loading={loadingAction === 'invite'} disabled={!!loadingAction}>{t.btnInvite}</Button>
       </form>
     </Panel>
   </div>
@@ -221,11 +219,11 @@
     <table aria-label="User list">
       <thead>
         <tr>
-          <th>Email</th>
-          <th>Status</th>
-          <th>Created</th>
-          <th>Last login</th>
-          <th>Actions</th>
+          <th scope="col">Email</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+          <th scope="col">Last login</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -245,7 +243,8 @@
                 size="small"
                 variant="secondary"
                 onclick={() => handleToggleLock(user)}
-                disabled={user.isInitialAdmin || loading}
+                loading={loadingAction === `${user.id}:lock`}
+                disabled={user.isInitialAdmin || !!loadingAction}
                 title={user.isInitialAdmin ? t.adminLockTooltip : undefined}
               >
                 {user.status === 'locked' ? t.btnUnlock : t.btnLock}
@@ -254,7 +253,8 @@
                 size="small"
                 variant="danger"
                 onclick={() => requestDelete(user)}
-                disabled={user.isInitialAdmin || loading}
+                loading={loadingAction === `${user.id}:delete`}
+                disabled={user.isInitialAdmin || !!loadingAction}
                 title={user.isInitialAdmin ? t.adminDeleteTooltip : undefined}
               >
                 {t.btnDelete}
@@ -263,7 +263,8 @@
                 size="small"
                 variant="secondary"
                 onclick={() => handleReset(user)}
-                disabled={loading}
+                loading={loadingAction === `${user.id}:reset`}
+                disabled={!!loadingAction}
               >
                 {t.btnReset}
               </Button>

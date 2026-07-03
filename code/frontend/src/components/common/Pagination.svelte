@@ -62,3 +62,12 @@
     </div>
   </div>
 {/if}
+
+<style>
+  .pagination :global(button) {
+    min-height: 44px;
+    min-width: 44px;
+    padding-left: var(--space-4);
+    padding-right: var(--space-4);
+  }
+</style>

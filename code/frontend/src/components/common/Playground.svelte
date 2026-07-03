@@ -282,10 +282,10 @@
         <table aria-label="Demo table">
           <thead>
             <tr>
-              <th>Name</th>
-              <th>Status</th>
-              <th>Last Tested</th>
-              <th>Actions</th>
+              <th scope="col">Name</th>
+              <th scope="col">Status</th>
+              <th scope="col">Last Tested</th>
+              <th scope="col">Actions</th>
             </tr>
           </thead>
           <tbody>

@@ -238,17 +238,17 @@
         <thead>
           <tr>
             {#if showLastCheck}
-              <th class="col-last-check">Last Check</th>
+              <th scope="col" class="col-last-check">Last Check</th>
             {/if}
             {#if showCreated}
-              <th class="col-created">Created</th>
+              <th scope="col" class="col-created">Created</th>
             {/if}
             {#if showArchivedAt}
-              <th class="col-archived">Archived</th>
+              <th scope="col" class="col-archived">Archived</th>
             {/if}
-            <th class="col-severity">Severity</th>
-            <th class="col-title">Title</th>
-            <th class="col-labels">Labels</th>
+            <th scope="col" class="col-severity">Severity</th>
+            <th scope="col" class="col-title">Title</th>
+            <th scope="col" class="col-labels">Labels</th>
           </tr>
         </thead>
         <tbody>
@@ -285,17 +285,17 @@
         <thead>
           <tr>
             {#if showLastCheck}
-              <th class="col-last-check">Last Check</th>
+              <th scope="col" class="col-last-check">Last Check</th>
             {/if}
             {#if showCreated}
-              <th class="col-created">Created</th>
+              <th scope="col" class="col-created">Created</th>
             {/if}
             {#if showArchivedAt}
-              <th class="col-archived">Archived</th>
+              <th scope="col" class="col-archived">Archived</th>
             {/if}
-            <th class="col-severity">Severity</th>
-            <th class="col-title">Title</th>
-            <th class="col-labels">Labels</th>
+            <th scope="col" class="col-severity">Severity</th>
+            <th scope="col" class="col-title">Title</th>
+            <th scope="col" class="col-labels">Labels</th>
           </tr>
         </thead>
         <tbody>

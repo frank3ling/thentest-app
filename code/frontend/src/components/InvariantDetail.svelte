@@ -189,9 +189,9 @@
               <table aria-label="Recent verification runs">
                 <thead>
                   <tr>
-                    <th>Result</th>
-                    <th>Performed by</th>
-                    <th>Labels</th>
+                    <th scope="col">Result</th>
+                    <th scope="col">Performed by</th>
+                    <th scope="col">Labels</th>
                   </tr>
                 </thead>
                 <tbody>

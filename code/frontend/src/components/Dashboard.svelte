@@ -203,11 +203,11 @@
             <table>
               <thead>
                 <tr>
-                  <th class="col-result">Result</th>
-                  <th class="col-severity">Severity</th>
-                  <th class="col-invariant">Invariant</th>
-                  <th class="col-actor">Performed by</th>
-                  <th class="col-labels">Labels</th>
+                  <th scope="col" class="col-result">Result</th>
+                  <th scope="col" class="col-severity">Severity</th>
+                  <th scope="col" class="col-invariant">Invariant</th>
+                  <th scope="col" class="col-actor">Performed by</th>
+                  <th scope="col" class="col-labels">Labels</th>
                 </tr>
               </thead>
               <tbody>

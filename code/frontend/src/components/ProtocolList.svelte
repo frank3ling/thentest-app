@@ -385,11 +385,11 @@
       <table aria-label="Loading verification protocol">
         <thead>
           <tr>
-            <th class="col-result">Result</th>
-            <th class="col-severity">Severity</th>
-            <th class="col-invariant">Invariant</th>
-            <th class="col-actor">Performed by</th>
-            <th class="col-labels">Labels</th>
+            <th scope="col" class="col-result">Result</th>
+            <th scope="col" class="col-severity">Severity</th>
+            <th scope="col" class="col-invariant">Invariant</th>
+            <th scope="col" class="col-actor">Performed by</th>
+            <th scope="col" class="col-labels">Labels</th>
           </tr>
         </thead>
         <tbody>
@@ -429,11 +429,11 @@
       <table aria-label="Verification Protocol Log">
         <thead>
           <tr>
-            <th class="col-result">Result</th>
-            <th class="col-severity">Severity</th>
-            <th class="col-invariant">Invariant</th>
-            <th class="col-actor">Performed by</th>
-            <th class="col-labels">Labels</th>
+            <th scope="col" class="col-result">Result</th>
+            <th scope="col" class="col-severity">Severity</th>
+            <th scope="col" class="col-invariant">Invariant</th>
+            <th scope="col" class="col-actor">Performed by</th>
+            <th scope="col" class="col-labels">Labels</th>
           </tr>
         </thead>
         <tbody>
@@ -704,7 +704,7 @@
   /* Skeleton Loading Styles */
   .skeleton-row td {
     padding: var(--space-3);
-    vertical-align: middle;
+    vertical-align: top;
   }
   .skeleton-bar {
     background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-raised) 50%, var(--color-surface) 75%);
