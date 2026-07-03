@@ -1,8 +1,8 @@
-# ThenTest
+# ThenTest — Invariantenbasiertes Testmanagement für KI-Coding-Assistenten & CI/CD
 
 > 🇺🇸 [English Version (README.md)](README.md)
 
-**ThenTest** ist ein leichtgewichtiges, selbst-gehostetes (On-Premises) Testmanagement-System, das von Grund auf für **autonome KI-Agenten** (wie Cursor, Copilot oder eigene MCP-Workflows) und moderne CI/CD-Pipelines entwickelt wurde.
+**ThenTest** ist ein leichtgewichtiges, selbst-gehostetes (On-Premises) Testmanagement-System, das von Grund auf für **KI-Coding-Assistenten** (wie Cursor, Copilot oder eigene MCP-Workflows) und moderne CI/CD-Pipelines entwickelt wurde.
 
 Anstatt fragile, schrittweise Testskripte zu schreiben und zu warten, konzentriert sich ThenTest vollständig auf **Invarianten** — also Aussagen über Ihr System, die unabhängig vom Benutzerpfad oder der Ausführungsstrategie immer wahr sein müssen.
 
@@ -10,27 +10,27 @@ Anstatt fragile, schrittweise Testskripte zu schreiben und zu warten, konzentrie
 
 ## Das Paradigma: Invarianten vs. Testfälle
 
-Klassisches Testing beschreibt **wie** getestet wird (Given → When → Then). Dieser prozedurale Ansatz schränkt KI-Agenten ein: Wenn Sie einen Coding-Agenten zwingen, einem starren Skript zu folgen, nutzen Sie ihn als teuren Makro-Recorder statt als autonomen Assistenten.
+Klassisches Testing beschreibt **wie** getestet wird (Given → When → Then). Dieser prozedurale Ansatz schränkt KI-Tools ein: Wenn Sie einen Coding-Assistenten zwingen, einem starren Skript zu folgen, nutzen Sie ihn als teuren Makro-Recorder statt als klugen Helfer.
 
 ThenTest schneidet den Pfad ab. Uns interessiert nur das **was** — die Invariante selbst.
 
 Beispiel: Statt zu beschreiben, wie man zur Nutzertabelle navigiert, einen Button anklickt und die Liste überprüft, deklarieren Sie:
 > **Invariante:** Ein neu angelegter Nutzer muss immer in der Nutzerliste sichtbar sein.
 
-Ihr KI-Agent oder Ihre Pipeline entscheidet selbst über die beste Verifikationsstrategie (via UI, API oder Datenbank) und meldet das Ergebnis an ThenTest. Ändert sich das Layout Ihres Frontends, passt sich die Prüfung an, während die Invariante stabil bleibt.
+Ihr KI-Assistent oder Ihre Pipeline entscheidet selbst über die beste Verifikationsstrategie (via UI, API oder Datenbank) und meldet das Ergebnis an ThenTest. Ändert sich das Layout Ihres Frontends, passt sich die Prüfung an, während die Invariante stabil bleibt.
 
 ---
 
-## Hauptfunktionen
+## Hauptfunktionen für KI-gestütztes Testen
 
-- **Entkoppelte Verifikation**: Definieren Sie die Wahrheit einmal und prüfen Sie sie mit KI-Agenten, automatisierten Playwright/Vitest-Pipelines oder manuellen Stichproben. Sie können die Strategie wechseln, ohne die Invariante anzupassen.
+- **Entkoppelte Verifikation**: Definieren Sie die Wahrheit einmal und prüfen Sie sie mit KI-Assistenten, automatisierten Playwright/Vitest-Pipelines oder manuellen Stichproben. Sie können die Strategie wechseln, ohne die Invariante anzupassen.
 - **Verlauf & Logs**: Verfolgen Sie Testläufe über die Zeit. Erkennen Sie auf einen Blick, welche Invarianten fehlschlagen, ohne sich durch unübersichtliche CI/CD-Terminal-Logs wühlen zu müssen.
 - **Agent-First**: Entwickelt für die maschinelle Nutzung. Out-of-the-box API-Support und ein nativer Model Context Protocol (MCP) Server binden ThenTest direkt in Ihre LLM-Entwicklungsumgebung ein.
 - **Zero-Data-Leak On-Prem**: Lokal in Sekunden einsatzbereit. Alle Daten verbleiben auf Ihrer eigenen Infrastruktur in einer SQLite-Datenbank (oder optional mit PostgreSQL-Backend). Kein AVV-Overhead notwendig.
 
 ---
 
-## Quickstart
+## Quickstart: ThenTest mit Docker ausführen
 
 Starten Sie ThenTest lokal mit einem einzigen Docker-Befehl:
 
@@ -66,20 +66,20 @@ Sollte ein Test fehlschlagen, übergeben Sie im Feld `summary` einen Markdown-Te
 
 ---
 
-## Workflow & KI-Prompts
+## Workflow & KI-Prompts für Coding-Assistenten
 
-ThenTest fügt sich nahtlos in agentische und automatisierte QA-Workflows ein. Der typische Zyklus sieht wie folgt aus:
+ThenTest fügt sich nahtlos in automatisierte und KI-gestützte QA-Workflows ein. Der typische Zyklus sieht wie folgt aus:
 
 1. **Invarianten entwerfen**: Nutzen Sie bei der Feature-Planung oder beim Review von Anforderungen den **[Story-Review & Invariant-Drafting Prompt](prompts/STORY_REVIEW.md)**, um Invarianten direkt im passenden JSON-Format zu generieren.
 2. **Schnittstellen integrieren**: Für die Anbindung eigener Tools oder Testrunner steht die OpenAPI-Spezifikation bereit. Bei laufendem Server kann das Schema unter `http://localhost:3000/api/v1/openapi.json` abgerufen werden.
-3. **Verifizieren & Protokollieren**: Verwenden Sie in Ihren Testrunnern oder KI-Agenten den **[Protocol-Reporting Prompt](prompts/PROTOCOL_REPORTING.md)**, um strukturierte Protokolle (inkl. Markdown-Logs und Metadaten-Labels) zu schreiben und per API zu melden.
-4. **Fehler diagnostizieren**: Wenn eine Invariante verletzt wird, hilft der **[Fehlerdiagnose-Prompt](prompts/FAILURE_ANALYSIS.md)** einem KI-Agenten, die Regression einzugrenzen, Server- oder DB-Zustände zu prüfen und einen Fix vorzuschlagen.
+3. **Verifizieren & Protokollieren**: Verwenden Sie in Ihren Testrunnern oder KI-Assistenten den **[Protocol-Reporting Prompt](prompts/PROTOCOL_REPORTING.md)**, um strukturierte Protokolle (inkl. Markdown-Logs und Metadaten-Labels) zu schreiben und per API zu melden.
+4. **Fehler diagnostizieren**: Wenn eine Invariante verletzt wird, hilft der **[Fehlerdiagnose-Prompt](prompts/FAILURE_ANALYSIS.md)** einem KI-Assistenten, die Regression einzugrenzen, Server- oder DB-Zustände zu prüfen und einen Fix vorzuschlagen.
 5. **Erklären & Abstimmen**: Nutzen Sie den **[Invariant-Explanation Prompt](prompts/INVARIANT_EXPLANATION.md)**, um technische Details einer Invariante für Team-Diskussionen oder Produktmanager verständlich aufzubereiten.
 
 *Hinweis: Wenn Sie bestehende Testreihen migrieren möchten, hilft Ihnen der **[Migrations-Prompt](prompts/MIGRATION.md)**, Geschäftsregeln aus alten Testdateien zu extrahieren.*
 
 ---
 
-## Lizenz
+## Lizenz & Fair Source
 
 ThenTest steht unter der [Fair Source License (FSL)](LICENSE). Das Tool ist für Einzelpersonen und Teams komplett kostenlos und unbegrenzt nutzbar.
