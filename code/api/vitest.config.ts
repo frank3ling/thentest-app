@@ -16,9 +16,6 @@ export default defineConfig({
         "src/test-global-setup.ts",
         "src/**/*.test.ts",
         "src/index.ts",
-        // MCP tools are verified via invariants (blackbox/LLM-agent), not unit tests
-        "src/mcp/**",
-        "src/routes/mcp.ts",
         // Bootstrap is one-shot startup code — tested manually on fresh deploy
         "src/services/bootstrap.service.ts",
         // JWT secret management — filesystem I/O, tested manually

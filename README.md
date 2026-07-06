@@ -30,9 +30,10 @@ Your AI assistant or pipeline determines the best verification strategy (via UI,
 
 ---
 
-## Quickstart: Run ThenTest with Docker
+## Quickstart
 
-Start ThenTest locally with a single Docker command:
+### 1. Start ThenTest
+Start the ThenTest server locally via Docker:
 
 ```bash
 docker run -d \
@@ -43,40 +44,16 @@ docker run -d \
 
 Once running, navigate to `http://localhost:3000` to access the dashboard and generate your API tokens.
 
-### Reporting a Test Result
+### 2. Make Your AI Assistants Ready to Work
+Connect your coding assistants to ThenTest using the Model Context Protocol:
+*   👉 **[MCP Setup Guide](docs/mcp.md)** — Guide to connecting AI coding assistants via Stdio bridge or direct HTTP/SSE.
+*   👉 **[AI Prompt Templates](docs/prompting.md)** — Instructions on how to use AI prompt templates for drafting invariants, logging test results, and diagnosing failures.
 
-You can log verification runs from any script or pipeline with a simple JSON payload:
+### 3. Report Test Results via CLI
+To report verification outcomes from your local scripts, test suites (Vitest, Playwright), or CI/CD pipelines, use the official `@thentest/cli`:
+*   👉 **[CLI Usage Guide](../cli/README.md)** — Learn how to install and run the CLI (e.g. `thentest report` or `thentest invariants list`).
 
-```bash
-curl -X POST http://localhost:3000/api/v1/protocol \
-  -H "Authorization: Bearer <your-api-token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "invariantId": "inv-1234-abcd",
-    "result": "passed",
-    "labels": {
-      "release": "v1.2.0",
-      "environment": "staging",
-      "runner": "github-actions"
-    }
-  }'
-```
-
-If a run fails, supply a markdown `summary` containing stack traces or test context to easily inspect the failure inside the ThenTest UI.
-
----
-
-## Workflow & AI Prompts for Coding Assistants
-
-ThenTest is designed to fit seamlessly into automated and AI-assisted QA workflows. The typical lifecycle looks like this:
-
-1. **Drafting Invariants**: When planning a feature or reviewing requirements, use the **[Story Review & Invariant Drafting Prompt](prompts/STORY_REVIEW.md)** to generate invariants directly in JSON format.
-2. **Integrating Pipelines**: Integrate via standard HTTP requests. When the server is running, the raw schema is exposed at `http://localhost:3000/api/v1/openapi.json`. You can inspect the static API specification directly in the repository at [openapi.json](openapi.json).
-3. **Verifying & Reporting**: In automated CI/CD pipelines (like Playwright or Vitest), report results directly to the API endpoint. For interactive manual/AI testing in coding assistants, use the **[Protocol Reporting Prompt](prompts/PROTOCOL_REPORTING.md)** to construct structured test summaries.
-4. **Failure Diagnosis**: When an invariant is violated, use the **[Failure Diagnosis Prompt](prompts/FAILURE_ANALYSIS.md)** to help an assistant isolate the regression, analyze server/DB state, and suggest a fix.
-5. **Explaining & Aligning**: Use the **[Invariant Explanation Prompt](prompts/INVARIANT_EXPLANATION.md)** to generate human-readable technical breakdowns of any invariant for team discussions.
-
-*Note: For migrating existing test suites, check out the **[Migration Prompt](prompts/MIGRATION.md)** to extract business invariants from legacy test files.*
+For custom HTTP integrations, reference the OpenAPI specification directly at `http://localhost:3000/api/v1/openapi.json` or inspect [openapi.json](openapi.json).
 
 ---
 

@@ -9,6 +9,7 @@ import protocolRoutes from "./routes/protocol.js";
 import mcpRoutes from "./routes/mcp.js";
 import authRoutes from "./routes/auth.js";
 import adminRoutes from "./routes/admin.js";
+import promptsRoutes from "./routes/prompts.js";
 import { authMiddleware } from "./middleware/auth.middleware.js";
 import { bootstrap } from "./services/bootstrap.service.js";
 import { getOpenApiDocument } from "./openapi.js";
@@ -94,10 +95,13 @@ app.use("/api/v1/protocol", authMiddleware);
 app.use("/api/v1/protocol/*", authMiddleware);
 app.use("/api/v1/admin", authMiddleware);
 app.use("/api/v1/admin/*", authMiddleware);
+app.use("/api/v1/prompts", authMiddleware);
+app.use("/api/v1/prompts/*", authMiddleware);
 
 app.route("/api/v1/invariants", invariantRoutes);
 app.route("/api/v1/protocol", protocolRoutes);
 app.route("/api/v1/admin", adminRoutes);
+app.route("/api/v1/prompts", promptsRoutes);
 app.route("/mcp", mcpRoutes);
 
 // Serve static assets from public folder if it exists

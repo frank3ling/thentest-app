@@ -48,6 +48,9 @@ For `not-testable` results (meaning a blocking issue, network error, or missing 
 *   Provide URLs, status codes, or errors encountered during the setup phase.
 ```
 
+## Local Environment Discovery
+When running as an AI agent in a developer's local workspace, do not prompt the user for the ThenTest URL or API token. Instead, search the project workspace root for a `.env` or `.env.local` file, extract the `THENTEST_URL` and `THENTEST_TOKEN` variables, and use them to authenticate your requests.
+
 ## Recommended Labels
 Always categorize your protocol entry with context-specific labels:
 -   `agent`: Name or identifier of your agent system (e.g., `checkout-verifier-bot`).

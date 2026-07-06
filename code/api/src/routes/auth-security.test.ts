@@ -313,9 +313,11 @@ describe("OWASP Auth Security Tests", () => {
       const cookie = getSessionCookie(loginRes);
       expect(cookie).toBeDefined();
 
-      // Tamper with the token (flip a character in the signature)
-      const tampered =
-        (cookie as string).slice(0, -1) + ((cookie as string).slice(-1) === "a" ? "b" : "a");
+      // Tamper with the token (modify a character in the payload section to invalidate signature)
+      const parts = (cookie as string).split(".");
+      expect(parts.length).toBe(3);
+      parts[1] = parts[1].slice(0, -1) + (parts[1].slice(-1) === "a" ? "b" : "a");
+      const tampered = parts.join(".");
 
       const res = await app.request("/api/v1/invariants", {
         method: "GET",
