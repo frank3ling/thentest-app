@@ -71,6 +71,11 @@
     color: var(--color-text);
   }
 
+  .toggle-visibility:focus-visible {
+    outline: 2px solid var(--color-primary-200);
+    outline-offset: -2px;
+  }
+
   .toggle-visibility:disabled {
     opacity: 0.5;
     cursor: not-allowed;

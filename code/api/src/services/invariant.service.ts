@@ -3,7 +3,7 @@ import { events } from "../events.js";
 import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 import { AppError } from "../errors.js";
-import { resolveCreatedBy } from "../utils.js";
+import { resolveCreatedBy, resolveCreatedByBatch } from "../utils.js";
 import type { AuthContext } from "../middleware/auth.middleware.js";
 
 const generateInvariantId = () => randomUUID();
@@ -99,13 +99,14 @@ export const invariantService = {
       obj[l.key] = l.value;
     }
 
-    const dataWithLabels = await Promise.all(
-      data.map(async (r) => ({
-        ...r,
-        labels: labelMap.get(r.id) ?? {},
-        createdByDisplay: await resolveCreatedBy(r.createdBy),
-      })),
-    );
+    const creatorIds = data.map((r) => r.createdBy);
+    const creatorMap = await resolveCreatedByBatch(creatorIds);
+
+    const dataWithLabels = data.map((r) => ({
+      ...r,
+      labels: labelMap.get(r.id) ?? {},
+      createdByDisplay: creatorMap.get(r.createdBy) ?? r.createdBy,
+    }));
 
     return { data: dataWithLabels, total };
   },

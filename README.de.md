@@ -26,13 +26,14 @@ Ihr KI-Assistent oder Ihre Pipeline entscheidet selbst über die beste Verifikat
 - **Entkoppelte Verifikation**: Definieren Sie die Wahrheit einmal und prüfen Sie sie mit KI-Assistenten, automatisierten Playwright/Vitest-Pipelines oder manuellen Stichproben. Sie können die Strategie wechseln, ohne die Invariante anzupassen.
 - **Verlauf & Logs**: Verfolgen Sie Testläufe über die Zeit. Erkennen Sie auf einen Blick, welche Invarianten fehlschlagen, ohne sich durch unübersichtliche CI/CD-Terminal-Logs wühlen zu müssen.
 - **Agent-First**: Entwickelt für die maschinelle Nutzung. Out-of-the-box API-Support und ein nativer Model Context Protocol (MCP) Server binden ThenTest direkt in Ihre LLM-Entwicklungsumgebung ein.
-- **Zero-Data-Leak On-Prem**: Lokal in Sekunden einsatzbereit. Alle Daten verbleiben auf Ihrer eigenen Infrastruktur in einer SQLite-Datenbank (oder optional mit PostgreSQL-Backend). Kein AVV-Overhead notwendig.
+- **Zero-Data-Leak On-Prem**: Lokal in Sekunden einsatzbereit. Alle Daten verbleiben auf Ihrer eigenen Infrastruktur in einer SQLite-Datenbank (oder optional mit PostgreSQL). Keine Auftragsverarbeitungsverträge (AVV) mit Drittanbietern erforderlich.
 
 ---
 
-## Quickstart: ThenTest mit Docker ausführen
+## Quickstart
 
-Starten Sie ThenTest lokal mit einem einzigen Docker-Befehl:
+### 1. ThenTest starten
+Starten Sie den ThenTest-Server lokal via Docker:
 
 ```bash
 docker run -d \
@@ -41,42 +42,18 @@ docker run -d \
   thentest/app
 ```
 
-Rufen Sie nach dem Start `http://localhost:3000` auf, um auf das Dashboard zuzugreifen und API-Token zu generieren.
+Rufen Sie nach dem Start `http://localhost:3000` auf, um das Dashboard zu öffnen und Ihre API-Tokens zu generieren.
 
-### Testergebnis melden
+### 2. KI-Assistenten arbeitsbereit machen
+Verbinden Sie Ihre Coding-Assistenten über das Model Context Protocol mit ThenTest:
+*   👉 **[MCP-Anbindungsleitfaden (engl.)](docs/mcp.md)** / **[de](docs/mcp.de.md)** — Anleitung zur Verbindung von KI-Assistenten via Stdio-Bridge oder direkt über HTTP/SSE.
+*   👉 **[KI-Prompt-Vorlagen (engl.)](docs/prompting.md)** / **[de](docs/prompting.de.md)** — Hinweise zur Nutzung von KI-Prompts zum Entwerfen von Invarianten, Melden von Ergebnissen und zur Fehlerdiagnose.
 
-Sie können Testergebnisse aus jedem Skript oder jeder Pipeline mit einem einfachen JSON-Payload protokollieren:
+### 3. Testergebnisse über die CLI melden
+Um Testergebnisse aus Ihren lokalen Skripten, Testreihen (Vitest, Playwright) oder CI/CD-Pipelines zu melden, nutzen Sie die offizielle `@thentest/cli`:
+*   👉 **[CLI-Handbuch](../cli/README.md)** — Anleitung zur Installation und Nutzung der CLI (z.B. `thentest report` oder `thentest invariants list`).
 
-```bash
-curl -X POST http://localhost:3000/api/v1/protocol \
-  -H "Authorization: Bearer <ihr-api-token>" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "invariantId": "inv-1234-abcd",
-    "result": "passed",
-    "labels": {
-      "release": "v1.2.0",
-      "environment": "staging",
-      "runner": "github-actions"
-    }
-  }'
-```
-
-Sollte ein Test fehlschlagen, übergeben Sie im Feld `summary` einen Markdown-Text mit Stack-Traces oder Fehlerkontext, um den Fehler direkt in der ThenTest-UI analysieren zu können.
-
----
-
-## Workflow & KI-Prompts für Coding-Assistenten
-
-ThenTest fügt sich nahtlos in automatisierte und KI-gestützte QA-Workflows ein. Der typische Zyklus sieht wie folgt aus:
-
-1. **Invarianten entwerfen**: Nutzen Sie bei der Feature-Planung oder beim Review von Anforderungen den **[Story-Review & Invariant-Drafting Prompt](prompts/STORY_REVIEW.md)**, um Invarianten direkt im passenden JSON-Format zu generieren.
-2. **Schnittstellen integrieren**: Binden Sie eigene Tools oder Testrunner über Standard-HTTP-Anfragen an. Bei laufendem Server kann das OpenAPI-Schema unter `http://localhost:3000/api/v1/openapi.json` abgerufen werden. Die statische OpenAPI-Spezifikation lässt sich direkt im Repository unter [openapi.json](openapi.json) einsehen.
-3. **Verifizieren & Protokollieren**: In automatisierten CI/CD-Pipelines (wie Playwright oder Vitest) melden Sie Ergebnisse direkt an den API-Endpunkt. Für interaktive manuelle oder KI-gestützte Tests in Coding-Assistenten nutzen Sie den **[Protocol-Reporting Prompt](prompts/PROTOCOL_REPORTING.md)**, um strukturierte Markdown-Zusammenfassungen zu erstellen.
-4. **Fehler diagnostizieren**: Wenn eine Invariante verletzt wird, hilft der **[Fehlerdiagnose-Prompt](prompts/FAILURE_ANALYSIS.md)** einem KI-Assistenten, die Regression einzugrenzen, Server- oder DB-Zustände zu prüfen und einen Fix vorzuschlagen.
-5. **Erklären & Abstimmen**: Nutzen Sie den **[Invariant-Explanation Prompt](prompts/INVARIANT_EXPLANATION.md)**, um technische Details einer Invariante für Team-Diskussionen oder Produktmanager verständlich aufzubereiten.
-
-*Hinweis: Wenn Sie bestehende Testreihen migrieren möchten, hilft Ihnen der **[Migrations-Prompt](prompts/MIGRATION.md)**, Geschäftsregeln aus alten Testdateien zu extrahieren.*
+Für benutzerdefinierte HTTP-Integrationen verweisen wir direkt auf die OpenAPI-Spezifikation unter `http://localhost:3000/api/v1/openapi.json` oder im Repository unter [openapi.json](openapi.json).
 
 ---
 
