@@ -18,13 +18,20 @@ function loadPromptFile(filename: string): string {
   return fs.readFileSync(filePath, "utf-8");
 }
 
-export function createMcpServer(): McpServer {
+export function createMcpServer(tokenId?: string): McpServer {
   const server = new McpServer({
     name: "invariants-system",
     version: "0.1.0",
   });
 
-  const mcpAuth = { userId: "mcp-agent", type: "mcp", source: "ai" } as const;
+  // Preserve the acting token's identity so createdBy resolves to the real token
+  // ("Agent with …") instead of a generic placeholder (F-API-122). Falls back to
+  // the generic identity only when no token id was provided.
+  const mcpAuth = {
+    userId: tokenId ? `token:${tokenId}` : "mcp-agent",
+    type: "mcp",
+    source: "ai",
+  } as const;
 
   function sanitizeMcpError(e: any): string {
     if (e.statusCode && e.statusCode < 500) {
@@ -39,11 +46,11 @@ export function createMcpServer(): McpServer {
     "create_invariant",
     "Create a new invariant. Returns the created invariant with generated ID and status 'pending'.",
     {
-      title: z.string().describe("Short title for the invariant"),
-      statement: z.string().describe("The invariant statement — one sentence, timeless"),
+      title: z.string().min(1).describe("Short title for the invariant"),
+      statement: z.string().min(1).describe("The invariant statement — one sentence, timeless"),
       severity: z.enum(["critical", "high", "medium", "low"]),
-      assertion: z.string().describe("What exactly counts as fulfilled — machine-readable"),
-      failureIndicator: z.string().describe("Symptoms when the invariant is violated"),
+      assertion: z.string().min(1).describe("What exactly counts as fulfilled — machine-readable"),
+      failureIndicator: z.string().min(1).describe("Symptoms when the invariant is violated"),
       referenceUrl: z
         .string()
         .url()
@@ -155,12 +162,14 @@ export function createMcpServer(): McpServer {
     "update_invariant",
     "Update fields of an invariant (partial update). Cannot update archived invariants.",
     {
+      // min(1) mirrors the REST update schema so required fields can't be blanked
+      // via MCP (AI-edit guardrail, F-API-117).
       id: z.string().describe("Invariant ID"),
-      title: z.string().optional(),
-      statement: z.string().optional(),
+      title: z.string().min(1).optional(),
+      statement: z.string().min(1).optional(),
       severity: z.enum(["critical", "high", "medium", "low"]).optional(),
-      assertion: z.string().optional(),
-      failureIndicator: z.string().optional(),
+      assertion: z.string().min(1).optional(),
+      failureIndicator: z.string().min(1).optional(),
       precondition: z.string().optional(),
       verificationHint: z.string().optional(),
       labels: z

@@ -1,6 +1,8 @@
 import { Hono } from "hono";
+import { z } from "zod";
 import fs from "node:fs";
 import path from "node:path";
+import { registry, ErrorResponse, bearerAuth, cookieAuth } from "../openapi/registry.js";
 
 const app = new Hono();
 
@@ -43,6 +45,32 @@ app.get("/:name", async (c) => {
     console.error(`[prompts] Failed to load prompt ${name}:`, err);
     return c.json({ error: `Failed to load prompt: ${name}` }, 404);
   }
+});
+
+// --- OpenAPI registration (F-API-121) ---
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/prompts/{name}",
+  summary: "Fetch a named prompt template",
+  description:
+    "Returns the markdown body of a predefined prompt template used by MCP clients.",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: { params: z.object({ name: z.string() }) },
+  responses: {
+    200: {
+      description: "Prompt content",
+      content: {
+        "application/json": {
+          schema: z.object({ name: z.string(), content: z.string() }),
+        },
+      },
+    },
+    404: {
+      description: "Unknown prompt",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
 });
 
 export default app;

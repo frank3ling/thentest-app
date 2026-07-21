@@ -1,6 +1,6 @@
 import { db, type TxClient } from "../persistence/db.js";
 import { users, invites, passwordResets, systemTokens } from "../persistence/tables.js";
-import { eq, and, isNull, desc, asc, sql } from "drizzle-orm";
+import { eq, and, isNull, desc, asc, sql, inArray } from "drizzle-orm";
 
 export const userRepository = {
   async findByEmail(email: string, tx: TxClient = db) {
@@ -63,6 +63,24 @@ export const userRepository = {
       .set({ sessionVersion: sql`${users.sessionVersion} + 1` })
       .where(eq(users.id, id));
     return result.rowsAffected ?? (result as { rowCount?: number }).rowCount ?? 0;
+  },
+
+  /** Batch-resolve emails for a set of user IDs (display-name lookup, F-API-119). */
+  async findEmailsByIds(ids: string[], tx: TxClient = db) {
+    if (ids.length === 0) return [];
+    return tx
+      .select({ id: users.id, email: users.email })
+      .from(users)
+      .where(inArray(users.id, ids));
+  },
+
+  /** Batch-resolve names for a set of system-token IDs (display-name lookup, F-API-119). */
+  async findSystemTokenNamesByIds(ids: string[], tx: TxClient = db) {
+    if (ids.length === 0) return [];
+    return tx
+      .select({ id: systemTokens.id, name: systemTokens.name })
+      .from(systemTokens)
+      .where(inArray(systemTokens.id, ids));
   },
 
   async listUsers(tx: TxClient = db) {

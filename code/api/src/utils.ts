@@ -1,7 +1,5 @@
 import { userRepository } from "./repositories/user.repository.js";
 import { db, type TxClient } from "./persistence/db.js";
-import { users, systemTokens } from "./persistence/tables.js";
-import { inArray } from "drizzle-orm";
 
 /**
  * Resolves the display name or email for the creator of an invariant or protocol entry.
@@ -43,25 +41,12 @@ export async function resolveCreatedByBatch(
     }
   }
 
-  // Batch query users
-  const userPromises =
-    userIds.length > 0
-      ? (tx as typeof db)
-          .select({ id: users.id, email: users.email })
-          .from(users)
-          .where(inArray(users.id, userIds))
-      : Promise.resolve([]);
-
-  // Batch query system tokens
-  const tokenPromises =
-    tokenIds.length > 0
-      ? (tx as typeof db)
-          .select({ id: systemTokens.id, name: systemTokens.name })
-          .from(systemTokens)
-          .where(inArray(systemTokens.id, tokenIds))
-      : Promise.resolve([]);
-
-  const [usersList, tokensList] = await Promise.all([userPromises, tokenPromises]);
+  // Batch lookups go through the repository so this stays out of the persistence
+  // layer (F-API-119).
+  const [usersList, tokensList] = await Promise.all([
+    userRepository.findEmailsByIds(userIds, tx),
+    userRepository.findSystemTokenNamesByIds(tokenIds, tx),
+  ]);
 
   for (const user of usersList) {
     resultMap.set(user.id, user.email);

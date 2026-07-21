@@ -219,6 +219,31 @@ registry.registerPath({
 });
 
 registry.registerPath({
+  method: "get",
+  path: "/api/v1/auth/me",
+  summary: "Current session identity",
+  security: [{ [cookieAuth.name]: [] }],
+  responses: {
+    200: {
+      description: "Authenticated user",
+      content: {
+        "application/json": {
+          schema: z.object({
+            id: z.string(),
+            email: z.string().email(),
+            role: z.enum(["admin", "user"]),
+          }),
+        },
+      },
+    },
+    401: {
+      description: "Not authenticated",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
   method: "post",
   path: "/api/v1/auth/logout",
   summary: "Logout (clears session cookie)",

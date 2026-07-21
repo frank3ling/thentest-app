@@ -50,7 +50,11 @@ function createDb() {
 
 export const db = createDb() as unknown as LibSQLDatabase<typeof sqliteSchema>;
 
-export type TxClient = typeof db | Record<string, any>;
+// Both a full DB handle and a transaction handle expose the same query-builder
+// surface the repositories use (select/insert/update/delete). Parameters<...>
+// extracts the transaction callback's argument type, so `any` is no longer needed
+// to bridge the two (F-API-120).
+export type TxClient = typeof db | Parameters<Parameters<(typeof db)["transaction"]>[0]>[0];
 
 /**
  * Liveness query against the active backend (INV-DB-006). Resolves when the

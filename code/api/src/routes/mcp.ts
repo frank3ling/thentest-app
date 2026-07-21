@@ -16,8 +16,9 @@ app.all("/", async (c) => {
   }
   const tokenValue = authHeader.slice(7);
 
+  let verifiedToken: { id: string; name: string };
   try {
-    await verifySystemToken(tokenValue);
+    verifiedToken = await verifySystemToken(tokenValue);
   } catch (err: any) {
     return c.json({ error: err.message || "Invalid token" }, err.statusCode || 401);
   }
@@ -59,7 +60,7 @@ app.all("/", async (c) => {
       }
     });
 
-    const server = createMcpServer();
+    const server = createMcpServer(verifiedToken.id);
     await server.connect(transport);
 
     return transport.handleRequest(c.req.raw);
