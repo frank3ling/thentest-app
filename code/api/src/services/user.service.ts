@@ -170,6 +170,24 @@ export const userService = {
     });
   },
 
+  async logoutAllSessions(id: string, auth: { userId: string; type: string; source: string }) {
+    const user = await userRepository.findById(id);
+    if (!user) {
+      throw new AppError("User not found", 404);
+    }
+
+    await db.transaction(async (tx) => {
+      // Bump session version so every previously issued session JWT is rejected
+      // on its next request (F-API-098).
+      await userRepository.bumpSessionVersion(id, tx);
+      await events.emit("user:sessions-revoked", {
+        tx,
+        auth,
+        record: { id: user.id, email: user.email },
+      });
+    });
+  },
+
   async deleteUser(id: string, auth: { userId: string; type: string; source: string }) {
     const user = await userRepository.findById(id);
     if (!user) {

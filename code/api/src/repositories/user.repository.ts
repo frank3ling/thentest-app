@@ -1,6 +1,6 @@
 import { db, type TxClient } from "../persistence/db.js";
 import { users, invites, passwordResets, systemTokens } from "../persistence/tables.js";
-import { eq, and, isNull, desc, asc } from "drizzle-orm";
+import { eq, and, isNull, desc, asc, sql } from "drizzle-orm";
 
 export const userRepository = {
   async findByEmail(email: string, tx: TxClient = db) {
@@ -21,6 +21,20 @@ export const userRepository = {
 
   async deleteUser(id: string, tx: TxClient = db) {
     await tx.delete(users).where(eq(users.id, id));
+  },
+
+  /**
+   * Atomically bump a user's session version, invalidating every previously
+   * issued session JWT (F-API-098). Used on password change/reset and the admin
+   * "log out everywhere" action. Returns the number of affected rows so callers
+   * can distinguish "user not found" from "invalidated".
+   */
+  async bumpSessionVersion(id: string, tx: TxClient = db): Promise<number> {
+    const result = await tx
+      .update(users)
+      .set({ sessionVersion: sql`${users.sessionVersion} + 1` })
+      .where(eq(users.id, id));
+    return result.rowsAffected ?? (result as { rowCount?: number }).rowCount ?? 0;
   },
 
   async listUsers(tx: TxClient = db) {

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { isSafeUrl } from '../../lib/url';
+
   interface MetadataItem {
     label: string;
     value?: string;
@@ -21,7 +23,9 @@
       <div class="meta-item">
         <span class="meta-label">{item.label}</span>
         {#if item.href}
-          {#if item.external}
+          {#if !isSafeUrl(item.href)}
+            <span class="unsafe-val" title="Blocked unsafe URL scheme">⚠ {item.value || 'Unsafe URL'}</span>
+          {:else if item.external}
             <a href={item.href} target="_blank" rel="noopener noreferrer" class="ref-link">
               <span>{item.value || item.href}</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="external-icon"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
@@ -68,6 +72,13 @@
     color: var(--color-text);
     text-align: right;
     word-break: break-all;
+  }
+
+  .unsafe-val {
+    color: var(--color-danger, #c0392b);
+    text-align: right;
+    word-break: break-all;
+    font-style: italic;
   }
 
   .ref-link {

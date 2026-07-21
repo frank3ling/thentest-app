@@ -111,6 +111,9 @@ export const users = sqliteTable("users", {
   failedLoginWindowStart: text("failed_login_window_start"),
   lockedUntil: text("locked_until"),
   lastLoginAt: text("last_login_at"),
+  // Bumped on password change/reset and admin "log out everywhere" to invalidate
+  // all previously issued session JWTs (F-API-098). Carried as a JWT claim.
+  sessionVersion: integer("session_version").notNull().default(0),
   createdAt: text("created_at").notNull(),
 });
 

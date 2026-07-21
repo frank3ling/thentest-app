@@ -47,7 +47,10 @@ export function createMcpServer(): McpServer {
       referenceUrl: z
         .string()
         .url()
-        .describe("URL to the source requirement (Jira, Git, Confluence)"),
+        .refine((u) => /^https?:\/\//i.test(u), {
+          message: "referenceUrl must be an http(s) URL",
+        })
+        .describe("http(s) URL to the source requirement (Jira, Git, Confluence)"),
       precondition: z.string().optional().describe("System state required for verification"),
       verificationHint: z.string().optional().describe("Possible path to verify"),
       labels: z.record(z.string()).optional().describe("Key-value labels for categorization"),

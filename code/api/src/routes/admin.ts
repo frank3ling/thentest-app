@@ -113,6 +113,18 @@ app.patch("/users/:id/unlock", async (c) => {
   }
 });
 
+// DELETE /api/v1/admin/users/:id/sessions — log the user out everywhere (F-API-098)
+app.delete("/users/:id/sessions", async (c) => {
+  const id = c.req.param("id");
+  const auth = c.get("auth");
+  try {
+    await userService.logoutAllSessions(id, auth);
+    return c.json({ ok: true });
+  } catch (e: any) {
+    return handleRouteError(c, e, "Failed to revoke user sessions");
+  }
+});
+
 // DELETE /api/v1/admin/users/:id
 app.delete("/users/:id", async (c) => {
   const id = c.req.param("id");
@@ -312,6 +324,24 @@ registry.registerPath({
     200: {
       description: "User unlocked",
       content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "delete",
+  path: "/api/v1/admin/users/{id}/sessions",
+  summary: "Revoke all of a user's active sessions (log out everywhere)",
+  security: [{ [cookieAuth.name]: [] }],
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    200: {
+      description: "All sessions revoked",
+      content: { "application/json": { schema: z.object({ ok: z.literal(true) }) } },
+    },
+    404: {
+      description: "User not found",
+      content: { "application/json": { schema: ErrorResponse } },
     },
   },
 });

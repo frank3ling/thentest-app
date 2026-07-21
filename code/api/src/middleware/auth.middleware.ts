@@ -47,6 +47,12 @@ export const authMiddleware: MiddlewareHandler = async (c, next) => {
         return c.json({ error: "Account locked" }, 401);
       }
 
+      // Reject sessions issued before a password change/reset or admin logout-all
+      // (F-API-098). Tokens minted before the bump carry an older sessionVersion.
+      if ((payload.sessionVersion ?? 0) !== user.sessionVersion) {
+        return c.json({ error: "Session invalidated" }, 401);
+      }
+
       c.set("auth", {
         userId: payload.sub,
         role: payload.role as "admin" | "user",

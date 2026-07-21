@@ -18,13 +18,23 @@ import {
 
 const app = new Hono();
 
+// referenceUrl is agent-writable and later rendered as <a href> in the admin UI.
+// Restrict it to http(s) so stored javascript:/data: schemes cannot become an
+// XSS-on-click vector (F-API-099). Defense-in-depth alongside the frontend guard.
+const httpUrl = z
+  .string()
+  .url()
+  .refine((u) => /^https?:\/\//i.test(u), {
+    message: "referenceUrl must be an http(s) URL",
+  });
+
 const createSchema = z.object({
   title: z.string().min(1),
   statement: z.string().min(1),
   severity: z.enum(["critical", "high", "medium", "low"]),
   assertion: z.string().min(1),
   failureIndicator: z.string().min(1),
-  referenceUrl: z.string().url(),
+  referenceUrl: httpUrl,
   precondition: z.string().optional(),
   verificationHint: z.string().optional(),
   labels: z.record(z.string()).optional(),
@@ -36,7 +46,7 @@ const updateSchema = z.object({
   severity: z.enum(["critical", "high", "medium", "low"]).optional(),
   assertion: z.string().min(1).optional(),
   failureIndicator: z.string().min(1).optional(),
-  referenceUrl: z.string().url().optional(),
+  referenceUrl: httpUrl.optional(),
   precondition: z.string().optional(),
   verificationHint: z.string().optional(),
   labels: z.record(z.string()).optional(),
@@ -220,7 +230,7 @@ registry.registerPath({
             severity: Severity,
             assertion: z.string().min(1),
             failureIndicator: z.string().min(1),
-            referenceUrl: z.string().url(),
+            referenceUrl: httpUrl,
             precondition: z.string().optional(),
             verificationHint: z.string().optional(),
             labels: z.record(z.string()).optional(),
@@ -304,7 +314,7 @@ registry.registerPath({
             severity: Severity.optional(),
             assertion: z.string().min(1).optional(),
             failureIndicator: z.string().min(1).optional(),
-            referenceUrl: z.string().url().optional(),
+            referenceUrl: httpUrl.optional(),
             precondition: z.string().optional(),
             verificationHint: z.string().optional(),
             labels: z.record(z.string()).optional(),

@@ -66,7 +66,12 @@ export const authService = {
     });
 
     const secret = getJwtSecret();
-    const token = await new SignJWT({ sub: user.id, role: user.role, type: "session" })
+    const token = await new SignJWT({
+      sub: user.id,
+      role: user.role,
+      type: "session",
+      sessionVersion: user.sessionVersion,
+    })
       .setProtectedHeader({ alg: "HS256" })
       .setIssuedAt()
       .setExpirationTime("7d")
@@ -165,6 +170,8 @@ export const authService = {
     const passwordHash = await argon2.hash(newPass);
     await db.transaction(async (tx) => {
       await userRepository.updateUser(user.id, { passwordHash }, tx);
+      // Invalidate all other active sessions after a password change (F-API-098).
+      await userRepository.bumpSessionVersion(user.id, tx);
       if (auth) {
         await events.emit("user:password-changed", {
           tx,
@@ -198,6 +205,9 @@ export const authService = {
     await db.transaction(async (tx) => {
       await userRepository.updateUser(reset.userId, { passwordHash }, tx);
       await userRepository.markResetUsed(reset.id, now, tx);
+      // Invalidate all active sessions after a password reset (F-API-098) — the
+      // reset path is exactly the "I may be compromised" case.
+      await userRepository.bumpSessionVersion(reset.userId, tx);
 
       const mockAuth = {
         userId: reset.userId,

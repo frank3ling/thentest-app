@@ -34,15 +34,21 @@ app.use(
   }),
 );
 
-// Configure CORS policy (F-API-081)
+// Configure CORS policy (F-API-081; hardened F-API-100).
+// The API always sends credentials (session cookie), so reflecting an arbitrary
+// origin under `credentials: true` would let any website make authenticated
+// requests. We therefore only reflect origins from an explicit allowlist and
+// never honour "*" (which is additionally rejected at startup in start()).
+// Env is read per request so deployments can configure CORS_ORIGIN at runtime.
 app.use(
   "/api/*",
   cors({
     origin: (origin) => {
-      const allowed = process.env.CORS_ORIGIN;
-      if (!allowed) return undefined;
-      if (allowed === "*" || allowed === origin) return origin;
-      return allowed;
+      const allowlist = (process.env.CORS_ORIGIN ?? "")
+        .split(",")
+        .map((o) => o.trim())
+        .filter((o) => o && o !== "*");
+      return allowlist.includes(origin) ? origin : undefined;
     },
     credentials: true,
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -127,6 +133,16 @@ if (fs.existsSync(publicDir)) {
 const port = Number(process.env.API_PORT) || 3000;
 
 async function start(): Promise<void> {
+  // Fail-fast on the dangerous wildcard + credentials combination (F-API-100).
+  if (process.env.CORS_ORIGIN === "*") {
+    console.error(
+      '[cors] CORS_ORIGIN="*" is not allowed: the API sends the session cookie, and ' +
+        "reflecting an arbitrary origin would expose it to every website. Set CORS_ORIGIN " +
+        "to an explicit origin or comma-separated allowlist.",
+    );
+    process.exit(1);
+  }
+
   // Run migrations in production
   if (process.env.NODE_ENV === "production") {
     console.log("[db] Running database migrations...");
