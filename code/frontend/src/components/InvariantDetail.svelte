@@ -204,20 +204,19 @@
                 </thead>
                 <tbody>
                   {#each protocols as run}
-                    <tr
-                      role="link"
-                      tabindex="0"
-                      class="interactive"
-                      onclick={() => navigate(`/protocol/run/${run.id}?fromRun=${id}`)}
-                      onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/protocol/run/${run.id}?fromRun=${id}`); } }}
-                    >
+                    <tr class="interactive">
                       <td>
-                        <span class="run-link-cell-text" style="display: inline-flex; align-items: center;">
+                        <a
+                          href={`/protocol/run/${run.id}?fromRun=${id}`}
+                          class="row-link run-link-cell-text"
+                          style="display: inline-flex; align-items: center;"
+                          onclick={(e) => { e.preventDefault(); navigate(`/protocol/run/${run.id}?fromRun=${id}`) }}
+                        >
                           <span class="result result-{run.result}" role="img" aria-label="Status: {run.result}" style="font-weight: 700; margin-right: var(--space-2);">
                             {resultIcon(run.result)}
                           </span>
                           <span class="muted-text" style="font-size: 11px;">{formatRelativeTime(run.testedAt)}</span>
-                        </span>
+                        </a>
                       </td>
                       <td>
                         <span class="run-actor" style="font-weight: 500;">
@@ -792,4 +791,22 @@
 
 
 
+  /* Row-as-link (F-FE-048): real anchor stretched over the positioned row. */
+  tr.interactive {
+    position: relative;
+    cursor: pointer;
+  }
+  .row-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .row-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .row-link:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
 </style>

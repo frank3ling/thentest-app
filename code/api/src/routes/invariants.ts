@@ -129,6 +129,17 @@ app.get("/", async (c) => {
   }
 });
 
+// GET /api/v1/invariants/labels — distinct label facets for list filters (F-FE-052).
+// Registered before /:id so "labels" is not swallowed by the id matcher.
+app.get("/labels", async (c) => {
+  try {
+    const facets = await invariantService.getLabelFacets();
+    return c.json({ facets });
+  } catch (e: any) {
+    return handleRouteError(c, e, "Failed to load label facets");
+  }
+});
+
 // GET /api/v1/invariants/:id
 app.get("/:id", async (c) => {
   const id = c.req.param("id");
@@ -279,6 +290,23 @@ registry.registerPath({
       content: {
         "application/json": {
           schema: makePaginatedSchema(InvariantListItem),
+        },
+      },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "get",
+  path: "/api/v1/invariants/labels",
+  summary: "Distinct label facets across all invariants",
+  security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  responses: {
+    200: {
+      description: "Map of label key to its distinct values",
+      content: {
+        "application/json": {
+          schema: z.object({ facets: z.record(z.array(z.string())) }),
         },
       },
     },

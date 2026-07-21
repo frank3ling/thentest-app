@@ -88,4 +88,17 @@ describe("Filter effect & validation edges", () => {
     const res = await create({ severity: "urgent" });
     expect(res.status).toBe(400);
   });
+
+  it("returns distinct label facets across all invariants (F-FE-052)", async () => {
+    await create({ title: "faceted-1", labels: { aspect: "i18n", team: "core" } });
+    await create({ title: "faceted-2", labels: { aspect: "security" } });
+
+    // Must resolve to the facets endpoint, not the /:id matcher.
+    const res = await app.request("/api/v1/invariants/labels", { headers: headers() });
+    expect(res.status).toBe(200);
+    const facets = ((await res.json()) as { facets: Record<string, string[]> }).facets;
+
+    expect(Object.keys(facets)).toEqual(expect.arrayContaining(["aspect", "team"]));
+    expect(facets.aspect).toEqual(expect.arrayContaining(["i18n", "security"]));
+  });
 });

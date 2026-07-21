@@ -83,6 +83,16 @@ export const invariantService = {
     return { ...record, labels: labels ?? {} };
   },
 
+  /** Distinct label key/value pairs for filter facets (F-FE-052). */
+  async getLabelFacets() {
+    const rows = await invariantRepository.getLabelFacets();
+    const facets: Record<string, string[]> = {};
+    for (const { key, value } of rows) {
+      (facets[key] ??= []).push(value);
+    }
+    return facets;
+  },
+
   async listInvariants(filters: InvariantFilters, limit: number, offset: number) {
     const { data, total } = await invariantRepository.queryAndCount(filters, limit, offset);
 

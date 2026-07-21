@@ -1,5 +1,6 @@
 <script lang="ts">
   import { fetchInvariants, type ListFilters } from '../lib/invariants'
+  import { api } from '../lib/api'
   import type { Invariant, InvariantStatus, PaginationMeta } from '../lib/types'
   import { navigate } from '../lib/router.svelte'
   import { getLastSeenAt, markSeen } from '../lib/activity'
@@ -39,6 +40,10 @@
   let availableLabelValues = $state<string[]>([])
   const hasActiveFilters = $derived(!!filterSeverity || !!filterResult || !!filterNotTested || !!filterLabelKey)
 
+  // Full facet map from the dedicated endpoint — complete across ALL invariants,
+  // not just the current page (F-FE-052).
+  let labelFacets = $state<Record<string, string[]>>({})
+
   $effect(() => {
     // Only react to status changes — reset filters and reload
     // eslint-disable-next-line no-unused-expressions
@@ -50,18 +55,15 @@
     filterLabelKey = ''
     filterLabelValue = ''
     loadData(status, 1, {})
-    loadLabelKeys(status)
+    loadLabelFacets()
   })
 
-  async function loadLabelKeys(s: InvariantStatus) {
+  async function loadLabelFacets() {
     try {
-      const res = await fetchInvariants(s, 1, {}, 200)
-      const keys = new Set<string>()
-      res.data.forEach(inv => {
-        if (inv.labels) Object.keys(inv.labels).forEach(k => keys.add(k))
-      })
-      availableLabelKeys = [...keys].sort()
-    } catch { /* ignore */ }
+      const res = await api<{ facets: Record<string, string[]> }>('/api/v1/invariants/labels')
+      labelFacets = res.facets
+      availableLabelKeys = Object.keys(res.facets).sort()
+    } catch { /* facets are a progressive enhancement — filters stay usable without them */ }
   }
 
   function updateLabelValues() {
@@ -70,12 +72,7 @@
       filterLabelValue = ''
       return
     }
-    // Collect values for chosen key from current data
-    const values = new Set<string>()
-    invariants.forEach(inv => {
-      if (inv.labels && inv.labels[filterLabelKey]) values.add(inv.labels[filterLabelKey])
-    })
-    availableLabelValues = [...values].sort()
+    availableLabelValues = [...(labelFacets[filterLabelKey] ?? [])].sort()
   }
 
   function buildFilters(): ListFilters {
@@ -300,13 +297,7 @@
         </thead>
         <tbody>
           {#each invariants as inv (inv.id)}
-            <tr
-              role="link"
-              tabindex="0"
-              class="interactive"
-              onclick={() => navigate(`/inv/${inv.id}`)}
-              onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/inv/${inv.id}`); } }}
-            >
+            <tr class="interactive">
               {#if showLastCheck}
                 <td class="col-last-check">
                   {#if inv.lastResult && inv.lastTestedAt}
@@ -330,7 +321,13 @@
                 {#if isNew(inv)}
                   <span class="new-marker">NEW</span>
                 {/if}
-                <span class="title-text">{inv.title}</span>
+                <!-- Real link (F-FE-048); .row-link stretches over the whole row via
+                     CSS so the row stays clickable without breaking table semantics. -->
+                <a
+                  href={`/inv/${inv.id}`}
+                  class="row-link title-text"
+                  onclick={(e) => { e.preventDefault(); navigate(`/inv/${inv.id}`) }}
+                >{inv.title}</a>
                 {#if inv.statement}
                   <div class="statement-preview">{statementPreview(inv.statement)}</div>
                 {/if}
@@ -487,6 +484,32 @@
 
   .title-text {
     font-weight: 500;
+  }
+
+  /* Row-as-link (F-FE-048): the anchor lives in the title cell but its ::after
+     stretches over the whole positioned row, so a click anywhere navigates while
+     the markup stays a real link and a semantic table row. */
+  tr.interactive {
+    position: relative;
+    cursor: pointer;
+  }
+  .row-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .row-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .row-link:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+  /* Keep the label filter chips clickable above the row overlay. */
+  .label-chip {
+    position: relative;
+    z-index: 1;
   }
 
   .statement-preview {

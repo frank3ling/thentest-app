@@ -597,6 +597,45 @@
         }
       }
     },
+    "/api/v1/invariants/labels": {
+      "get": {
+        "summary": "Distinct label facets across all invariants",
+        "security": [
+          {
+            "BearerToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Map of label key to its distinct values",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "facets": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "facets"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invariants/{id}": {
       "get": {
         "summary": "Get invariant by ID",

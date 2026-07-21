@@ -41,6 +41,17 @@ export const invariantRepository = {
     return await tx.select().from(invariantLabels).where(inArray(invariantLabels.invariantId, ids));
   },
 
+  /**
+   * All distinct label key/value pairs across ALL invariants — the facet source
+   * for the list filters (F-FE-052). Replaces the frontend's page-limited sampling.
+   */
+  async getLabelFacets(tx: TxClient = db): Promise<Array<{ key: string; value: string }>> {
+    return await tx
+      .selectDistinct({ key: invariantLabels.key, value: invariantLabels.value })
+      .from(invariantLabels)
+      .orderBy(invariantLabels.key, invariantLabels.value);
+  },
+
   async updateInvariant(
     id: string,
     values: Partial<typeof invariants.$inferInsert>,

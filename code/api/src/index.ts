@@ -72,9 +72,13 @@ app.use("*", async (c, next) => {
   c.header("Cross-Origin-Resource-Policy", "same-origin");
   c.header("X-Frame-Options", "DENY");
   c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  // script-src without 'unsafe-inline' (F-API-104): the Vite build emits no inline
+  // scripts (verified against dist/index.html), so inline-script XSS is blocked at
+  // the CSP layer. style-src keeps 'unsafe-inline' — components use style="..."
+  // attributes (35 occurrences), which is a far weaker vector.
   c.header(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none';",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none';",
   );
 });
 
