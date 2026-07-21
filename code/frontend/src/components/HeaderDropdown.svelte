@@ -1,8 +1,15 @@
 <script lang="ts">
   import { getCurrentUser, logout } from '../lib/auth.svelte'
   import { navigate } from '../lib/router.svelte'
+  import Modal from './common/Modal.svelte'
+
+  // Free-tier build identity shown in the About modal (F-FE-042, licensing.md).
+  const APP_VERSION = 'v1.0.0-free'
+  const ISSUES_URL = 'https://github.com/frank3ling/thentest/issues'
+  const DISCUSSIONS_URL = 'https://github.com/frank3ling/thentest/discussions'
 
   let open = $state(false)
+  let aboutOpen = $state(false)
   let avatarBtn = $state<HTMLButtonElement | null>(null)
 
   const user = $derived(getCurrentUser())
@@ -52,6 +59,11 @@
     }
   })
 
+  function openAbout() {
+    close()
+    aboutOpen = true
+  }
+
   async function handleLogout() {
     close()
     await logout()
@@ -92,6 +104,18 @@
             <span>OpenAPI Spec</span>
           </a>
         {/if}
+        <a href={ISSUES_URL} target="_blank" rel="noreferrer" onclick={close}>
+          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Report an issue</span>
+        </a>
+        <a href={DISCUSSIONS_URL} target="_blank" rel="noreferrer" onclick={close}>
+          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Discussions</span>
+        </a>
+        <button onclick={openAbout}>
+          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          <span>About</span>
+        </button>
         <button onclick={handleLogout}>
           <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Sign out</span>
@@ -100,6 +124,18 @@
     </div>
   {/if}
 </div>
+
+<Modal isOpen={aboutOpen} title="About ThenTest" onclose={() => (aboutOpen = false)}>
+  <div class="about-body">
+    <p><strong>ThenTest Core</strong> <span class="muted">{APP_VERSION}</span></p>
+    <p class="muted">Invariant-based test management. Built by Frank Dreiling.</p>
+    <p class="muted">Licensed under FSL-1.1-Apache-2.0 (converts to Apache 2.0 two years after each release).</p>
+    <div class="about-links">
+      <a href={ISSUES_URL} target="_blank" rel="noreferrer">Report an issue</a>
+      <a href={DISCUSSIONS_URL} target="_blank" rel="noreferrer">Discussions</a>
+    </div>
+  </div>
+</Modal>
 
 <style>
   .dropdown-wrapper {
@@ -189,6 +225,27 @@
   .menu-items button:hover {
     background: var(--color-surface);
     color: var(--color-text);
+  }
+
+  .about-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    font-size: var(--font-size-sm);
+  }
+  .about-body p {
+    margin: 0;
+  }
+  .about-body .muted {
+    color: var(--color-text-muted);
+  }
+  .about-links {
+    display: flex;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+  }
+  .about-links a {
+    color: var(--color-primary);
   }
 
   .menu-icon {
