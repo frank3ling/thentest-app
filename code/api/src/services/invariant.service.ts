@@ -151,6 +151,21 @@ export const invariantService = {
     };
 
     await db.transaction(async (tx) => {
+      // Capture the labels BEFORE mutating them — otherwise the diff below would
+      // compare the new labels against themselves and never record a change
+      // (F-API-108).
+      let oldLabelsObj: Record<string, string> | undefined;
+      if (labels !== undefined) {
+        const oldLabels = await invariantRepository.getLabels(id, tx);
+        oldLabelsObj = oldLabels.reduce(
+          (acc: Record<string, string>, row: { key: string; value: string }) => {
+            acc[row.key] = row.value;
+            return acc;
+          },
+          {} as Record<string, string>,
+        );
+      }
+
       await invariantRepository.updateInvariant(id, updates, tx);
 
       if (labels !== undefined) {
@@ -172,16 +187,10 @@ export const invariantService = {
           fieldsChanged.push(key);
         }
       }
-      if (labels !== undefined) {
-        const oldLabels = await invariantRepository.getLabels(id, tx);
-        const oldLabelsObj = oldLabels.reduce(
-          (acc: Record<string, string>, row: { key: string; value: string }) => {
-            acc[row.key] = row.value;
-            return acc;
-          },
-          {} as Record<string, string>,
-        );
-        if (JSON.stringify(oldLabelsObj) !== JSON.stringify(labels)) {
+      if (labels !== undefined && oldLabelsObj !== undefined) {
+        const sortedOld = JSON.stringify(Object.entries(oldLabelsObj).sort());
+        const sortedNew = JSON.stringify(Object.entries(labels).sort());
+        if (sortedOld !== sortedNew) {
           fieldsChanged.push("labels");
         }
       }

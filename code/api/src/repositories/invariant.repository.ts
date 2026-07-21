@@ -1,6 +1,6 @@
 import { db, type TxClient } from "../persistence/db.js";
 import { invariants, invariantLabels } from "../persistence/tables.js";
-import { eq, and, or, like, lte, sql, inArray, desc } from "drizzle-orm";
+import { eq, and, or, lte, sql, inArray, desc } from "drizzle-orm";
 import { escapeLikeQuery } from "../utils.js";
 
 export interface InvariantFilters {
@@ -110,9 +110,15 @@ export const invariantRepository = {
     }
 
     if (filters.q) {
-      const escaped = escapeLikeQuery(filters.q);
+      // Pair the escaped pattern with an explicit ESCAPE clause so the escaping
+      // in escapeLikeQuery actually takes effect and is identical on SQLite and
+      // Postgres (F-API-107). Drizzle's like() helper cannot emit ESCAPE.
+      const pattern = `%${escapeLikeQuery(filters.q)}%`;
       conditions.push(
-        or(like(invariants.title, `%${escaped}%`), like(invariants.statement, `%${escaped}%`)),
+        or(
+          sql`${invariants.title} LIKE ${pattern} ESCAPE '\\'`,
+          sql`${invariants.statement} LIKE ${pattern} ESCAPE '\\'`,
+        ),
       );
     }
 

@@ -132,8 +132,12 @@ jobs:
 
       # Testcontainers will automatically spin up PostgreSQL inside Docker.
       # Docker is pre-installed and running on GitHub-hosted runners by default.
+      # REQUIRE_PARITY_PG makes the suite fail hard instead of silently degrading
+      # to SQLite if the container cannot start (F-API-133).
       - name: Run Postgres Parity Tests
         run: cd code/api && npm run test:pg
+        env:
+          REQUIRE_PARITY_PG: 'true'
         env:
           NODE_ENV: test
           JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars

@@ -157,9 +157,25 @@ async function start(): Promise<void> {
 
   await bootstrap();
 
-  serve({ fetch: app.fetch, port }, (info) => {
+  const server = serve({ fetch: app.fetch, port }, (info) => {
     console.log(`Server running on http://localhost:${info.port}`);
   });
+
+  // Graceful shutdown (F-API-123): stop accepting connections and let in-flight
+  // requests drain before exiting, with a hard timeout as a backstop.
+  const shutdown = (signal: string) => {
+    console.log(`[server] ${signal} received — shutting down gracefully`);
+    server.close(() => {
+      console.log("[server] closed cleanly");
+      process.exit(0);
+    });
+    setTimeout(() => {
+      console.error("[server] forced exit after 10s shutdown timeout");
+      process.exit(1);
+    }, 10_000).unref();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }
 
 if (process.env.NODE_ENV !== "test") {

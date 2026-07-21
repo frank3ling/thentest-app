@@ -42,6 +42,19 @@ export const Invariant = z
   })
   .openapi("Invariant");
 
+// The list endpoint returns a lighter projection than the single-item schema:
+// the repository select omits the heavy/detail fields below (F-API-114). Keeping
+// this schema derived from Invariant guarantees the two never drift.
+export const InvariantListItem = Invariant.omit({
+  precondition: true,
+  assertion: true,
+  failureIndicator: true,
+  referenceUrl: true,
+  verificationHint: true,
+  updatedBy: true,
+  source: true,
+}).openapi("InvariantListItem");
+
 export const PaginationMeta = z
   .object({
     total: z.number(),

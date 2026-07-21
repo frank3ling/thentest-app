@@ -10,6 +10,7 @@ import {
   InvariantStatus,
   ProtocolResult,
   Invariant,
+  InvariantListItem,
   ErrorResponse,
   bearerAuth,
   cookieAuth,
@@ -272,7 +273,7 @@ registry.registerPath({
       description: "Paginated invariant list",
       content: {
         "application/json": {
-          schema: makePaginatedSchema(Invariant),
+          schema: makePaginatedSchema(InvariantListItem),
         },
       },
     },

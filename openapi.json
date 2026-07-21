@@ -176,6 +176,73 @@
           "error"
         ]
       },
+      "InvariantListItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InvariantStatus"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "lastTestedAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastResult": {
+            "$ref": "#/components/schemas/ProtocolResult"
+          },
+          "lastSuccessAt": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByDisplay": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "statement",
+          "status",
+          "severity",
+          "labels",
+          "lastTestedAt",
+          "lastResult",
+          "lastSuccessAt",
+          "createdBy",
+          "createdByDisplay",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "PaginationMeta": {
         "type": "object",
         "properties": {
@@ -512,7 +579,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Invariant"
+                        "$ref": "#/components/schemas/InvariantListItem"
                       }
                     },
                     "meta": {

@@ -49,9 +49,18 @@ describe("Backend Parity", () => {
       backend = "postgres";
       console.log(`[parity-test] Testcontainer started at: ${process.env.DATABASE_URL}`);
     } catch (err: any) {
+      // In CI the whole point of this suite is to exercise Postgres, so a missing
+      // container must fail loudly rather than silently degrade to SQLite and go
+      // green without ever checking parity (F-API-133). Set REQUIRE_PARITY_PG=true
+      // in the CI parity job.
+      if (process.env.REQUIRE_PARITY_PG === "true") {
+        throw new Error(
+          `[parity-test] PostgreSQL Testcontainer required but unavailable: ${err.message}`,
+        );
+      }
       console.warn(
         `[parity-test] Could not start PostgreSQL Testcontainer (${err.message}). ` +
-          `Falling back to default SQLite backend.`,
+          `Falling back to SQLite — PARITY NOT VERIFIED (set REQUIRE_PARITY_PG=true to enforce).`,
       );
       backend = "sqlite";
     }

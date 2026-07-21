@@ -96,8 +96,12 @@ export function buildPaginationMeta(total: number, limit: number, offset: number
 }
 
 /**
- * Escapes special characters like % and _ in raw search queries to prevent wildcards in SQL LIKE statements.
+ * Escapes the LIKE wildcards (% and _) and the escape character itself in raw
+ * search queries. The backslash MUST be escaped first, otherwise a literal `\`
+ * in the query would consume the following character. Callers must pair the
+ * resulting pattern with `ESCAPE '\'` so SQLite and Postgres behave identically
+ * (F-API-107) — SQLite has no default LIKE escape character.
  */
 export function escapeLikeQuery(q: string): string {
-  return q.replace(/%/g, "\\%").replace(/_/g, "\\_");
+  return q.replace(/[\\%_]/g, (ch) => "\\" + ch);
 }
