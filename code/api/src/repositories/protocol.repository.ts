@@ -74,10 +74,10 @@ export const protocolRepository = {
     // Total count (F-API-054)
     const countQuery = filters.severity
       ? tx
-          .select({ count: sql<number>`count(*)` })
+          .select({ count: sql<number>`count(*)`.mapWith(Number) })
           .from(protocolEntries)
           .leftJoin(invariants, eq(protocolEntries.invariantId, invariants.id))
-      : tx.select({ count: sql<number>`count(*)` }).from(protocolEntries);
+      : tx.select({ count: sql<number>`count(*)`.mapWith(Number) }).from(protocolEntries);
 
     const countResult = (await countQuery.where(where))[0];
     const total = countResult?.count ?? 0;
@@ -107,7 +107,7 @@ export const protocolRepository = {
 
   async countInWindow(testedAfter: string, tx: TxClient = db): Promise<number> {
     const result = await tx
-      .select({ count: sql<number>`count(*)` })
+      .select({ count: sql<number>`count(*)`.mapWith(Number) })
       .from(protocolEntries)
       .where(gte(protocolEntries.testedAt, testedAfter));
     return result[0]?.count ?? 0;

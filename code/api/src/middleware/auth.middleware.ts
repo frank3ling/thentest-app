@@ -14,9 +14,14 @@ export interface AuthContext {
 }
 
 export function getClientIp(c: any): string | null {
-  const forwarded = c.req.header("x-forwarded-for");
-  if (forwarded) {
-    return forwarded.split(",")[0].trim();
+  // Only trust X-Forwarded-For behind a proxy we control (F-API-102); otherwise
+  // any client could spoof the IP recorded in the audit trail. Set TRUST_PROXY=true
+  // when the app runs behind a reverse proxy / load balancer.
+  if (process.env.TRUST_PROXY === "true") {
+    const forwarded = c.req.header("x-forwarded-for");
+    if (forwarded) {
+      return forwarded.split(",")[0].trim();
+    }
   }
   const conn = c.env?.incoming?.socket?.remoteAddress;
   return conn || null;
@@ -55,7 +60,9 @@ export const authMiddleware: MiddlewareHandler = async (c, next) => {
 
       c.set("auth", {
         userId: payload.sub,
-        role: payload.role as "admin" | "user",
+        // Use the role from the DB record, not the (possibly stale) JWT claim, so
+        // role changes take effect immediately rather than after token expiry (F-API-103).
+        role: user.role as "admin" | "user",
         source: "human",
         type: "session",
         ipAddress: getClientIp(c),

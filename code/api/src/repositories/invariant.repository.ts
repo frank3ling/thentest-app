@@ -54,9 +54,16 @@ export const invariantRepository = {
     status: "pending" | "active" | "inactive" | "archived",
     updatedBy: string,
     updatedAt: string,
+    expectedStatus: "pending" | "active" | "inactive" | "archived",
     tx: TxClient = db,
-  ) {
-    await tx.update(invariants).set({ status, updatedBy, updatedAt }).where(eq(invariants.id, id));
+  ): Promise<number> {
+    // Conditional on the expected current status so two concurrent transitions
+    // cannot both succeed and violate the state machine (F-API-109, INV-MGMT-003).
+    const result = await tx
+      .update(invariants)
+      .set({ status, updatedBy, updatedAt })
+      .where(and(eq(invariants.id, id), eq(invariants.status, expectedStatus)));
+    return result.rowsAffected ?? (result as { rowCount?: number }).rowCount ?? 0;
   },
 
   async updateDenormalization(
@@ -148,7 +155,7 @@ export const invariantRepository = {
     // Total count
     const countResult = (
       await tx
-        .select({ count: sql<number>`count(*)` })
+        .select({ count: sql<number>`count(*)`.mapWith(Number) })
         .from(invariants)
         .where(where)
     )[0];
@@ -200,7 +207,7 @@ export const invariantRepository = {
    */
   async countActive(tx: TxClient = db): Promise<number> {
     const result = await tx
-      .select({ count: sql<number>`count(*)` })
+      .select({ count: sql<number>`count(*)`.mapWith(Number) })
       .from(invariants)
       .where(sql`${invariants.status} != 'archived'`);
     return result[0]?.count ?? 0;

@@ -19,6 +19,34 @@ export const userRepository = {
     await tx.update(users).set(values).where(eq(users.id, id));
   },
 
+  /**
+   * Atomically records a failed login. The counter increment and the lock
+   * decision are evaluated against the DB's current value (not a stale read), so
+   * concurrent attempts cannot under-count and slip past the lockout (F-API-110).
+   * `windowExpired` derives from the caller's read and is benign near the boundary.
+   */
+  async registerFailedLogin(
+    id: string,
+    opts: { windowExpired: boolean; now: string; maxAttempts: number; lockedUntil: string },
+    tx: TxClient = db,
+  ) {
+    if (opts.windowExpired) {
+      await tx
+        .update(users)
+        .set({ failedLoginAttempts: 1, failedLoginWindowStart: opts.now })
+        .where(eq(users.id, id));
+      return;
+    }
+    await tx
+      .update(users)
+      .set({
+        failedLoginAttempts: sql`${users.failedLoginAttempts} + 1`,
+        status: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${opts.maxAttempts} THEN 'locked' ELSE ${users.status} END`,
+        lockedUntil: sql`CASE WHEN ${users.failedLoginAttempts} + 1 >= ${opts.maxAttempts} THEN ${opts.lockedUntil} ELSE ${users.lockedUntil} END`,
+      })
+      .where(eq(users.id, id));
+  },
+
   async deleteUser(id: string, tx: TxClient = db) {
     await tx.delete(users).where(eq(users.id, id));
   },

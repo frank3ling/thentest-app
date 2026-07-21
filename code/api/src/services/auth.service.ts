@@ -41,18 +41,12 @@ export const authService = {
         ? new Date(user.failedLoginWindowStart).getTime()
         : 0;
       const windowExpired = now - windowStart > 15 * 60 * 1000;
-      const attempts = windowExpired ? 1 : user.failedLoginAttempts + 1;
-      const updates: Record<string, any> = {
-        failedLoginAttempts: attempts,
-        failedLoginWindowStart: windowExpired
-          ? new Date(now).toISOString()
-          : user.failedLoginWindowStart,
-      };
-      if (attempts >= 10) {
-        updates.status = "locked";
-        updates.lockedUntil = new Date(now + 15 * 60 * 1000).toISOString();
-      }
-      await userRepository.updateUser(user.id, updates);
+      await userRepository.registerFailedLogin(user.id, {
+        windowExpired,
+        now: new Date(now).toISOString(),
+        maxAttempts: 10,
+        lockedUntil: new Date(now + 15 * 60 * 1000).toISOString(),
+      });
       throw new AppError("Invalid credentials", 401);
     }
 

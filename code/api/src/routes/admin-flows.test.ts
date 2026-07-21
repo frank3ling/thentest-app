@@ -871,7 +871,8 @@ describe("Admin & Auth Flows", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: "error-login@test.local", password: PASSWORD }),
       });
-      expect(resAuth1.status).toBe(401);
+      // An unexpected (non-auth) error is a 500 now, not a masked 401 (F-API-113).
+      expect(resAuth1.status).toBe(500);
       loginSpy.mockRestore();
 
       const getInviteSpy = vi.spyOn(authService, "getInvite").mockImplementation(() => {

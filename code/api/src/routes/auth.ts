@@ -2,8 +2,10 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { setCookie, deleteCookie } from "hono/cookie";
 import { authMiddleware, getClientIp } from "../middleware/auth.middleware.js";
+import { rateLimit } from "../middleware/rate-limit.middleware.js";
 import { authService } from "../services/auth.service.js";
 import { userRepository } from "../repositories/user.repository.js";
+import { handleRouteError } from "./error-handler.js";
 import { registry, ErrorResponse, cookieAuth } from "../openapi/registry.js";
 
 const app = new Hono();
@@ -28,7 +30,7 @@ const resetRedeemSchema = z.object({
 });
 
 // POST /api/v1/auth/login
-app.post("/login", async (c) => {
+app.post("/login", rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }), async (c) => {
   const body = await c.req.json();
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {
@@ -60,7 +62,9 @@ app.post("/login", async (c) => {
       }
       return c.json({ error: "Account locked" }, 423);
     }
-    return c.json({ error: e.message || "Authentication failed" }, 401);
+    // Unexpected errors go through the central handler (logs, generic 500) rather
+    // than echoing e.message to the client (F-API-113).
+    return handleRouteError(c, e, "Authentication failed");
   }
 });
 
@@ -92,7 +96,7 @@ app.get("/invite/:token", async (c) => {
 });
 
 // POST /api/v1/auth/invite/:token
-app.post("/invite/:token", async (c) => {
+app.post("/invite/:token", rateLimit({ windowMs: 15 * 60 * 1000, max: 15 }), async (c) => {
   const token = c.req.param("token");
   const body = await c.req.json();
   const parsed = inviteRedeemSchema.safeParse(body);
@@ -155,7 +159,7 @@ app.get("/reset/:token", async (c) => {
 });
 
 // POST /api/v1/auth/reset/:token (public — redeem a reset link)
-app.post("/reset/:token", async (c) => {
+app.post("/reset/:token", rateLimit({ windowMs: 15 * 60 * 1000, max: 15 }), async (c) => {
   const token = c.req.param("token");
   const body = await c.req.json();
   const parsed = resetRedeemSchema.safeParse(body);

@@ -228,13 +228,18 @@ export const invariantService = {
     }
 
     await db.transaction(async (tx) => {
-      await invariantRepository.updateStatus(
+      const affected = await invariantRepository.updateStatus(
         id,
         targetStatus,
         auth.userId,
         new Date().toISOString(),
+        existing.status,
         tx,
       );
+      // 0 rows → the status changed under us between read and write (F-API-109).
+      if (affected === 0) {
+        throw new AppError(`Invalid transition: status changed concurrently`, 409);
+      }
       await events.emit("invariant:status-changed", {
         tx,
         auth,

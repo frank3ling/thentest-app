@@ -27,18 +27,21 @@ function loadPromptFile(filename: string): string {
 
 app.get("/:name", async (c) => {
   const name = c.req.param("name");
-  const filename = PROMPT_MAPPING[name];
 
-  if (!filename) {
+  // Object.hasOwn guards against inherited keys like "constructor" resolving to a
+  // function instead of a filename (prototype pollution → crash / info leak, F-API-112).
+  if (!Object.hasOwn(PROMPT_MAPPING, name)) {
     return c.json({ error: `Unknown prompt: ${name}` }, 404);
   }
+  const filename = PROMPT_MAPPING[name];
 
   try {
     const content = loadPromptFile(filename);
     return c.json({ name, content });
-  } catch (err: any) {
+  } catch (err) {
+    // Never leak the underlying error message (file paths / internals) to the client.
     console.error(`[prompts] Failed to load prompt ${name}:`, err);
-    return c.json({ error: `Failed to load prompt: ${err.message}` }, 404);
+    return c.json({ error: `Failed to load prompt: ${name}` }, 404);
   }
 });
 
