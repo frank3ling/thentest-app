@@ -5,8 +5,23 @@ import { verifySystemToken } from "../services/auth.utils.js";
 
 const app = new Hono();
 
-// Store transports by session for stateful connections
-const transports = new Map<string, WebStandardStreamableHTTPServerTransport>();
+// Store transports by session for stateful connections. Each entry is bound to
+// the token that created it and carries a last-access timestamp so idle sessions
+// can be reaped and the map cannot grow unbounded (F-API-106).
+interface Session {
+  transport: WebStandardStreamableHTTPServerTransport;
+  tokenId: string;
+  lastAccess: number;
+}
+const transports = new Map<string, Session>();
+const SESSION_IDLE_MS = 30 * 60 * 1000;
+const MAX_SESSIONS = 1000;
+
+function sweepIdleSessions(now: number): void {
+  for (const [id, s] of transports) {
+    if (now - s.lastAccess > SESSION_IDLE_MS) transports.delete(id);
+  }
+}
 
 app.all("/", async (c) => {
   // Authenticate MCP requests (F-API-065)
@@ -23,6 +38,9 @@ app.all("/", async (c) => {
     return c.json({ error: err.message || "Invalid token" }, err.statusCode || 401);
   }
 
+  const now = Date.now();
+  sweepIdleSessions(now);
+
   const sessionId = c.req.header("mcp-session-id");
 
   // Clean up session if client aborts the request
@@ -34,18 +52,26 @@ app.all("/", async (c) => {
 
   // Existing session
   if (sessionId && transports.has(sessionId)) {
-    const transport = transports.get(sessionId);
-    if (transport) return transport.handleRequest(c.req.raw);
+    const session = transports.get(sessionId)!;
+    // A session may only be reused by the token that created it (F-API-106).
+    if (session.tokenId !== verifiedToken.id) {
+      return c.json({ error: "Session does not belong to this token" }, 403);
+    }
+    session.lastAccess = now;
+    return session.transport.handleRequest(c.req.raw);
   }
 
   // New session (POST with initialize)
   if (c.req.method === "POST") {
+    if (transports.size >= MAX_SESSIONS) {
+      return c.json({ error: "Too many active MCP sessions. Try again later." }, 503);
+    }
     let transportSessionId: string | undefined;
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: () => crypto.randomUUID(),
       onsessioninitialized: (id) => {
         transportSessionId = id;
-        transports.set(id, transport);
+        transports.set(id, { transport, tokenId: verifiedToken.id, lastAccess: Date.now() });
       },
     });
 

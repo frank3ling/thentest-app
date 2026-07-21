@@ -200,7 +200,12 @@ app.all("/:id", (c) => {
   const allowed = ["GET", "PATCH"];
   if (!allowed.includes(c.req.method)) {
     c.header("Allow", allowed.join(", "));
-    return c.json({ error: "Method not allowed on invariant item" }, 405);
+    // Invariants are never hard-deleted; guide clients to archiving (F-API-144, INV-MGMT-005).
+    const hint =
+      c.req.method === "DELETE"
+        ? "Invariants cannot be deleted — archive it instead via PATCH /invariants/:id/status."
+        : "Method not allowed on invariant item";
+    return c.json({ error: hint }, 405);
   }
   return c.json({ error: "Not Found" }, 404);
 });
