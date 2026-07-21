@@ -101,9 +101,10 @@ describe("Invariant List Sorting (REQ-UI-067)", () => {
   describe("Review tab: createdAt DESC", () => {
     it("returns newest invariants first", async () => {
       const inv1 = await createInvariant({ title: "Sort-Review-Old" });
-      // Small delay to ensure different timestamps
-      await new Promise((r) => setTimeout(r, 20));
       const inv2 = await createInvariant({ title: "Sort-Review-New" });
+      // Deterministic timestamps instead of a real-time sleep (F-API-140).
+      await db.update(invariants).set({ createdAt: "2026-01-01T00:00:00.000Z" }).where(eq(invariants.id, inv1.id));
+      await db.update(invariants).set({ createdAt: "2026-01-02T00:00:00.000Z" }).where(eq(invariants.id, inv2.id));
 
       const list = await fetchList("pending");
       const ids = list.map((i) => i.id);
@@ -146,9 +147,11 @@ describe("Invariant List Sorting (REQ-UI-067)", () => {
 
       await transitionTo(inv1.id, "active");
       await transitionTo(inv1.id, "inactive");
-      await new Promise((r) => setTimeout(r, 20));
       await transitionTo(inv2.id, "active");
       await transitionTo(inv2.id, "inactive");
+      // Deterministic updatedAt instead of a real-time sleep (F-API-140).
+      await db.update(invariants).set({ updatedAt: "2026-01-01T00:00:00.000Z" }).where(eq(invariants.id, inv1.id));
+      await db.update(invariants).set({ updatedAt: "2026-01-02T00:00:00.000Z" }).where(eq(invariants.id, inv2.id));
 
       const list = await fetchList("inactive");
       const ids = list.map((i) => i.id);
@@ -166,9 +169,11 @@ describe("Invariant List Sorting (REQ-UI-067)", () => {
 
       await transitionTo(inv1.id, "active");
       await transitionTo(inv1.id, "archived");
-      await new Promise((r) => setTimeout(r, 20));
       await transitionTo(inv2.id, "active");
       await transitionTo(inv2.id, "archived");
+      // Deterministic updatedAt instead of a real-time sleep (F-API-140).
+      await db.update(invariants).set({ updatedAt: "2026-01-01T00:00:00.000Z" }).where(eq(invariants.id, inv1.id));
+      await db.update(invariants).set({ updatedAt: "2026-01-02T00:00:00.000Z" }).where(eq(invariants.id, inv2.id));
 
       const list = await fetchList("archived");
       const ids = list.map((i) => i.id);

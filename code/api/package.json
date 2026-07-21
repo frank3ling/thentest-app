@@ -24,7 +24,8 @@
     "seed:normal": "tsx src/persistence/seeds/seed-normal.ts",
     "seed:mature": "tsx src/persistence/seeds/seed-mature.ts",
     "db:reset": "drizzle-kit push && tsx src/persistence/seeds/seed-dev.ts && tsx src/persistence/seeds/seed-normal.ts",
-    "db:push:pg": "drizzle-kit push --config drizzle.config.pg.ts"
+    "db:push:pg": "drizzle-kit push --config drizzle.config.pg.ts",
+    "e2e:serve": "rm -f ${DATABASE_PATH:-./data/e2e.db} && tsx -e \"import('./src/persistence/db.js').then(m => m.runMigrations())\" && npm run seed:dev && npm run seed:invariants && tsx src/index.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^7.3.4",

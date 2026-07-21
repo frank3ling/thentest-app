@@ -17,10 +17,26 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-    cwd: './',
-  },
+  // Start BOTH the API (fresh migrated + seeded DB) and the frontend, so E2E no
+  // longer depends on a manually started, pre-seeded backend (F-API-132).
+  webServer: [
+    {
+      command: 'npm run e2e:serve',
+      url: 'http://localhost:3000/api/v1/health',
+      reuseExistingServer: !process.env.CI,
+      cwd: '../api',
+      timeout: 120_000,
+      env: {
+        DATABASE_PATH: './data/e2e.db',
+        JWT_SECRET: 'e2e_test_secret_at_least_32_characters_long',
+        API_PORT: '3000',
+      },
+    },
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: !process.env.CI,
+      cwd: './',
+    },
+  ],
 })
