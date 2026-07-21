@@ -37,23 +37,31 @@
   let actionError = $state('')
   let transitioning = $state(false)
 
+  // Monotonic token so a slow response for a previous id can't overwrite the
+  // state of the currently displayed invariant (F-FE-046).
+  let loadSeq = 0
+
   $effect(() => {
     loadInvariant(id)
   })
 
   async function loadInvariant(invId: string) {
+    const seq = ++loadSeq
     loading = true
     loadingError = ''
     try {
-      invariant = await api<Invariant>(`/api/v1/invariants/${invId}`)
+      const inv = await api<Invariant>(`/api/v1/invariants/${invId}`)
       const protRes = await api<{ data: ProtocolEntry[] }>(`/api/v1/protocol?invariantId=${invId}&limit=5`)
+      if (seq !== loadSeq) return // a newer load started; discard this result
+      invariant = inv
       protocols = protRes.data
     } catch (e: any) {
+      if (seq !== loadSeq) return
       loadingError = e.message || 'Failed to load invariant'
       invariant = null
       protocols = []
     } finally {
-      loading = false
+      if (seq === loadSeq) loading = false
     }
   }
 

@@ -21,6 +21,10 @@
   let modalEl = $state<HTMLElement | null>(null)
   let previouslyFocusedEl: HTMLElement | null = null
 
+  // Unique per instance so two simultaneously mounted dialogs don't collide on
+  // the aria-labelledby target (F-FE-050).
+  const titleId = `modal-title-${crypto.randomUUID()}`
+
   function modalAction(node: HTMLElement) {
     modalEl = node
     previouslyFocusedEl = document.activeElement as HTMLElement
@@ -115,11 +119,11 @@
       onclick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
-      aria-labelledby="modal-title"
+      aria-labelledby={titleId}
       tabindex="-1"
     >
       <div class="modal-header">
-        <h2 id="modal-title">{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button
           class="close-btn"
           onclick={onclose}

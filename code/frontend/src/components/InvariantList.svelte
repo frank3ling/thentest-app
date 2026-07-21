@@ -410,7 +410,7 @@
   }
 
   .table-wrap {
-    overflow-x: hidden;
+    overflow-x: auto;
   }
 
   table {
