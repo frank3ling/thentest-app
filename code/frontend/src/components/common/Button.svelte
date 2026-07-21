@@ -96,14 +96,15 @@
 
   /* Primary */
   button.primary {
-    background: var(--color-primary);
+    /* 650 instead of primary: white on #e07348 is only ~3.1:1; 650 gives 4.87:1 (WCAG AA). */
+    background: var(--color-primary-650);
     color: white;
   }
   button.primary:hover:not(:disabled) {
-    background: var(--color-primary-600);
+    background: var(--color-primary-700);
   }
   button.primary:active:not(:disabled) {
-    background: var(--color-primary-700);
+    background: var(--color-primary-800);
   }
 
   /* Secondary */

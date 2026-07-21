@@ -449,7 +449,8 @@
     border: 1px solid var(--color-border);
     color: var(--color-text-muted);
     font-size: 11px;
-    padding: 1px 5px;
+    /* Tappable filter control — enlarge hit area without exploding row height. */
+    padding: 6px 10px;
     border-radius: 3px;
     cursor: pointer;
     transition: all 120ms ease;

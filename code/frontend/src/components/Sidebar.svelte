@@ -194,6 +194,8 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
+    /* 44px touch target (WCAG 2.5.8). */
+    min-height: 44px;
     padding: var(--space-2) var(--space-3);
     color: var(--color-text-muted);
     text-decoration: none;

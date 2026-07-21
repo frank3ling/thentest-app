@@ -6,6 +6,10 @@
   --color-primary-300: #ec9b7c;
   --color-primary: #e07348;
   --color-primary-600: #c45a32;
+  /* 650: darkest shade that still reads as "copper" while giving >=4.5:1 with
+     white text (4.87:1 measured) — used as the primary button background for
+     WCAG AA. 600 only reaches ~4.33:1. */
+  --color-primary-650: #b8532d;
   --color-primary-700: #9e4528;
   --color-primary-800: #7a3620;
 
@@ -46,8 +50,10 @@
   /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-size-xs: 0.75rem;
   --font-size-sm: 0.875rem;
   --font-size-base: 1rem;
+  --font-size-md: 1rem;
   --font-size-lg: 1.125rem;
   --font-size-xl: 1.25rem;
   --font-size-2xl: 1.5rem;
@@ -93,7 +99,8 @@ a {
 }
 
 a:hover {
-  color: var(--color-primary-600);
+  /* Lighten on hover — darkening loses contrast against the dark background. */
+  color: var(--color-primary-300);
 }
 
 button {
@@ -118,16 +125,17 @@ button:disabled {
 }
 
 button.primary {
-  background: var(--color-primary);
+  /* 650 instead of primary: white on #e07348 is only ~3.1:1; 650 gives 4.87:1 (WCAG AA). */
+  background: var(--color-primary-650);
   color: white;
 }
 
 button.primary:hover {
-  background: var(--color-primary-600);
+  background: var(--color-primary-700);
 }
 
 button.primary:active {
-  background: var(--color-primary-700);
+  background: var(--color-primary-800);
 }
 
 button.secondary {
@@ -286,4 +294,16 @@ tbody tr:hover td:last-child {
   font-size: var(--font-size-sm);
   text-align: center;
   min-width: 150px; /* Prevents shifting when numbers change */
+}
+
+/* Respect the user's motion preference: effectively freeze infinite animations
+   (pulse-badge, pulse-red, spinners) and instant transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

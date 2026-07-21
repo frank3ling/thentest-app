@@ -43,7 +43,9 @@
 
 <style>
   select {
-    padding: 6px 12px;
+    /* 44px touch target (WCAG 2.5.8) without visually inflating the control. */
+    min-height: 44px;
+    padding: 10px 12px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
