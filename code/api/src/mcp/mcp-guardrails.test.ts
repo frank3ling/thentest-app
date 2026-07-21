@@ -1,0 +1,109 @@
+import { describe, it, expect, beforeAll } from "vitest";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
+import { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
+import { eq } from "drizzle-orm";
+import { createMcpServer } from "./server.js";
+import { db } from "../persistence/db.js";
+import { users, invariants } from "../persistence/tables.js";
+import * as argon2 from "argon2";
+import { randomBytes } from "crypto";
+
+/**
+ * F-API-135 — AI-edit guardrails enforced through the actual MCP client:
+ * - required fields cannot be blanked via update_invariant (min(1), F-API-117)
+ * - archived invariants cannot be edited via MCP (service-level 409)
+ */
+
+class InMemoryTransport implements Transport {
+  other?: InMemoryTransport;
+  onclose?: () => void;
+  onerror?: (error: Error) => void;
+  onmessage?: (message: JSONRPCMessage) => void;
+  async start(): Promise<void> {}
+  async close(): Promise<void> {
+    this.onclose?.();
+  }
+  async send(message: JSONRPCMessage): Promise<void> {
+    setTimeout(() => this.other?.onmessage?.(message), 0);
+  }
+}
+
+function pair(): [InMemoryTransport, InMemoryTransport] {
+  const a = new InMemoryTransport();
+  const b = new InMemoryTransport();
+  a.other = b;
+  b.other = a;
+  return [a, b];
+}
+
+async function createInvariant(client: Client, title = "Guardrail invariant") {
+  const res: any = await client.callTool({
+    name: "create_invariant",
+    arguments: {
+      title,
+      statement: "The system must hold.",
+      severity: "high",
+      assertion: "ok",
+      failureIndicator: "not ok",
+      referenceUrl: "https://example.com/req",
+    },
+  });
+  return JSON.parse(res.content[0].text);
+}
+
+describe("MCP AI-edit guardrails (F-API-135)", () => {
+  let client: Client;
+
+  beforeAll(async () => {
+    const existing = await db.select().from(users).limit(1);
+    if (existing.length === 0) {
+      await db.insert(users).values({
+        id: randomBytes(16).toString("hex"),
+        email: "admin@guardrails.test",
+        passwordHash: await argon2.hash("Password123!"),
+        role: "admin",
+        status: "active",
+        failedLoginAttempts: 0,
+        isInitialAdmin: true,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    const server = createMcpServer();
+    const [ct, st] = pair();
+    await server.connect(st);
+    client = new Client({ name: "guardrail-client", version: "1.0.0" }, { capabilities: {} });
+    await client.connect(ct);
+  });
+
+  it("rejects blanking a required field (empty title)", async () => {
+    const inv = await createInvariant(client);
+    const res: any = await client.callTool({
+      name: "update_invariant",
+      arguments: { id: inv.id, title: "" },
+    });
+    expect(res.isError).toBe(true);
+  });
+
+  it("rejects blanking a required field (empty assertion)", async () => {
+    const inv = await createInvariant(client);
+    const res: any = await client.callTool({
+      name: "update_invariant",
+      arguments: { id: inv.id, assertion: "" },
+    });
+    expect(res.isError).toBe(true);
+  });
+
+  it("rejects editing an archived invariant via MCP", async () => {
+    const inv = await createInvariant(client, "To be archived");
+    // Status transitions are human-only (D3), so archive directly at the data layer.
+    await db.update(invariants).set({ status: "archived" }).where(eq(invariants.id, inv.id));
+
+    const res: any = await client.callTool({
+      name: "update_invariant",
+      arguments: { id: inv.id, title: "New title" },
+    });
+    expect(res.isError).toBe(true);
+    expect((res.content[0] as any).text.toLowerCase()).toContain("archived");
+  });
+});
