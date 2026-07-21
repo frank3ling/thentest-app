@@ -262,9 +262,25 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # Smoke-test the actually-built image before it is scanned/published, so a
+      # broken dist/ or startup path fails here rather than in production (F-API-129).
+      - name: Smoke test built image
+        run: |
+          docker run -d --name thentest-smoke -p 3000:3000 \
+            -e JWT_SECRET=smoke_test_secret_at_least_32_chars_long \
+            -e ADMIN_EMAIL=smoke@example.com \
+            thentest:local
+          for i in $(seq 1 30); do
+            if wget -qO- http://localhost:3000/api/v1/health | grep -q '"status":"ok"'; then
+              echo "Health OK"; docker rm -f thentest-smoke; exit 0
+            fi
+            sleep 2
+          done
+          echo "Health check failed"; docker logs thentest-smoke; docker rm -f thentest-smoke; exit 1
+
       # --- Trivy Security Vulnerability Scan ---
       - name: Run Trivy vulnerability scanner (Docker Sec Scan)
-        uses: aquasecurity/trivy-action@master
+        uses: aquasecurity/trivy-action@0.28.0
         with:
           image-ref: 'thentest:local'
           format: 'table'

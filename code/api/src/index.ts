@@ -143,16 +143,15 @@ async function start(): Promise<void> {
     process.exit(1);
   }
 
-  // Run migrations in production
-  if (process.env.NODE_ENV === "production") {
-    console.log("[db] Running database migrations...");
-    try {
-      await runMigrations();
-      console.log("[db] Migrations completed successfully");
-    } catch (err) {
-      console.error("[db] Migration failed:", err);
-      process.exit(1);
-    }
+  // Always run migrations on startup so a bare `node dist/index.js` (no NODE_ENV)
+  // never serves on an un-migrated schema (F-API-126). Migrations are idempotent.
+  console.log("[db] Running database migrations...");
+  try {
+    await runMigrations();
+    console.log("[db] Migrations completed successfully");
+  } catch (err) {
+    console.error("[db] Migration failed:", err);
+    process.exit(1);
   }
 
   await bootstrap();

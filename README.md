@@ -39,10 +39,21 @@ Start the ThenTest server locally via Docker:
 docker run -d \
   -p 3000:3000 \
   -v $(pwd)/data:/app/data \
-  thentest/app
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
+  -e ADMIN_EMAIL=admin@example.com \
+  ghcr.io/frank3ling/thentest-app-free
 ```
 
-Once running, navigate to `http://localhost:3000` to access the dashboard and generate your API tokens.
+`JWT_SECRET` is required in production (min. 32 chars) — without it the container exits.
+On first start ThenTest prints a one-time invite link for the `ADMIN_EMAIL` account to
+the container logs:
+
+```bash
+docker logs thentest-app | grep -i invite
+```
+
+Open that link to set the admin password, then navigate to `http://localhost:3000` to
+access the dashboard and generate your API tokens.
 
 ### 2. Make Your AI Assistants Ready to Work
 Connect your coding assistants to ThenTest using the Model Context Protocol:

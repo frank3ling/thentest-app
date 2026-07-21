@@ -25,10 +25,13 @@ services:
     profiles: ["postgres"]
     environment:
       POSTGRES_USER: thentest
-      POSTGRES_PASSWORD: thentest
+      # Provide via .env or shell; falls back to 'thentest' only for local dev.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thentest}
       POSTGRES_DB: thentest
+    # Bind to loopback only — the app reaches Postgres over the compose network,
+    # so the DB must not be exposed on the host's public interface (F-API-127).
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     restart: unless-stopped
