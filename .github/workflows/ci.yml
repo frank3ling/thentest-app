@@ -27,10 +27,14 @@ jobs:
             code/frontend/package-lock.json
 
       # --- Conventional Commits Check ---
+      # PR title is passed via env, not interpolated into the script directly — an
+      # untrusted title containing shell metacharacters would otherwise be evaluated
+      # before the TITLE= assignment even runs (script injection).
       - name: Check PR Title
         if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
         run: |
-          TITLE="${{ github.event.pull_request.title }}"
           REGEX="^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9_-]+\))?: .+"
           if [[ ! "$TITLE" =~ $REGEX ]]; then
             echo "Error: PR title '$TITLE' does not follow Conventional Commits format."
@@ -138,7 +142,6 @@ jobs:
         run: cd code/api && npm run test:pg
         env:
           REQUIRE_PARITY_PG: 'true'
-        env:
           NODE_ENV: test
           JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars
 
