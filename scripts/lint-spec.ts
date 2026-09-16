@@ -31,7 +31,9 @@ interface Requirement {
 // --- Config ---
 
 const ALLOWED_STATUS = ["pending", "active", "inactive", "archived"];
-const INV_DEF_PATTERN = /^\s*-\s*\*\*([A-Z]+-[A-Z]+-\d+)\*\*/;
+// Optionaler Bullet-Dash davor: fängt sowohl "- **INV-X-001** — ..." (System-Constraints-Stil)
+// als auch "**REQ-X-001** Prose-Satz..." (Requirements-Prose-Stil) als Definition.
+const INV_DEF_PATTERN = /^\s*(?:-\s*)?\*\*([A-Z]+-[A-Z]+-\d+)\*\*/;
 const INV_REF_PATTERN = /\(([A-Z]+-[A-Z]+-\d+)\)/g;
 const REQUIREMENT_PATTERN = /^###\s+Requirement:\s+(.+)/;
 const SCENARIO_PATTERN = /^####\s+Scenario:\s+(.+)/;
@@ -42,7 +44,13 @@ const STATUS_VALUE_PATTERN = /`(status|"status"):\s*"([^"]+)"`|status\s+`([^`]+)
 
 // --- Linting ---
 
-function lintFile(filePath: string): Diagnostic[] {
+interface LintResult {
+  diagnostics: Diagnostic[];
+  definedInvs: Set<string>;
+  referencedInvs: Set<string>;
+}
+
+function lintFile(filePath: string): LintResult {
   const content = readFileSync(filePath, "utf-8");
   const lines = content.split("\n");
   const diagnostics: Diagnostic[] = [];
@@ -180,8 +188,13 @@ function lintFile(filePath: string): Diagnostic[] {
     }
   }
 
-  // Check: every defined INV is referenced in at least one scenario
+  // Check: every defined INV is referenced in at least one scenario.
+  // REQ-IDs are exempt — the declarative UI-spec style (settings-ui.md, protocol-logging-ui.md,
+  // auth-ui.md, compliance.md, …) defines REQ-<ID> as a standalone MUSS-statement with no
+  // GIVEN/WHEN/THEN scenario at all; only the System-Constraints INV-table style makes the
+  // "shows up in a scenario" promise.
   for (const inv of definedInvs) {
+    if (!inv.startsWith("INV-")) continue;
     if (!referencedInvs.has(inv)) {
       diagnostics.push({
         level: "error",
@@ -192,19 +205,10 @@ function lintFile(filePath: string): Diagnostic[] {
     }
   }
 
-  // Check: referenced INVs that aren't defined in this file (warn, might be cross-file)
-  for (const inv of referencedInvs) {
-    if (!definedInvs.has(inv)) {
-      diagnostics.push({
-        level: "warn",
-        file: filePath,
-        line: 1,
-        message: `${inv} referenced but not defined in this file (cross-file reference?)`,
-      });
-    }
-  }
+  // Cross-file resolution (across all files passed in this invocation) happens in main().
+  // Here we only flag same-file references that stay unresolved after that pass.
 
-  return diagnostics;
+  return { diagnostics, definedInvs, referencedInvs };
 }
 
 // --- Main ---
@@ -219,8 +223,31 @@ if (files.length === 0) {
 let totalErrors = 0;
 let totalWarns = 0;
 
-for (const file of files) {
-  const diagnostics = lintFile(file);
+// Pass 1: lint each file, keep per-file results for the cross-file reconciliation below.
+const perFile = files.map((file) => ({ file, result: lintFile(file) }));
+
+// Cross-file INV/REQ resolution: an ID referenced in file A and defined in file B is fine —
+// only flag references that resolve nowhere in the whole batch (real gap, not a file boundary).
+const allDefined = new Set<string>();
+for (const { result } of perFile) {
+  for (const inv of result.definedInvs) allDefined.add(inv);
+}
+
+for (const { file, result } of perFile) {
+  const diagnostics = [...result.diagnostics];
+  for (const inv of result.referencedInvs) {
+    if (result.definedInvs.has(inv)) continue; // resolved in the same file already
+    if (allDefined.has(inv)) continue; // resolved elsewhere in this batch — not a diagnostic at all
+    // Stays a warning, not an error: this run may only have seen a partial file set (e.g. the
+    // single-file /spec-draft workflow), so "not found here" isn't proof it's dangling everywhere.
+    diagnostics.push({
+      level: "warn",
+      file,
+      line: 1,
+      message: `${inv} referenced but not defined in any file passed to this run (cross-file reference, or truly dangling — run against the full spec tree to tell which)`,
+    });
+  }
+
   if (diagnostics.length === 0) {
     console.log(`✓ ${basename(file)} — no issues`);
     continue;
