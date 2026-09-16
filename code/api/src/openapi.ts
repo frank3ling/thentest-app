@@ -7,6 +7,7 @@ import "./routes/protocol.js";
 import "./routes/auth.js";
 import "./routes/admin.js";
 import "./routes/prompts.js";
+import "./routes/license.js";
 
 export function getOpenApiDocument() {
   const generator = new OpenApiGeneratorV3(registry.definitions);
