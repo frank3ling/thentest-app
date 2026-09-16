@@ -1,5 +1,6 @@
 <script lang="ts">
   import { login, getSessionExpiredHint, clearSessionExpiredHint } from '../lib/auth.svelte'
+  import { navigate } from '../lib/router.svelte'
   import PasswordInput from './PasswordInput.svelte'
 
   let email = $state('')
@@ -33,6 +34,11 @@
 
     try {
       await login(email, password)
+      // currentPath can still be '/login' (e.g. reached via a direct link,
+      // not the '/' default) — the authenticated layout has no route
+      // handling for 'login' itself, so without this the user would land
+      // on the generic "Coming soon." fallback (F-FE-059).
+      navigate('/dashboard')
     } catch (err: any) {
       if (err.status === 423 && err.retryAfter) {
         retrySeconds = err.retryAfter

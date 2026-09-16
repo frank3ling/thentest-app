@@ -38,6 +38,11 @@ test.describe('Invite & Registration Flow', () => {
     const inviteUrl = await inviteInput.inputValue()
     expect(inviteUrl).toContain('/invite/')
 
+    // Close the invite-copy modal before navigating away — otherwise its
+    // backdrop stays on top of the page and blocks the next click (F-FE-059).
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.modal-backdrop')).not.toBeVisible()
+
     // Redeem the invite as the new user.
     await logout(page)
     await page.goto(new URL(inviteUrl).pathname)
@@ -45,6 +50,11 @@ test.describe('Invite & Registration Flow', () => {
     await page.fill('#password', password)
     await page.fill('#confirm', password)
     await page.click('button[type="submit"]')
+
+    // Redeeming shows a success message with a manual link to /login — it
+    // does not auto-redirect.
+    await expect(page.getByText('Password set successfully.')).toBeVisible()
+    await page.getByRole('link', { name: 'Sign in now →' }).click()
 
     // After redeeming, the new user can log in with the chosen password.
     await expect(page.locator('#email')).toBeVisible({ timeout: 10_000 })

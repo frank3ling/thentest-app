@@ -31,6 +31,7 @@ test.describe('Admin Token Flow', () => {
 
     // Close the modal and confirm the token is listed by name.
     await page.keyboard.press('Escape')
+    await expect(page.locator('.modal-backdrop')).not.toBeVisible()
     await expect(page.locator('table', { hasText: name })).toBeVisible()
   })
 
@@ -41,14 +42,23 @@ test.describe('Admin Token Flow', () => {
     await page.goto('/settings/tokens')
     await page.fill('input[aria-label="Token name"]', name)
     await page.click('button:has-text("Create token")')
+
+    // Wait for the copy-secret modal to actually mount before closing it —
+    // otherwise Escape can fire before its keydown listener attaches and the
+    // modal silently stays open, blocking every later click (F-FE-059).
+    await expect(page.locator('#copy-modal-input')).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(page.locator('.modal-backdrop')).not.toBeVisible()
 
     const row = page.locator('tr', { hasText: name })
     await row.getByRole('button', { name: 'Delete' }).click() // revoke trigger
     // Confirm in the dialog (danger button label is the default "Confirm").
     await page.getByRole('button', { name: 'Confirm' }).click()
 
-    // The row remains visible but marked revoked (strikethrough/greyed per REQ-UI-060).
+    // Revoked tokens are hidden by default (SettingsTokens.svelte filters them
+    // out unless "Show inactive keys" is checked) — surface it, then the row
+    // is visible but marked revoked (strikethrough/greyed per REQ-UI-060).
+    await page.getByRole('checkbox', { name: 'Show inactive keys' }).check()
     await expect(page.locator('tr.revoked', { hasText: name })).toBeVisible()
   })
 })

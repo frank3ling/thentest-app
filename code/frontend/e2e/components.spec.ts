@@ -78,7 +78,10 @@ test.describe('UI Component Library (Storybook Light)', () => {
   test('should handle Modal open, close, escape-key, and focus-trap', async ({ page }) => {
     const openBtn = page.locator('#open-modal-btn')
     const modalBackdrop = page.locator('.modal-backdrop')
-    const modalTitle = page.locator('#modal-title')
+    // The title's id is generated per-instance (`modal-title-${crypto.randomUUID()}`,
+    // F-FE-050 — so two simultaneously mounted dialogs never collide on
+    // aria-labelledby), so it can't be selected by a static id.
+    const modalTitle = page.getByRole('heading', { name: 'Visual Test Modal' })
     const cancelBtn = page.locator('#modal-cancel-btn')
 
     // Initial: closed
@@ -87,7 +90,7 @@ test.describe('UI Component Library (Storybook Light)', () => {
     // Open
     await openBtn.click()
     await expect(modalBackdrop).toBeVisible()
-    await expect(modalTitle).toHaveText('Visual Test Modal')
+    await expect(modalTitle).toBeVisible()
 
     // Verify focus is trapped inside modal (first input should be focused)
     const firstInput = page.locator('input[placeholder="Fokus-Eingabefeld 1"]')
