@@ -15,7 +15,7 @@ export const authService = {
     const user = await userRepository.findByEmail(email);
 
     if (!user) {
-      // Constant-time: run argon2 verify against dummy hash to prevent timing enumeration (INV-AUTH-010)
+      // Constant-time: run argon2 verify against dummy hash to prevent timing enumeration (INV-AUTH-012)
       await argon2.verify(DUMMY_HASH, password).catch(() => {});
       throw new AppError("Invalid credentials", 401);
     }
