@@ -5,8 +5,9 @@
 
   // Free-tier build identity shown in the About modal (F-FE-042, licensing.md).
   const APP_VERSION = 'v1.0.0-free'
-  const ISSUES_URL = 'https://github.com/frank3ling/thentest/issues'
-  const DISCUSSIONS_URL = 'https://github.com/frank3ling/thentest/discussions'
+  // Single repo link (was two separate, both pointing at the wrong repo name —
+  // "thentest" instead of "thentest-app", a 404 for real users).
+  const REPO_URL = 'https://github.com/frank3ling/thentest-app'
 
   let open = $state(false)
   let aboutOpen = $state(false)
@@ -95,22 +96,14 @@
           <span>Settings</span>
         </a>
         {#if import.meta.env.DEV}
-          <a href="/playground" onclick={(e) => { e.preventDefault(); navigate('/playground'); close() }}>
-            <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-            <span>Playground</span>
-          </a>
           <a href="/api/v1/openapi.json" target="_blank" rel="noreferrer" onclick={close}>
             <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
             <span>OpenAPI Spec</span>
           </a>
         {/if}
-        <a href={ISSUES_URL} target="_blank" rel="noreferrer" onclick={close}>
-          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          <span>Report an issue</span>
-        </a>
-        <a href={DISCUSSIONS_URL} target="_blank" rel="noreferrer" onclick={close}>
-          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>Discussions</span>
+        <a href={REPO_URL} target="_blank" rel="noreferrer" onclick={close}>
+          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+          <span>GitHub</span>
         </a>
         <button onclick={openAbout}>
           <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
@@ -131,8 +124,7 @@
     <p class="muted">Invariant-based test management. Built by Frank Dreiling.</p>
     <p class="muted">Licensed under FSL-1.1-Apache-2.0 (converts to Apache 2.0 two years after each release).</p>
     <div class="about-links">
-      <a href={ISSUES_URL} target="_blank" rel="noreferrer">Report an issue</a>
-      <a href={DISCUSSIONS_URL} target="_blank" rel="noreferrer">Discussions</a>
+      <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
     </div>
   </div>
 </Modal>
