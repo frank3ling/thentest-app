@@ -106,4 +106,20 @@ describe("MCP AI-edit guardrails (F-API-135)", () => {
     expect(res.isError).toBe(true);
     expect((res.content[0] as any).text.toLowerCase()).toContain("archived");
   });
+
+  // INV-MCP-004, F-API-149 — a status field must be explicitly rejected, not silently
+  // dropped: an agent that never gets told why its status change had no effect can't
+  // learn that status transitions require a human session.
+  it("explicitly rejects a status field with a human-session error (INV-MCP-004)", async () => {
+    const inv = await createInvariant(client, "Status-guarded invariant");
+    const res: any = await client.callTool({
+      name: "update_invariant",
+      arguments: { id: inv.id, status: "archived" },
+    });
+    expect(res.isError).toBe(true);
+    expect((res.content[0] as any).text.toLowerCase()).toContain("human session");
+
+    const fresh = await db.select().from(invariants).where(eq(invariants.id, inv.id));
+    expect(fresh[0].status).toBe("pending");
+  });
 });

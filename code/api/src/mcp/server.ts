@@ -176,9 +176,26 @@ export function createMcpServer(tokenId?: string): McpServer {
         .record(z.string())
         .optional()
         .describe("Key-value labels (replaces all existing labels)"),
+      // Accepted here only so it reaches the handler and can be explicitly rejected
+      // (INV-MCP-004, F-API-149) — status transitions require a human session (D3).
+      // Without this in the schema, an agent-supplied status would be silently
+      // stripped by MCP param validation and the update would proceed as if the
+      // field had never been sent, with no error telling the agent why.
+      status: z.any().optional().describe("Not settable via MCP — status transitions require a human session"),
     },
     async (params) => {
-      const { id, labels, ...fields } = params;
+      const { id, labels, status, ...fields } = params;
+      if (status !== undefined) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: "Status transitions require a human session (D3) and cannot be performed via MCP.",
+            },
+          ],
+          isError: true,
+        };
+      }
       try {
         const updated = await invariantService.updateInvariant(id, fields, labels, mcpAuth);
         return {
