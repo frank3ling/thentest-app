@@ -48,6 +48,7 @@ interface LintResult {
   diagnostics: Diagnostic[];
   definedInvs: Set<string>;
   referencedInvs: Set<string>;
+  defLocations: Map<string, number[]>;
 }
 
 function lintFile(filePath: string): LintResult {
@@ -60,6 +61,7 @@ function lintFile(filePath: string): LintResult {
 
   const definedInvs = new Set<string>();
   const referencedInvs = new Set<string>();
+  const defLocations = new Map<string, number[]>();
   const requirements: Requirement[] = [];
 
   let currentReq: Requirement | null = null;
@@ -73,6 +75,9 @@ function lintFile(filePath: string): LintResult {
     const invDef = line.match(INV_DEF_PATTERN);
     if (invDef) {
       definedInvs.add(invDef[1]);
+      const locs = defLocations.get(invDef[1]) ?? [];
+      locs.push(lineNum);
+      defLocations.set(invDef[1], locs);
     }
 
     // Collect INV references in scenarios
@@ -208,7 +213,7 @@ function lintFile(filePath: string): LintResult {
   // Cross-file resolution (across all files passed in this invocation) happens in main().
   // Here we only flag same-file references that stay unresolved after that pass.
 
-  return { diagnostics, definedInvs, referencedInvs };
+  return { diagnostics, definedInvs, referencedInvs, defLocations };
 }
 
 // --- Main ---
@@ -233,8 +238,38 @@ for (const { result } of perFile) {
   for (const inv of result.definedInvs) allDefined.add(inv);
 }
 
+// ID-uniqueness across the whole batch: the same ID assigned to two unrelated invariants
+// (in the same file or across files) is a real collision, not a file-boundary artifact — this
+// is the one check that only makes sense with the full spec tree passed in one invocation, since
+// a partial batch could never rule a collision in or out anyway.
+const globalDefSites = new Map<string, Array<{ file: string; line: number }>>();
+for (const { file, result } of perFile) {
+  for (const [id, lines] of result.defLocations) {
+    const sites = globalDefSites.get(id) ?? [];
+    for (const line of lines) sites.push({ file, line });
+    globalDefSites.set(id, sites);
+  }
+}
+const collidingIds = new Map(
+  [...globalDefSites.entries()].filter(([, sites]) => sites.length > 1),
+);
+
 for (const { file, result } of perFile) {
   const diagnostics = [...result.diagnostics];
+  for (const [id, sites] of collidingIds) {
+    const ownSites = sites.filter((s) => s.file === file);
+    if (ownSites.length === 0) continue;
+    const others = sites.filter((s) => s.file !== file || s.line !== ownSites[0].line);
+    const otherDesc = others.map((s) => `${s.file}:${s.line}`).join(", ");
+    for (const site of ownSites) {
+      diagnostics.push({
+        level: "error",
+        file,
+        line: site.line,
+        message: `${id} is also defined at ${otherDesc || "another location"} — an ID must map to exactly one invariant`,
+      });
+    }
+  }
   for (const inv of result.referencedInvs) {
     if (result.definedInvs.has(inv)) continue; // resolved in the same file already
     if (allDefined.has(inv)) continue; // resolved elsewhere in this batch — not a diagnostic at all
