@@ -17,7 +17,7 @@ export async function setup() {
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
     await pool.query(
       "TRUNCATE invariants, invariant_labels, protocol_entries, protocol_labels, " +
-        "system_logs, users, invites, system_tokens, password_resets RESTART IDENTITY CASCADE",
+        "users, invites, system_tokens, password_resets RESTART IDENTITY CASCADE",
     );
     await pool.end();
     return;
