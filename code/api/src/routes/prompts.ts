@@ -56,8 +56,7 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/prompts/{name}",
   summary: "Fetch a named prompt template",
-  description:
-    "Returns the markdown body of a predefined prompt template used by MCP clients.",
+  description: "Returns the markdown body of a predefined prompt template used by MCP clients.",
   security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
   request: { params: z.object({ name: z.string() }) },
   responses: {

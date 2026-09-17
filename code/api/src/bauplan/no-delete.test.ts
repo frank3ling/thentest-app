@@ -41,15 +41,16 @@ const ALLOWED_DELETES: AllowedDelete[] = [
 
 describe("Bauplan: kein DELETE-Handler außer Ausnahmeliste (INV-TEST-003, INV-TEST-001)", () => {
   const registeredDeletePaths = Array.from(
-    new Set(
-      app.routes.filter((r) => r.method === "DELETE").map((r) => r.path),
-    ),
+    new Set(app.routes.filter((r) => r.method === "DELETE").map((r) => r.path)),
   );
 
   it("jeder registrierte DELETE-Pfad steht auf der Ausnahmeliste", () => {
     const allowedPaths = new Set(ALLOWED_DELETES.map((a) => a.path));
     const unlisted = registeredDeletePaths.filter((p) => !allowedPaths.has(p));
-    expect(unlisted, `Neue DELETE-Handler ohne Eintrag in ALLOWED_DELETES: ${unlisted.join(", ")}`).toEqual([]);
+    expect(
+      unlisted,
+      `Neue DELETE-Handler ohne Eintrag in ALLOWED_DELETES: ${unlisted.join(", ")}`,
+    ).toEqual([]);
   });
 
   it("jeder Ausnahmelisten-Eintrag hat einen passenden DELETE-Handler (keine toten Einträge)", () => {

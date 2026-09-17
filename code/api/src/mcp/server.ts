@@ -181,7 +181,10 @@ export function createMcpServer(tokenId?: string): McpServer {
       // Without this in the schema, an agent-supplied status would be silently
       // stripped by MCP param validation and the update would proceed as if the
       // field had never been sent, with no error telling the agent why.
-      status: z.any().optional().describe("Not settable via MCP — status transitions require a human session"),
+      status: z
+        .any()
+        .optional()
+        .describe("Not settable via MCP — status transitions require a human session"),
     },
     async (params) => {
       const { id, labels, status, ...fields } = params;

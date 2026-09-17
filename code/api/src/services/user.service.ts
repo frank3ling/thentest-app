@@ -129,7 +129,11 @@ export const userService = {
         },
         tx,
       );
-      await events.emit("token:rotated", { tx, auth, record: { id: existing.id, name: existing.name } });
+      await events.emit("token:rotated", {
+        tx,
+        auth,
+        record: { id: existing.id, name: existing.name },
+      });
     });
 
     return { id: existing.id, name: existing.name, token: newTokenValue, previousExpiresAt };

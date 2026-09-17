@@ -36,6 +36,9 @@ describe("Bauplan: immutable Felder nicht im Update-Payload (INV-TEST-005)", () 
     const keys = topLevelKeys(block);
     const checked = IMMUTABLE.filter((f) => f !== "id"); // id ist der MCP-Identifier-Parameter
     const leaked = checked.filter((f) => keys.includes(f));
-    expect(leaked, `update_invariant-Schema enthält immutable Feld(er): ${leaked.join(", ")}`).toEqual([]);
+    expect(
+      leaked,
+      `update_invariant-Schema enthält immutable Feld(er): ${leaked.join(", ")}`,
+    ).toEqual([]);
   });
 });

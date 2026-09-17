@@ -86,9 +86,12 @@ describe("Search escaping & audit diff", () => {
     });
 
     const captured: string[][] = [];
-    events.on("invariant:updated", (data: { record?: { id?: string; fieldsChanged?: string[] } }) => {
-      if (data.record?.id === id) captured.push(data.record.fieldsChanged ?? []);
-    });
+    events.on(
+      "invariant:updated",
+      (data: { record?: { id?: string; fieldsChanged?: string[] } }) => {
+        if (data.record?.id === id) captured.push(data.record.fieldsChanged ?? []);
+      },
+    );
 
     const res = await app.request(`/api/v1/invariants/${id}`, {
       method: "PATCH",

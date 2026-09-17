@@ -58,10 +58,14 @@ describe("Filter effect & validation edges", () => {
   beforeAll(login);
 
   it("severity filter returns only matching invariants (F-API-139)", async () => {
-    const critical = ((await (await create({ title: "crit", severity: "critical" })).json()) as { id: string }).id;
+    const critical = (
+      (await (await create({ title: "crit", severity: "critical" })).json()) as { id: string }
+    ).id;
     await create({ title: "low one", severity: "low" });
 
-    const res = await app.request("/api/v1/invariants?severity=critical&limit=200", { headers: headers() });
+    const res = await app.request("/api/v1/invariants?severity=critical&limit=200", {
+      headers: headers(),
+    });
     const data = ((await res.json()) as { data: Array<{ id: string; severity: string }> }).data;
 
     expect(data.length).toBeGreaterThan(0);

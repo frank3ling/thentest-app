@@ -17,9 +17,7 @@ export function getJwtSecret(): Uint8Array {
       // Reject a weak secret in production rather than signing sessions with it
       // (F-API-105). 32 chars ≈ the 256-bit strength HS256 assumes.
       if (isProduction && envSecret.length < 32) {
-        throw new Error(
-          "JWT_SECRET is too short: production requires at least 32 characters.",
-        );
+        throw new Error("JWT_SECRET is too short: production requires at least 32 characters.");
       }
       jwtSecret = new TextEncoder().encode(envSecret);
     } else if (isProduction) {

@@ -83,7 +83,12 @@ describe("Source marking & token expiry", () => {
 
   it("rejects a genuinely expired session token (F-API-136)", async () => {
     const secret = getJwtSecret();
-    const expired = await new SignJWT({ sub: adminId, role: "admin", type: "session", sessionVersion: 0 })
+    const expired = await new SignJWT({
+      sub: adminId,
+      role: "admin",
+      type: "session",
+      sessionVersion: 0,
+    })
       .setProtectedHeader({ alg: "HS256" })
       .setIssuedAt(Math.floor(Date.now() / 1000) - 60 * 60 * 24 * 8)
       .setExpirationTime(Math.floor(Date.now() / 1000) - 60) // expired 60s ago
