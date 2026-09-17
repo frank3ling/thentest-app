@@ -152,6 +152,153 @@ describe("Admin & Auth Flows", () => {
         .then((r) => r[0]);
       expect(row?.tokenHash).toBe(expectedHash);
     });
+
+    // PR-104: rotation with grace period.
+    describe("Rotation", () => {
+      it("rotates a token, returning a new value and a grace-period expiry", async () => {
+        const createRes = await app.request("/api/v1/admin/tokens", {
+          method: "POST",
+          headers: h(adminCookie),
+          body: JSON.stringify({ name: "to-rotate" }),
+        });
+        const { id, token: oldToken } = (await createRes.json()) as { id: string; token: string };
+
+        const rotateRes = await app.request(`/api/v1/admin/tokens/${id}/rotate`, {
+          method: "POST",
+          headers: h(adminCookie),
+        });
+        expect(rotateRes.status).toBe(201);
+        const { token: newToken, previousExpiresAt } = (await rotateRes.json()) as {
+          token: string;
+          previousExpiresAt: string;
+        };
+        expect(newToken).toHaveLength(64);
+        expect(newToken).not.toBe(oldToken);
+        expect(new Date(previousExpiresAt).getTime()).toBeGreaterThan(Date.now());
+      });
+
+      it("both old and new secrets authenticate during the grace period (INV-AUTH-014)", async () => {
+        const createRes = await app.request("/api/v1/admin/tokens", {
+          method: "POST",
+          headers: h(adminCookie),
+          body: JSON.stringify({ name: "grace-period-both-valid" }),
+        });
+        const { id, token: oldToken } = (await createRes.json()) as { id: string; token: string };
+
+        const rotateRes = await app.request(`/api/v1/admin/tokens/${id}/rotate`, {
+          method: "POST",
+          headers: h(adminCookie),
+        });
+        const { token: newToken } = (await rotateRes.json()) as { token: string };
+
+        const oldAuthRes = await app.request("/api/v1/invariants", {
+          headers: { Authorization: `Bearer ${oldToken}` },
+        });
+        const newAuthRes = await app.request("/api/v1/invariants", {
+          headers: { Authorization: `Bearer ${newToken}` },
+        });
+        expect(oldAuthRes.status).toBe(200);
+        expect(newAuthRes.status).toBe(200);
+      });
+
+      it("old secret stops authenticating after the grace period ends (INV-AUTH-015)", async () => {
+        const createRes = await app.request("/api/v1/admin/tokens", {
+          method: "POST",
+          headers: h(adminCookie),
+          body: JSON.stringify({ name: "grace-period-expired" }),
+        });
+        const { id, token: oldToken } = (await createRes.json()) as { id: string; token: string };
+
+        await app.request(`/api/v1/admin/tokens/${id}/rotate`, {
+          method: "POST",
+          headers: h(adminCookie),
+        });
+
+        // Simulate the grace period already having ended.
+        await db
+          .update(systemTokens)
+          .set({ previousExpiresAt: new Date(Date.now() - 1000).toISOString() })
+          .where(eq(systemTokens.id, id));
+
+        const oldAuthRes = await app.request("/api/v1/invariants", {
+          headers: { Authorization: `Bearer ${oldToken}` },
+        });
+        expect(oldAuthRes.status).toBe(401);
+      });
+
+      it("records lastUsedAt on successful bearer authentication", async () => {
+        const createRes = await app.request("/api/v1/admin/tokens", {
+          method: "POST",
+          headers: h(adminCookie),
+          body: JSON.stringify({ name: "last-used-tracking" }),
+        });
+        const { id, token } = (await createRes.json()) as { id: string; token: string };
+
+        await app.request("/api/v1/invariants", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const row = await db
+          .select({ lastUsedAt: systemTokens.lastUsedAt })
+          .from(systemTokens)
+          .where(eq(systemTokens.id, id))
+          .then((r) => r[0]);
+        expect(row?.lastUsedAt).not.toBeNull();
+      });
+
+      it("returns 404 for rotating a non-existent token", async () => {
+        const res = await app.request("/api/v1/admin/tokens/nonexistent/rotate", {
+          method: "POST",
+          headers: h(adminCookie),
+        });
+        expect(res.status).toBe(404);
+      });
+
+      it("returns 409 for rotating a revoked token", async () => {
+        const createRes = await app.request("/api/v1/admin/tokens", {
+          method: "POST",
+          headers: h(adminCookie),
+          body: JSON.stringify({ name: "revoked-then-rotate" }),
+        });
+        const { id } = (await createRes.json()) as { id: string };
+
+        await app.request(`/api/v1/admin/tokens/${id}`, {
+          method: "DELETE",
+          headers: h(adminCookie),
+        });
+
+        const rotateRes = await app.request(`/api/v1/admin/tokens/${id}/rotate`, {
+          method: "POST",
+          headers: h(adminCookie),
+        });
+        expect(rotateRes.status).toBe(409);
+      });
+
+      it("a second rotation drops the earlier previous secret (only two valid at once)", async () => {
+        const createRes = await app.request("/api/v1/admin/tokens", {
+          method: "POST",
+          headers: h(adminCookie),
+          body: JSON.stringify({ name: "double-rotate" }),
+        });
+        const { id, token: original } = (await createRes.json()) as { id: string; token: string };
+
+        await app.request(`/api/v1/admin/tokens/${id}/rotate`, {
+          method: "POST",
+          headers: h(adminCookie),
+        });
+        // Rotating again while `original` is still in its grace period should invalidate it —
+        // only the most recent "previous" secret stays valid (INV-AUTH-014: at most two).
+        await app.request(`/api/v1/admin/tokens/${id}/rotate`, {
+          method: "POST",
+          headers: h(adminCookie),
+        });
+
+        const originalAuthRes = await app.request("/api/v1/invariants", {
+          headers: { Authorization: `Bearer ${original}` },
+        });
+        expect(originalAuthRes.status).toBe(401);
+      });
+    });
   });
 
   // --- User Management ---

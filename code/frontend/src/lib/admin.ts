@@ -22,6 +22,9 @@ export type SystemToken = {
   expiresAt: string | null
   revokedAt?: string | null
   createdAt: string
+  lastUsedAt?: string | null
+  previousTokenSuffix?: string | null
+  previousExpiresAt?: string | null
 }
 
 export type InviteResult = {
@@ -36,6 +39,13 @@ export type TokenCreateResult = {
   name: string
   token: string
   expiresAt: string | null
+}
+
+export type TokenRotateResult = {
+  id: string
+  name: string
+  token: string
+  previousExpiresAt: string
 }
 
 export type ResetResult = {
@@ -99,5 +109,11 @@ export function createToken(name: string, expiresIn?: number): Promise<TokenCrea
 export function revokeToken(id: string): Promise<void> {
   return api('/api/v1/admin/tokens/' + encodeURIComponent(id), {
     method: 'DELETE',
+  })
+}
+
+export function rotateToken(id: string): Promise<TokenRotateResult> {
+  return api<TokenRotateResult>('/api/v1/admin/tokens/' + encodeURIComponent(id) + '/rotate', {
+    method: 'POST',
   })
 }

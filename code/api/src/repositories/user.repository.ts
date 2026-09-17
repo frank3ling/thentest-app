@@ -144,6 +144,9 @@ export const userRepository = {
         expiresAt: systemTokens.expiresAt,
         revokedAt: systemTokens.revokedAt,
         createdAt: systemTokens.createdAt,
+        lastUsedAt: systemTokens.lastUsedAt,
+        previousTokenSuffix: systemTokens.previousTokenSuffix,
+        previousExpiresAt: systemTokens.previousExpiresAt,
       })
       .from(systemTokens)
       .orderBy(desc(systemTokens.createdAt));
@@ -155,6 +158,28 @@ export const userRepository = {
 
   async revokeSystemToken(id: string, revokedAt: string, tx: TxClient = db) {
     await tx.update(systemTokens).set({ revokedAt }).where(eq(systemTokens.id, id));
+  },
+
+  // PR-104 (INV-AUTH-014/015): moves the current secret into the previous* slot (valid until
+  // previousExpiresAt) and installs the new one as the current secret. Only one grace-period
+  // slot ever exists — rotating again while already in a grace period drops whatever was in
+  // "previous" before, so at most two secrets are ever valid at once.
+  async rotateSystemToken(
+    id: string,
+    values: {
+      tokenHash: string;
+      tokenSuffix: string;
+      previousTokenHash: string;
+      previousTokenSuffix: string;
+      previousExpiresAt: string;
+    },
+    tx: TxClient = db,
+  ) {
+    await tx.update(systemTokens).set(values).where(eq(systemTokens.id, id));
+  },
+
+  async touchSystemTokenLastUsedAt(id: string, lastUsedAt: string, tx: TxClient = db) {
+    await tx.update(systemTokens).set({ lastUsedAt }).where(eq(systemTokens.id, id));
   },
 
   async anonymizeSystemTokensCreatedBy(userId: string, tx: TxClient = db) {
@@ -171,6 +196,18 @@ export const userRepository = {
   async findSystemTokenByHash(tokenHash: string, tx: TxClient = db) {
     return (
       await tx.select().from(systemTokens).where(eq(systemTokens.tokenHash, tokenHash)).limit(1)
+    )[0];
+  },
+
+  // PR-104: the grace-period lookup — a token being verified might be the *previous* secret
+  // of a rotated identity, not its current one.
+  async findSystemTokenByPreviousHash(tokenHash: string, tx: TxClient = db) {
+    return (
+      await tx
+        .select()
+        .from(systemTokens)
+        .where(eq(systemTokens.previousTokenHash, tokenHash))
+        .limit(1)
     )[0];
   },
 

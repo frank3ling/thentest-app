@@ -6,10 +6,25 @@ import { AppError } from "../errors.js";
  * Verifies a bearer system token against database records, checking expiry, revocation,
  * and whether the creator account has been locked.
  * Throws AppError 401 if invalid.
+ *
+ * PR-104 (INV-AUTH-014/015): a token that doesn't match the current hash might still be
+ * valid as the *previous* secret of a rotated identity, until its own grace-period expiry.
  */
 export async function verifySystemToken(tokenValue: string): Promise<{ id: string; name: string }> {
   const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
-  const token = await userRepository.findSystemTokenByHash(tokenHash);
+  let token = await userRepository.findSystemTokenByHash(tokenHash);
+  let matchedPrevious = false;
+
+  if (!token) {
+    token = await userRepository.findSystemTokenByPreviousHash(tokenHash);
+    if (token) {
+      if (!token.previousExpiresAt || new Date(token.previousExpiresAt) < new Date()) {
+        // Grace period over — the old secret no longer authenticates (INV-AUTH-015).
+        throw new AppError("Invalid token", 401);
+      }
+      matchedPrevious = true;
+    }
+  }
 
   if (!token) {
     throw new AppError("Invalid token", 401);
@@ -19,7 +34,7 @@ export async function verifySystemToken(tokenValue: string): Promise<{ id: strin
     throw new AppError("Invalid token", 401); // Mask revoked as invalid to prevent enumeration
   }
 
-  if (token.expiresAt && new Date(token.expiresAt) < new Date()) {
+  if (!matchedPrevious && token.expiresAt && new Date(token.expiresAt) < new Date()) {
     throw new AppError("Token expired", 401);
   }
 
@@ -29,6 +44,8 @@ export async function verifySystemToken(tokenValue: string): Promise<{ id: strin
       throw new AppError("Token creator is locked", 401);
     }
   }
+
+  await userRepository.touchSystemTokenLastUsedAt(token.id, new Date().toISOString());
 
   return { id: token.id, name: token.name };
 }

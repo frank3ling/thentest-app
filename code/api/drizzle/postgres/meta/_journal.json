@@ -15,6 +15,34 @@
       "when": 1782335508206,
       "tag": "0001_add-session-version",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1789563050000,
+      "tag": "0002_add-reference-url",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1789563060000,
+      "tag": "0003_add-protocol-summary-attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1789563070000,
+      "tag": "0004_add-protocol-labels",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1789563080000,
+      "tag": "0005_add-token-rotation",
+      "breakpoints": true
     }
   ]
 }

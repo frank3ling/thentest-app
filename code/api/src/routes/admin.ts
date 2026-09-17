@@ -71,6 +71,18 @@ app.delete("/tokens/:id", async (c) => {
   }
 });
 
+// POST /api/v1/admin/tokens/:id/rotate
+app.post("/tokens/:id/rotate", async (c) => {
+  const id = c.req.param("id");
+  const auth = c.get("auth");
+  try {
+    const result = await userService.rotateToken(id, auth);
+    return c.json(result, 201);
+  } catch (e: any) {
+    return handleRouteError(c, e, "Failed to rotate token");
+  }
+});
+
 // GET /api/v1/admin/users
 app.get("/users", async (c) => {
   const allUsers = await userService.listUsers();
@@ -222,6 +234,9 @@ registry.registerPath({
               expiresAt: z.string().nullable(),
               revokedAt: z.string().nullable(),
               createdAt: z.string().datetime(),
+              lastUsedAt: z.string().nullable(),
+              previousTokenSuffix: z.string().nullable(),
+              previousExpiresAt: z.string().nullable(),
             }),
           ),
         },
@@ -243,6 +258,37 @@ registry.registerPath({
     },
     404: {
       description: "Token not found",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+  },
+});
+
+registry.registerPath({
+  method: "post",
+  path: "/api/v1/admin/tokens/{id}/rotate",
+  summary: "Rotate system token (new secret, grace period for the old one)",
+  security: [{ [cookieAuth.name]: [] }],
+  request: { params: z.object({ id: z.string() }) },
+  responses: {
+    201: {
+      description: "Token rotated (new value shown once)",
+      content: {
+        "application/json": {
+          schema: z.object({
+            id: z.string(),
+            name: z.string(),
+            token: z.string(),
+            previousExpiresAt: z.string().datetime(),
+          }),
+        },
+      },
+    },
+    404: {
+      description: "Token not found",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+    409: {
+      description: "Token is revoked and cannot be rotated",
       content: { "application/json": { schema: ErrorResponse } },
     },
   },

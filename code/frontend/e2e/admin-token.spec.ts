@@ -61,4 +61,32 @@ test.describe('Admin Token Flow', () => {
     await page.getByRole('checkbox', { name: 'Show inactive keys' }).check()
     await expect(page.locator('tr.revoked', { hasText: name })).toBeVisible()
   })
+
+  test('rotates a token and shows the grace-period hint (PR-104)', async ({ page }) => {
+    const name = `rotate-me-${Date.now()}`
+
+    await loginAsAdmin(page)
+    await page.goto('/settings/tokens')
+    await page.fill('input[aria-label="Token name"]', name)
+    await page.click('button:has-text("Create token")')
+
+    await expect(page.locator('#copy-modal-input')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.modal-backdrop')).not.toBeVisible()
+
+    const row = page.locator('tr', { hasText: name })
+    await row.getByRole('button', { name: 'Rotate' }).click()
+
+    // A new secret is shown, distinct from a plain create — reuses the same
+    // CopyTextModal one-time-reveal pattern.
+    await expect(page.getByText('System token rotated')).toBeVisible()
+    const newSecret = await page.locator('#copy-modal-input').inputValue()
+    expect(newSecret.length).toBeGreaterThan(20)
+
+    await page.keyboard.press('Escape')
+    await expect(page.locator('.modal-backdrop')).not.toBeVisible()
+
+    // The row now shows a grace-period hint naming when the old secret expires.
+    await expect(row.getByText('Previous key valid until')).toBeVisible()
+  })
 })

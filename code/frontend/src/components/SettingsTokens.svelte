@@ -3,6 +3,7 @@
     fetchTokens,
     createToken,
     revokeToken,
+    rotateToken,
     type SystemToken,
   } from '../lib/admin'
   import Panel from './common/Panel.svelte'
@@ -35,7 +36,10 @@
     activeKeysTitle: 'Active API keys',
     showInactive: 'Show inactive keys',
     deleteKey: 'Delete',
+    rotateKey: 'Rotate',
     revokedLabel: 'Revoked',
+    rotateModalTitle: 'System token rotated',
+    rotateModalWarning: 'This is the new token value, shown only once. Copy it now — the old value keeps working until the grace period shown below ends.',
   }
 
   const filteredTokens = $derived(
@@ -50,10 +54,19 @@
 
   let tokenName = $state('')
   let tokenExpires = $state('')
-  let tokenModal = $state<{ token: string } | null>(null)
+  let tokenModal = $state<{ token: string; kind: 'created' | 'rotated'; previousExpiresAt?: string } | null>(null)
 
   let confirmAction = $state<(() => Promise<void>) | null>(null)
   let confirmMessage = $state('')
+  let rotatingId = $state<string | null>(null)
+
+  // PR-104: a token still in its grace period shows a short-lived reminder that the old
+  // secret is about to stop working, since that's the moment someone might need to act.
+  function graceHint(token: SystemToken): string | null {
+    if (!token.previousExpiresAt) return null
+    if (new Date(token.previousExpiresAt) < new Date()) return null
+    return `Previous key valid until ${formatDate(token.previousExpiresAt)}`
+  }
 
   async function loadTokens() {
     error = ''
@@ -77,7 +90,7 @@
     try {
       const expires = tokenExpires ? parseInt(tokenExpires, 10) : undefined
       const result = await createToken(tokenName, expires)
-      tokenModal = { token: result.token }
+      tokenModal = { token: result.token, kind: 'created' }
       tokenName = ''
       tokenExpires = ''
       await loadTokens()
@@ -85,6 +98,21 @@
       error = e.message || 'Failed to create token'
     } finally {
       loading = false
+    }
+  }
+
+  async function handleRotate(token: SystemToken) {
+    if (rotatingId) return
+    error = ''
+    rotatingId = token.id
+    try {
+      const result = await rotateToken(token.id)
+      tokenModal = { token: result.token, kind: 'rotated', previousExpiresAt: result.previousExpiresAt }
+      await loadTokens()
+    } catch (e: any) {
+      error = e.message || 'Failed to rotate token'
+    } finally {
+      rotatingId = null
     }
   }
 
@@ -177,8 +205,10 @@
 
   <CopyTextModal
     isOpen={!!tokenModal}
-    title={t.modalTitle}
-    warningText={t.modalWarning}
+    title={tokenModal?.kind === 'rotated' ? t.rotateModalTitle : t.modalTitle}
+    warningText={tokenModal?.kind === 'rotated'
+      ? `${t.rotateModalWarning} (${tokenModal.previousExpiresAt ? formatDate(tokenModal.previousExpiresAt) : ''})`
+      : t.modalWarning}
     value={tokenModal?.token || ''}
     onclose={() => (tokenModal = null)}
   />
@@ -205,13 +235,19 @@
       <tbody>
         {#each filteredTokens as token}
           <tr class:revoked={!!token.revokedAt}>
-            <td>{token.name}</td>
+            <td>
+              {token.name}
+              {#if !token.revokedAt && graceHint(token)}
+                <div class="grace-hint">{graceHint(token)}</div>
+              {/if}
+            </td>
             <td><code>...{token.tokenSuffix}</code></td>
             <td>{formatDate(token.createdAt)}</td>
             <td>{token.expiresAt ? formatDate(token.expiresAt) : 'Never'}</td>
             <td class="actions">
               {#if !token.revokedAt}
-                <Button size="small" variant="danger" loading={loading} disabled={loading} onclick={() => requestRevoke(token)}>{t.deleteKey}</Button>
+                <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)}>{t.rotateKey}</Button>
+                <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)}>{t.deleteKey}</Button>
               {:else}
                 <StatusBadge status="archived" label={t.revokedLabel} />
               {/if}
@@ -309,6 +345,12 @@
     display: flex;
     gap: var(--space-1);
     align-items: center;
+  }
+
+  .grace-hint {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+    margin-top: 2px;
   }
 
   .revoked td {

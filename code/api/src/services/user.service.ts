@@ -6,6 +6,9 @@ import { db } from "../persistence/db.js";
 import { randomUUID, randomBytes, createHash } from "crypto";
 import { AppError } from "../errors.js";
 
+// PR-104 (Offene Frage 2, entschieden 2026-09-17): fest, nicht pro Rotation konfigurierbar.
+const TOKEN_ROTATION_GRACE_PERIOD_DAYS = 7;
+
 export const userService = {
   listUsers() {
     return userRepository.listUsers();
@@ -96,6 +99,40 @@ export const userService = {
       await userRepository.revokeSystemToken(id, new Date().toISOString(), tx);
       await events.emit("token:revoked", { tx, auth, record: { id: token.id, name: token.name } });
     });
+  },
+
+  async rotateToken(id: string, auth: { userId: string; type: string; source: string }) {
+    const existing = await userRepository.findSystemTokenById(id);
+    if (!existing) {
+      throw new AppError("Token not found", 404);
+    }
+    if (existing.revokedAt) {
+      throw new AppError("Cannot rotate a revoked token", 409);
+    }
+
+    const newTokenValue = randomBytes(32).toString("hex");
+    const newTokenHash = createHash("sha256").update(newTokenValue).digest("hex");
+    const newTokenSuffix = newTokenValue.slice(-6);
+    const previousExpiresAt = new Date(
+      Date.now() + TOKEN_ROTATION_GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000,
+    ).toISOString();
+
+    await db.transaction(async (tx) => {
+      await userRepository.rotateSystemToken(
+        id,
+        {
+          tokenHash: newTokenHash,
+          tokenSuffix: newTokenSuffix,
+          previousTokenHash: existing.tokenHash,
+          previousTokenSuffix: existing.tokenSuffix,
+          previousExpiresAt,
+        },
+        tx,
+      );
+      await events.emit("token:rotated", { tx, auth, record: { id: existing.id, name: existing.name } });
+    });
+
+    return { id: existing.id, name: existing.name, token: newTokenValue, previousExpiresAt };
   },
 
   async createPasswordReset(

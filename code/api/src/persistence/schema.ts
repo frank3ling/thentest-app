@@ -136,6 +136,13 @@ export const systemTokens = sqliteTable("system_tokens", {
   expiresAt: text("expires_at"),
   revokedAt: text("revoked_at"),
   createdAt: text("created_at").notNull(),
+  // Rotation with grace period (PR-104, INV-AUTH-014/015): the previous secret stays valid
+  // until previousExpiresAt, so a rotation never has to be a forced outage for whatever is
+  // still using the old value.
+  previousTokenHash: text("previous_token_hash"),
+  previousTokenSuffix: text("previous_token_suffix"),
+  previousExpiresAt: text("previous_expires_at"),
+  lastUsedAt: text("last_used_at"),
 });
 
 export const passwordResets = sqliteTable("password_resets", {

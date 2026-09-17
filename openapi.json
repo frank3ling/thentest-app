@@ -1652,6 +1652,18 @@
                       "createdAt": {
                         "type": "string",
                         "format": "date-time"
+                      },
+                      "lastUsedAt": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "previousTokenSuffix": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "previousExpiresAt": {
+                        "type": "string",
+                        "nullable": true
                       }
                     },
                     "required": [
@@ -1660,7 +1672,10 @@
                       "createdBy",
                       "expiresAt",
                       "revokedAt",
-                      "createdAt"
+                      "createdAt",
+                      "lastUsedAt",
+                      "previousTokenSuffix",
+                      "previousExpiresAt"
                     ]
                   }
                 }
@@ -1712,6 +1727,79 @@
           },
           "404": {
             "description": "Token not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tokens/{id}/rotate": {
+      "post": {
+        "summary": "Rotate system token (new secret, grace period for the old one)",
+        "security": [
+          {
+            "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Token rotated (new value shown once)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "token": {
+                      "type": "string"
+                    },
+                    "previousExpiresAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "token",
+                    "previousExpiresAt"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Token not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Token is revoked and cannot be rotated",
             "content": {
               "application/json": {
                 "schema": {

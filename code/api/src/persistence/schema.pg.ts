@@ -141,6 +141,10 @@ export const systemTokens = pgTable("system_tokens", {
   expiresAt: text("expires_at"),
   revokedAt: text("revoked_at"),
   createdAt: text("created_at").notNull(),
+  previousTokenHash: text("previous_token_hash"),
+  previousTokenSuffix: text("previous_token_suffix"),
+  previousExpiresAt: text("previous_expires_at"),
+  lastUsedAt: text("last_used_at"),
 });
 
 export const passwordResets = pgTable("password_resets", {
