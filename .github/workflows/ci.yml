@@ -169,24 +169,11 @@ jobs:
       - name: Install Frontend Dependencies
         run: cd code/frontend && npm ci
 
-      - name: Setup SQLite Database
-        run: |
-          cd code/api
-          npm run db:reset
-        env:
-          NODE_ENV: test
-          DATABASE_PATH: ./data/invariants-test.db
-
-      - name: Start Hono API Backend
-        run: |
-          cd code/api
-          DATABASE_PATH=./data/invariants-test.db npm run dev &
-          npx wait-on http://localhost:3000/api/v1/health --timeout 30000
-        env:
-          NODE_ENV: test
-          API_PORT: 3000
-          DATABASE_PATH: ./data/invariants-test.db
-          JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars
+      # No manual DB setup or server start here — playwright.config.ts's own
+      # webServer block starts both the API (via `npm run e2e:serve`, which
+      # resets/migrates/seeds its own e2e.db) and the frontend dev server
+      # (F-API-132). A second, differently-configured server here would be
+      # redundant at best and conflict with Playwright's own at worst.
 
       - name: Install Playwright Browsers & Deps
         run: |
@@ -223,7 +210,6 @@ jobs:
           cd code/api
           npm run db:reset
         env:
-          NODE_ENV: test
           DATABASE_PATH: ./data/invariants-test.db
 
       - name: Start Hono API Backend
@@ -232,7 +218,6 @@ jobs:
           DATABASE_PATH=./data/invariants-test.db npm run dev &
           npx wait-on http://localhost:3000/api/v1/health --timeout 30000
         env:
-          NODE_ENV: test
           API_PORT: 3000
           DATABASE_PATH: ./data/invariants-test.db
           JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars
