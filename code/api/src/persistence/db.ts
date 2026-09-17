@@ -28,6 +28,13 @@ let pingImpl: () => Promise<void>;
 function createDb() {
   if (process.env.DATABASE_URL) {
     const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    // node-postgres emits "error" on the pool when an idle client loses its
+    // backend connection (e.g. the server is stopped/restarted). Without a
+    // listener, Node treats that as an uncaught exception and crashes the
+    // process even though no in-flight query was affected.
+    pool.on("error", (err) => {
+      console.error("[db] Postgres pool error (idle client lost connection):", err.message);
+    });
     pingImpl = async () => {
       await pool.query("SELECT 1");
     };
