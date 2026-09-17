@@ -105,10 +105,11 @@ jobs:
             code/api/package-lock.json
             code/frontend/package-lock.json
 
-      - name: Install Dependencies
-        run: |
-          cd code/api && npm ci
-          cd code/frontend && npm ci
+      - name: Install Backend Dependencies
+        run: cd code/api && npm ci
+
+      - name: Install Frontend Dependencies
+        run: cd code/frontend && npm ci
 
       - name: Run API Unit Tests
         run: cd code/api && npm run test
@@ -162,10 +163,11 @@ jobs:
             code/api/package-lock.json
             code/frontend/package-lock.json
 
-      - name: Install Dependencies
-        run: |
-          cd code/api && npm ci
-          cd code/frontend && npm ci
+      - name: Install Backend Dependencies
+        run: cd code/api && npm ci
+
+      - name: Install Frontend Dependencies
+        run: cd code/frontend && npm ci
 
       - name: Setup SQLite Database
         run: |
