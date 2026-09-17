@@ -14,6 +14,7 @@
     severity: 'critical' | 'high' | 'medium' | 'low'
     lastResult: 'passed' | 'failed' | 'not-testable' | null
     lastTestedAt: string | null
+    lastSuccessAt: string | null
     createdAt: string
     createdBy: string
   }
@@ -107,6 +108,18 @@
       .replace(/\n+/g, ' ')
       .trim()
     return clean.length > 80 ? clean.slice(0, 80) + '...' : clean
+  }
+
+  // Bounds how long this could have been broken — the relative time on the
+  // latest run alone can't distinguish "just failed" from "nobody has looked
+  // in weeks" (F-FE-068). Doesn't claim continuous failure since then, only
+  // that nothing later is known to have passed — same framing/wording as
+  // InvariantDetail.svelte's "Last success" line, for consistency.
+  function failingSinceLabel(inv: Invariant): string {
+    if (inv.lastSuccessAt) {
+      return `last passed ${formatRelativeTime(inv.lastSuccessAt)}`
+    }
+    return `never passed (created ${formatRelativeTime(inv.createdAt)})`
   }
 </script>
 
@@ -221,6 +234,7 @@
                           <span class="result result-{proto.result}" role="img" aria-label="Status: {proto.result}">{resultIcon(proto.result)}</span>
                           <span class="muted-text">{formatRelativeTime(proto.testedAt)}</span>
                         </span>
+                        <div class="failing-since muted-text">{failingSinceLabel(inv)}</div>
                       </td>
                       <td class="col-severity">
                         <SeverityBadge severity={inv.severity} />
@@ -351,6 +365,12 @@
   /* Columns sizes and styles matching ProtocolList.svelte */
   .col-result {
     width: 150px;
+  }
+
+  .failing-since {
+    font-size: var(--font-size-xs);
+    margin-top: 2px;
+    white-space: nowrap;
   }
 
   .col-severity {
