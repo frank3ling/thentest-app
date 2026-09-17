@@ -42,7 +42,10 @@ app.get("/:name", async (c) => {
     return c.json({ name, content });
   } catch (err) {
     // Never leak the underlying error message (file paths / internals) to the client.
-    console.error(`[prompts] Failed to load prompt ${name}:`, err);
+    // `name` is passed as a separate arg, not interpolated, so Semgrep's
+    // unsafe-formatstring rule doesn't flag it — it's already whitelist-checked
+    // above (Object.hasOwn against PROMPT_MAPPING) by the time we get here anyway.
+    console.error("[prompts] Failed to load prompt:", name, err);
     return c.json({ error: `Failed to load prompt: ${name}` }, 404);
   }
 });

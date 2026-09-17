@@ -328,9 +328,14 @@ describe("OWASP Auth Security Tests", () => {
 
     it("rejects expired tokens", async () => {
       // Use a manually crafted expired token — in reality this would need
-      // time manipulation; here we just test that a random string fails
+      // time manipulation; here we just test that a random string fails.
+      // Structurally JWT-shaped (header.payload.sig) but not a real credential:
+      // the "signature" segment is the literal string "invalid", never actually
+      // signed with any key — Semgrep's JWT-detection rule pattern-matches the
+      // shape, not cryptographic validity.
       const res = await app.request("/api/v1/invariants", {
         method: "GET",
+        // nosemgrep: generic.secrets.security.detected-jwt-token.detected-jwt-token
         headers: { Cookie: "session=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0IiwiZXhwIjoxfQ.invalid" },
       });
       expect(res.status).toBe(401);
