@@ -101,7 +101,7 @@ describe("Backend Parity", () => {
     const setCookie = res.headers.get("set-cookie") ?? "";
     cookie = setCookie.match(/session=([^;]+)/)?.[1] ?? "";
     expect(cookie).not.toBe("");
-  });
+  }, 60000);
 
   afterAll(async () => {
     if (container) {
