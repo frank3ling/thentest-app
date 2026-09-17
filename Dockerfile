@@ -15,13 +15,19 @@ RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
-# node:22-alpine bakes in whatever Alpine OS packages and bundled npm were
-# current when that image was built. Force both to their latest patched
-# versions at build time rather than waiting on an upstream image rebuild
-# (Docker Sec Scan gate: CRITICAL/HIGH must be clean).
-RUN apk update && apk upgrade --no-cache && npm install -g npm@latest
+# node:22-alpine bakes in whatever Alpine OS packages were current when that
+# image was built. Force them to their latest patched versions at build time
+# rather than waiting on an upstream image rebuild (Docker Sec Scan gate:
+# CRITICAL/HIGH must be clean).
+RUN apk update && apk upgrade --no-cache
 COPY --chown=node:node code/api/package.json code/api/package-lock.json ./
-RUN npm ci --omit=dev
+# npm's own bundled dependencies (tar, brace-expansion, ...) get flagged by
+# the same scan, but that code never runs in the shipped container — CMD
+# below is `node dist/index.js`, not npm. Remove npm's global install after
+# using it for `npm ci` instead of chasing its upstream CVEs indefinitely.
+RUN npm ci --omit=dev && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --chown=node:node prompts ./prompts
 COPY --chown=node:node --from=api-builder /app/dist ./dist
 COPY --chown=node:node --from=frontend /app/frontend/dist ./public
