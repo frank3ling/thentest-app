@@ -15,6 +15,11 @@ RUN npm run build
 
 FROM node:22-alpine
 WORKDIR /app
+# node:22-alpine bakes in whatever Alpine OS packages and bundled npm were
+# current when that image was built. Force both to their latest patched
+# versions at build time rather than waiting on an upstream image rebuild
+# (Docker Sec Scan gate: CRITICAL/HIGH must be clean).
+RUN apk update && apk upgrade --no-cache && npm install -g npm@latest
 COPY --chown=node:node code/api/package.json code/api/package-lock.json ./
 RUN npm ci --omit=dev
 COPY --chown=node:node prompts ./prompts
