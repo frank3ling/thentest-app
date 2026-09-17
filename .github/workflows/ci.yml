@@ -295,8 +295,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Docker Hub publishing is optional — only runs once DOCKERHUB_USERNAME/
+      # DOCKERHUB_TOKEN are added as repo secrets. Until then, GHCR (which
+      # only needs the built-in GITHUB_TOKEN) is the sole registry.
       - name: Log in to Docker Hub
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/premium' || startsWith(github.ref, 'refs/tags/v'))
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/premium' || startsWith(github.ref, 'refs/tags/v')) && secrets.DOCKERHUB_TOKEN != ''
         uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -308,28 +311,36 @@ jobs:
         id: meta
         run: |
           BRANCH_NAME="${GITHUB_REF##*/}"
-          
+
           # Base name
           REPO_OWNER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
-          
+
           if [ "$BRANCH_NAME" = "premium" ] || [[ "$GITHUB_REF" == *"-pro"* ]]; then
             SUFFIX="pro"
           else
             SUFFIX="free"
           fi
-          
+
           GHCR_IMAGE="ghcr.io/${REPO_OWNER}-${SUFFIX}"
-          DOCKER_IMAGE="${{ secrets.DOCKERHUB_USERNAME }}/thentest-${SUFFIX}"
-          
+          DOCKERHUB_USERNAME="${{ secrets.DOCKERHUB_USERNAME }}"
+
           echo "ghcr_image=$GHCR_IMAGE" >> $GITHUB_OUTPUT
-          echo "docker_image=$DOCKER_IMAGE" >> $GITHUB_OUTPUT
-          
-          # Tag outputs
-          TAG_LATEST="${GHCR_IMAGE}:latest,${DOCKER_IMAGE}:latest"
-          TAG_SHA="${GHCR_IMAGE}:${{ github.sha }},${DOCKER_IMAGE}:${{ github.sha }}"
-          
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+
+          # Tag outputs — Docker Hub tags only when its secrets are configured
+          # (kept in lockstep with the "Log in to Docker Hub" step above).
+          if [ -n "$DOCKERHUB_USERNAME" ]; then
+            DOCKER_IMAGE="${DOCKERHUB_USERNAME}/thentest-${SUFFIX}"
+            echo "docker_image=$DOCKER_IMAGE" >> $GITHUB_OUTPUT
+            TAG_LATEST="${GHCR_IMAGE}:latest,${DOCKER_IMAGE}:latest"
+            TAG_SHA="${GHCR_IMAGE}:${{ github.sha }},${DOCKER_IMAGE}:${{ github.sha }}"
             TAG_VER="${GHCR_IMAGE}:${BRANCH_NAME},${DOCKER_IMAGE}:${BRANCH_NAME}"
+          else
+            TAG_LATEST="${GHCR_IMAGE}:latest"
+            TAG_SHA="${GHCR_IMAGE}:${{ github.sha }}"
+            TAG_VER="${GHCR_IMAGE}:${BRANCH_NAME}"
+          fi
+
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "tags=${TAG_LATEST},${TAG_SHA},${TAG_VER}" >> $GITHUB_OUTPUT
           else
             echo "tags=${TAG_LATEST},${TAG_SHA}" >> $GITHUB_OUTPUT
