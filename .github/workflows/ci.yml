@@ -206,9 +206,16 @@ jobs:
         run: cd code/api && npm ci
 
       - name: Setup SQLite Database
+        # `npm run dev` always migrates on startup (F-API-126), so seeding here
+        # must go through the same migration files (db:migrate), not
+        # drizzle-kit push — push and the migration journal don't share
+        # bookkeeping, so the server's own startup migration would then fail
+        # with "table already exists".
         run: |
           cd code/api
-          npm run db:reset
+          npm run db:migrate
+          npm run seed:dev
+          npm run seed:normal
         env:
           DATABASE_PATH: ./data/invariants-test.db
 
