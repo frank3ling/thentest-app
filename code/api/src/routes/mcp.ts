@@ -51,8 +51,8 @@ app.all("/", async (c) => {
   }
 
   // Existing session
-  if (sessionId && transports.has(sessionId)) {
-    const session = transports.get(sessionId)!;
+  const session = sessionId ? transports.get(sessionId) : undefined;
+  if (session) {
     // A session may only be reused by the token that created it (F-API-106).
     if (session.tokenId !== verifiedToken.id) {
       return c.json({ error: "Session does not belong to this token" }, 403);
