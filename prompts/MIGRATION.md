@@ -14,10 +14,10 @@ You can process inputs from:
 
 When extracting invariants from legacy tests, follow these rules:
 
-1.  **Timeless (Zeitlos)**: Do not describe the *how* (the path, clicking buttons, visiting URLs). Describe the *what* (the truth that must hold).
+1.  **Timeless**: Do not describe the *how* (the path, clicking buttons, visiting URLs). Describe the *what* (the truth that must hold).
     *   *Bad (Procedural)*: "Click login, click dashboard, verify user email is in header."
     *   *Good (Invariant)*: "An authenticated user is always shown their email address in the application header."
-2.  **Atomic (Atomar)**: Each invariant must represent exactly one distinct assertion.
+2.  **Atomic**: Each invariant must represent exactly one distinct assertion.
 3.  **Decoupled**: Do not reference test runner details, mocking frameworks, or specific test case IDs in the statement itself.
 4.  **Enforceable**: Invariants must be machine-verifiable.
 

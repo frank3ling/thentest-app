@@ -1,6 +1,6 @@
 # KI-Prompt-Vorlagen & Arbeitsabläufe
 
-Die Prompt-Vorlagen von ThenTest führen KI-Assistenten nahtlos durch den Lebenszyklus von Invarianten. Sie befinden sich im Verzeichnis [`prompts/`](../prompts).
+Die Prompt-Vorlagen von ThenTest führen KI-Assistenten nahtlos durch den Lebenszyklus von Invarianten. Sie befinden sich im Verzeichnis [`prompts/`](../prompts). Eine laufende Instanz stellt sie verbundenen Agenten außerdem als MCP-Prompts bereit (`draft_invariants`, `migrate_testcases`, `reporting_instructions`, `analyze_failures`, `explain_invariant`) sowie über `GET /api/v1/prompts/<name>`.
 
 ## Ablauf des KI-gestützten QA-Workflows
 
@@ -19,7 +19,7 @@ Wenn Sie alte Testspezifikationen (wie Excel-Tabellen, manuelle Checklisten oder
 ### 3. Testergebnisse protokollieren
 Wenn ein KI-Agent Testergebnisse an ThenTest meldet:
 *   👉 Nutzen Sie den **[Protocol-Reporting Prompt (engl.)](../prompts/PROTOCOL_REPORTING.md)**.
-*   **Zweck:** Leitet den Assistenten an, wie er aussagekräftige Markdown-Zusammenfassungen (Erwartung, Realität, Reproduktionspfad und Logdaten) für fehlgeschlagene Läufe erstellt.
+*   **Zweck:** Leitet den Assistenten an, wie er aussagekräftige Markdown-Zusammenfassungen (Erwartung, Realität, Reproduktionspfad und Logdaten) für Ergebnisse mit `failed` und `not-testable` erstellt.
 
 ### 4. Fehlerdiagnose (Root-Cause-Analyse)
 Wenn eine Invariante verletzt wurde und das System fehlschlägt:

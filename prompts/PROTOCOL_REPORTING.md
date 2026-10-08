@@ -11,18 +11,18 @@ For `passed` results, the `summary` is optional. If provided, keep it short and 
 ### 2. Failed Results
 For `failed` results (meaning the invariant was checkable but violated), the `summary` is **mandatory** and MUST use the following Markdown structure:
 
-```markdown
+~~~markdown
 ### 🔴 Invariant Violation: <Short, precise description of the failure>
 
-#### 1. Expectation (Spezifikation)
+#### 1. Expectation
 *   **Invariant ID & Statement:** `<ID>` — `<Statement>`
 *   **Assertion Rule:** What rule was violated?
 
-#### 2. Reality (Befund)
+#### 2. Reality
 *   **Observed Symptom:** What did the system actually do?
 *   **Divergence:** How did this differ from the expectation?
 
-#### 3. Execution Path (Reproduktionsschritte)
+#### 3. Execution Path
 Provide the sequence of actions leading to the violation:
 1.  `GIVEN` / Setup: ...
 2.  `WHEN` / Action: ...
@@ -30,10 +30,10 @@ Provide the sequence of actions leading to the violation:
 
 #### 4. Diagnostic Data
 Include relevant console logs, stack traces, database states, or API response bodies:
-\```json
+```json
 <error-payload-or-logs>
-\```
 ```
+~~~
 
 ### 3. Not-Testable Results
 For `not-testable` results (meaning a blocking issue, network error, or missing precondition prevented checking the invariant), the `summary` is **mandatory** and MUST use this structure:
@@ -48,8 +48,8 @@ For `not-testable` results (meaning a blocking issue, network error, or missing 
 *   Provide URLs, status codes, or errors encountered during the setup phase.
 ```
 
-## Local Environment Discovery
-When running as an AI agent in a developer's local workspace, do not prompt the user for the ThenTest URL or API token. Instead, search the project workspace root for a `.env` or `.env.local` file, extract the `THENTEST_URL` and `THENTEST_TOKEN` variables, and use them to authenticate your requests.
+## Configuration
+When you are connected through the ThenTest MCP server, no further configuration is needed. When you call the CLI or the REST API instead, read `THENTEST_URL` and `THENTEST_TOKEN` from the environment. Never ask the user to paste a token into the conversation, and do not search project files for tokens.
 
 ## Recommended Labels
 Always categorize your protocol entry with context-specific labels:

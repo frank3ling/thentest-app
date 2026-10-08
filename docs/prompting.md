@@ -1,6 +1,6 @@
 # AI Prompt Templates & Coding Workflows
 
-ThenTest prompts are designed to seamlessly guide AI assistants through the lifecycle of writing, verifying, and diagnosing invariants. These templates are stored under the [`prompts/`](../prompts) directory of the repository.
+ThenTest prompts are designed to seamlessly guide AI assistants through the lifecycle of writing, verifying, and diagnosing invariants. These templates are stored under the [`prompts/`](../prompts) directory of the repository. A running instance also serves them to connected agents as MCP prompts (`draft_invariants`, `migrate_testcases`, `reporting_instructions`, `analyze_failures`, `explain_invariant`) and via `GET /api/v1/prompts/<name>`.
 
 ## Typical AI Assisted QA Lifecycle
 
@@ -19,7 +19,7 @@ If you have an existing codebase with legacy spreadsheets, Cucumber features, or
 ### 3. Protocol Verification & Reporting
 When an AI agent runs checks and needs to report results back to ThenTest:
 *   👉 Use the **[Protocol Reporting Prompt](../prompts/PROTOCOL_REPORTING.md)**.
-*   **What it does:** Instructs the assistant on how to structure high-value verification summaries (Expectation, Reality, Execution Path, and Diagnostics) for failed or blocked results.
+*   **What it does:** Instructs the assistant on how to structure high-value verification summaries (Expectation, Reality, Execution Path, and Diagnostics) for `failed` and `not-testable` results.
 
 ### 4. Failure Diagnosis & Root-Cause Analysis
 If a system invariant is violated and your tests fail:

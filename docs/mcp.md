@@ -1,39 +1,69 @@
 # Model Context Protocol (MCP) Setup Guide
 
-This guide describes how to connect your AI coding assistants to the ThenTest native MCP server, enabling them to read invariants, log test results, and manage your test suite autonomously.
+This guide describes how to connect your AI coding assistants to ThenTest over the Model Context
+Protocol, so they can look up invariants, draft new ones and report verification results.
+
+First create an **API key** in the ThenTest UI under **Settings → API keys**. Agents authenticate
+with it as a Bearer token. Everything created with an API key is marked as AI-generated, and API
+keys cannot change an invariant's status — approving, deactivating and archiving stay with people
+in the UI.
 
 ## Connection Methods
 
-### 1. Stdio Bridge (Recommended)
-Since many desktop editor clients do not support custom HTTP headers (such as Bearer tokens) in their graphical connection settings, we provide a Stdio-to-HTTP bridge command in the `@thentest/cli`.
+### 1. Direct HTTP (recommended)
 
-1. Generate a **System Token** in the ThenTest UI (Settings → API tokens).
-2. Configure your editor client with the following command:
-
-*   **Command:** `npx -y @thentest/cli@latest mcp`
-*   **Environment Variables:**
-    *   `THENTEST_URL`: `http://localhost:3000`
-    *   `THENTEST_TOKEN`: `<your-system-token>`
-
-### 2. Direct HTTP/SSE
-For remote environments or editors that natively support custom HTTP headers on MCP remote SSE connections, connect directly:
+Every ThenTest instance serves MCP over **Streamable HTTP** at `/mcp`. Nothing needs to be installed.
 
 *   **Endpoint URL:** `http://localhost:3000/mcp`
-*   **HTTP Headers:**
-    *   `Authorization`: `Bearer <your-system-token>`
+*   **HTTP header:** `Authorization: Bearer <your-api-key>`
+
+**Claude Code:**
+
+```bash
+claude mcp add --transport http thentest http://localhost:3000/mcp \
+  --header "Authorization: Bearer <your-api-key>"
+```
+
+**Cursor and other clients with an `mcp.json`** (e.g. `.cursor/mcp.json` in your project):
+
+```json
+{
+  "mcpServers": {
+    "thentest": {
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer <your-api-key>" }
+    }
+  }
+}
+```
+
+### 2. Local stdio server (via the CLI)
+
+For clients that only support command-based (stdio) MCP servers, the
+`@thentest/cli` includes a local MCP server. It
+offers the same tools and forwards each call to the ThenTest REST API.
+
+*   **Command:** `npx -y @thentest/cli@latest mcp`
+*   **Environment variables:**
+    *   `THENTEST_URL`: `http://localhost:3000`
+    *   `THENTEST_TOKEN`: `<your-api-key>`
 
 ---
 
 ## Available MCP Tools
 
-Once connected, the AI agent has access to the following tools:
-
 | Tool Name | Parameters | Description |
 |---|---|---|
-| `create_invariant` | `title`, `statement`, `severity`, `assertion`, `failureIndicator`, `referenceUrl`, `precondition?`, `verificationHint?`, `labels?` | Create a new pending invariant |
+| `create_invariant` | `title`, `statement`, `severity`, `assertion`, `failureIndicator`, `referenceUrl`, `precondition?`, `verificationHint?`, `labels?` | Create a new invariant (starts as `pending`) |
 | `list_invariants` | `status?`, `severity?`, `lastResult?`, `labels?`, `q?`, `limit?`, `offset?` | Search and list invariants |
-| `get_invariant` | `id` | Retrieve details of a single invariant |
-| `update_invariant` | `id`, `title?`, `statement?`, `severity?`, `assertion?`, `failureIndicator?`, `referenceUrl?`, `precondition?`, `verificationHint?`, `labels?` | Update invariant fields |
-| `create_protocol_entry` | `invariantId`, `result`, `summary?`, `labels?`, `attachments?` | Log a test verification result |
-| `list_protocol_entries` | `invariantId?`, `result?`, `sessionId?`, `limit?`, `offset?` | Search and list reported runs |
-| `get_protocol_entry` | `id` | Retrieve details of a single test run |
+| `get_invariant` | `id` | Retrieve a single invariant |
+| `update_invariant` | `id`, `title?`, `statement?`, `severity?`, `assertion?`, `failureIndicator?`, `precondition?`, `verificationHint?`, `labels?` | Update invariant fields (not the status; `labels` replaces all existing labels) |
+| `create_protocol_entry` | `invariantId`, `result`, `summary?`, `agent?`, `sessionId?`, `release?`, `context?`, `labels?`, `attachments?` | Report a verification result (`passed`, `failed`, `not-testable`; `summary` is required for the last two) |
+| `list_protocol_entries` | `invariantId?`, `result?`, `sessionId?`, `limit?`, `offset?` | Search and list reported results |
+| `get_protocol_entry` | `id` | Retrieve a single protocol entry |
+
+## Available MCP Prompts
+
+The server also provides ready-made instructions as MCP prompts (see [Prompt Templates](prompting.md)):
+`draft_invariants`, `migrate_testcases`, `reporting_instructions`, `analyze_failures`,
+`explain_invariant`.

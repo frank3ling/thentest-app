@@ -30,4 +30,4 @@ Please describe the tests that you ran to verify your changes.
 
 ### Contributor License Agreement (CLA)
 
-- [ ] I confirm that my contributions are my own original work (or I am authorized to contribute them) and I accept the [Contributor License Agreement (CLA)](/CLA.md) of ThenTest.
+- [ ] I confirm that my contributions are my own original work (or I am authorized to contribute them) and I accept the [Contributor License Agreement (CLA)](https://github.com/frank3ling/thentest-app/blob/main/CLA.md) of ThenTest.

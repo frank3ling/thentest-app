@@ -2,31 +2,54 @@
 
 > 🇩🇪 [Deutsche Version (README.de.md)](README.de.md)
 
-**ThenTest** is a lightweight, on-premises test management system designed from the ground up for **AI coding assistants** (like Cursor, Copilot, or custom MCP workflows) and modern CI/CD pipelines.
-
-Instead of writing and maintaining fragile step-by-step test scripts, ThenTest focuses entirely on **invariants** — the assertions about your system that must always remain true, regardless of the user path or execution strategy.
+**ThenTest** is a self-hosted register for **invariants** — statements about your system that must
+always hold true — and a log of every check against them. ThenTest does not run tests itself: your
+AI coding assistants, CI pipelines or human testers verify the invariants however they like and
+report the outcome. ThenTest keeps track of what must be true, who checked it, when, and with what
+result.
 
 ---
 
-## The Paradigm: Invariants vs. Test Cases
+## Why Invariants
 
-Traditional testing defines **how** to test (Given → When → Then). This macro-like approach constrains AI tools. When you force a coding assistant to follow a rigid script, you are using it as an expensive macro recorder rather than a smart helper.
+Step-by-step test cases describe **how** to test: open this page, click that button, expect this
+list. They break whenever the UI changes, and they turn an AI assistant into an expensive macro
+recorder. An invariant describes only **what** must be true:
 
-ThenTest cuts out the path. We only care about the **what** — the invariant itself.
-
-For example, instead of describing how to navigate to a user table, click a button, and verify a list, you declare:
 > **Invariant:** A newly created user must always be visible in the user list.
 
-Your AI assistant or pipeline determines the best verification strategy (via UI, API, or database) and simply reports the outcome to ThenTest. If your frontend layout changes, the verification logic adapts, while the invariant itself remains stable.
+How it is verified — through the UI, the API or the database — is up to whoever checks it, and it
+can change without touching the invariant. Unit tests keep protecting developers from regressions in
+their own code; invariants protect your users from a system that quietly stops keeping its promises,
+and they survive rewrites. The two coexist.
 
 ---
 
-## Core Features for AI-Assisted Testing
+## How It Works
 
-- **Decoupled Verification**: Define the truth once, and verify it using AI assistants, automated Playwright/Vitest pipelines, or manual spot checks. You can switch strategies without altering the invariant.
-- **Run History & Logs**: Track verification runs over time. See at a glance which invariants are currently failing, without digging through cluttered CI/CD terminal logs.
-- **Agentic Native**: Designed for machine consumption. Out-of-the-box API support and a native Model Context Protocol (MCP) server to hook ThenTest directly into your LLM coding environment.
-- **Zero-Data-Leak On-Prem**: Spin it up locally in seconds. All data stays on your machine using a local SQLite database (or optional PostgreSQL backend). No third-party data processor agreements (AVVs) needed.
+1. **Draft** — an agent (via MCP or the CLI) or a person proposes invariants, for example from a
+   user story or a legacy test suite. New invariants start as `pending`.
+2. **Review** — a human approves them in the web UI. Agents cannot activate, deactivate or archive
+   invariants; that decision stays with people.
+3. **Verify** — agents, CI jobs or testers check the active invariants and report `passed`,
+   `failed` or `not-testable`, with a structured summary for anything that is not green.
+4. **Track** — the dashboard shows which promises currently hold and which are failing, backed by
+   an append-only history of every result.
+
+---
+
+## Features
+
+- **Agent-native**: a built-in Model Context Protocol (MCP) server, a CLI and a REST API with an
+  OpenAPI contract — agents work with ThenTest directly from your coding environment or pipeline.
+- **Human-in-the-loop by design**: agents draft and report; only people approve, deactivate or
+  archive. Everything an agent creates is marked as AI-generated.
+- **Decoupled verification**: define the truth once and check it with AI assistants, Playwright or
+  Vitest suites, or manual spot checks — switch strategies without changing the invariant.
+- **Append-only history**: verification results can never be edited or deleted, and invariants are
+  archived instead of deleted.
+- **Self-hosted, no data leaves your machine**: SQLite by default, PostgreSQL optional, no
+  telemetry, no third-party data processing agreements (DPAs) needed.
 
 ---
 
@@ -68,14 +91,41 @@ JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compos
 
 ### 3. Make Your AI Assistants Ready to Work
 Connect your coding assistants to ThenTest using the Model Context Protocol:
-*   👉 **[MCP Setup Guide](docs/mcp.md)** — Guide to connecting AI coding assistants via Stdio bridge or direct HTTP/SSE.
+*   👉 **[MCP Setup Guide](docs/mcp.md)** — connect AI coding assistants via the instance's Streamable HTTP endpoint or the local stdio server of the CLI.
 *   👉 **[AI Prompt Templates](docs/prompting.md)** — Instructions on how to use AI prompt templates for drafting invariants, logging test results, and diagnosing failures.
 
 ### 4. Report Test Results via CLI
 To report verification outcomes from your local scripts, test suites (Vitest, Playwright), or CI/CD pipelines, use the official `@thentest/cli`:
-*   👉 **[CLI Usage Guide](../cli/README.md)** — Learn how to install and run the CLI (e.g. `thentest report` or `thentest invariants list`).
+*   👉 **CLI Usage Guide** — install and run the CLI (e.g. `thentest report` or `thentest invariants list`).
 
 For custom HTTP integrations, reference the OpenAPI specification directly at `http://localhost:3000/api/v1/openapi.json` or inspect [openapi.json](openapi.json).
+
+---
+
+## Configuration
+
+All settings are environment variables of the container.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `JWT_SECRET` | — (required) | Signs session cookies. At least 32 characters; the server refuses to start without it. |
+| `ADMIN_EMAIL` | `setup@thentest.local` | Account that receives the one-time admin invite on first start. |
+| `DATABASE_PATH` | `/app/data/invariants.db` | SQLite file (inside the `thentest-data` volume). |
+| `DATABASE_URL` | — | PostgreSQL connection string, e.g. `postgres://user:pass@host:5432/thentest`. Takes precedence over `DATABASE_PATH`. |
+| `API_PORT` | `3000` | HTTP port inside the container. |
+| `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
+| `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy so client IPs are read from `X-Forwarded-For`. |
+| `ADMIN_RESET` | `false` | Admin recovery, see below. |
+
+### Troubleshooting
+
+- **The admin invite expired (48 h) before it was used**: restart the container
+  (`docker restart thentest-app`). As long as no user exists, every start prints a fresh invite.
+- **Locked out of the admin account**: start once with `ADMIN_RESET=true`. This removes the admin
+  account (its past actions stay in the history, attributed to a deleted user) and prints a new
+  invite for `ADMIN_EMAIL`. Remove the variable again afterwards.
+- **Docker Compose**: Compose builds the image from this repository and names the volume
+  `<project>_thentest-data`, so it does not share data with a container started via `docker run`.
 
 ---
 

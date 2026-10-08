@@ -2,31 +2,56 @@
 
 > 🇺🇸 [English Version (README.md)](README.md)
 
-**ThenTest** ist ein leichtgewichtiges, selbst-gehostetes (On-Premises) Testmanagement-System, das von Grund auf für **KI-Coding-Assistenten** (wie Cursor, Copilot oder eigene MCP-Workflows) und moderne CI/CD-Pipelines entwickelt wurde.
-
-Anstatt fragile, schrittweise Testskripte zu schreiben und zu warten, konzentriert sich ThenTest vollständig auf **Invarianten** — also Aussagen über Ihr System, die unabhängig vom Benutzerpfad oder der Ausführungsstrategie immer wahr sein müssen.
+**ThenTest** ist ein selbst gehostetes Verzeichnis für **Invarianten** — Aussagen über Ihr System,
+die immer wahr sein müssen — und ein Protokoll jeder Prüfung dagegen. ThenTest führt selbst keine
+Tests aus: Ihre KI-Coding-Assistenten, CI-Pipelines oder Tester prüfen die Invarianten auf beliebigem
+Weg und melden das Ergebnis. ThenTest hält fest, was gelten muss, wer es wann geprüft hat und mit
+welchem Ergebnis.
 
 ---
 
-## Das Paradigma: Invarianten vs. Testfälle
+## Warum Invarianten
 
-Klassisches Testing beschreibt **wie** getestet wird (Given → When → Then). Dieser prozedurale Ansatz schränkt KI-Tools ein: Wenn Sie einen Coding-Assistenten zwingen, einem starren Skript zu folgen, nutzen Sie ihn als teuren Makro-Recorder statt als klugen Helfer.
+Schrittweise Testfälle beschreiben, **wie** getestet wird: diese Seite öffnen, jenen Button klicken,
+diese Liste erwarten. Sie brechen bei jeder UI-Änderung und machen einen KI-Assistenten zum teuren
+Makro-Recorder. Eine Invariante beschreibt nur, **was** gelten muss:
 
-ThenTest schneidet den Pfad ab. Uns interessiert nur das **was** — die Invariante selbst.
-
-Beispiel: Statt zu beschreiben, wie man zur Nutzertabelle navigiert, einen Button anklickt und die Liste überprüft, deklarieren Sie:
 > **Invariante:** Ein neu angelegter Nutzer muss immer in der Nutzerliste sichtbar sein.
 
-Ihr KI-Assistent oder Ihre Pipeline entscheidet selbst über die beste Verifikationsstrategie (via UI, API oder Datenbank) und meldet das Ergebnis an ThenTest. Ändert sich das Layout Ihres Frontends, passt sich die Prüfung an, während die Invariante stabil bleibt.
+Wie das geprüft wird — über die UI, die API oder die Datenbank — entscheidet, wer prüft, und es darf
+sich ändern, ohne die Invariante anzufassen. Unit-Tests schützen weiterhin Entwickler vor Regressionen
+im eigenen Code; Invarianten schützen Ihre Nutzer vor einem System, das still aufhört, seine
+Versprechen zu halten, und sie überstehen Umbauten. Beides existiert nebeneinander.
 
 ---
 
-## Hauptfunktionen für KI-gestütztes Testen
+## So funktioniert's
 
-- **Entkoppelte Verifikation**: Definieren Sie die Wahrheit einmal und prüfen Sie sie mit KI-Assistenten, automatisierten Playwright/Vitest-Pipelines oder manuellen Stichproben. Sie können die Strategie wechseln, ohne die Invariante anzupassen.
-- **Verlauf & Logs**: Verfolgen Sie Testläufe über die Zeit. Erkennen Sie auf einen Blick, welche Invarianten fehlschlagen, ohne sich durch unübersichtliche CI/CD-Terminal-Logs wühlen zu müssen.
-- **Agent-First**: Entwickelt für die maschinelle Nutzung. Out-of-the-box API-Support und ein nativer Model Context Protocol (MCP) Server binden ThenTest direkt in Ihre LLM-Entwicklungsumgebung ein.
-- **Zero-Data-Leak On-Prem**: Lokal in Sekunden einsatzbereit. Alle Daten verbleiben auf Ihrer eigenen Infrastruktur in einer SQLite-Datenbank (oder optional mit PostgreSQL). Keine Auftragsverarbeitungsverträge (AVV) mit Drittanbietern erforderlich.
+1. **Entwerfen** — ein Agent (über MCP oder die CLI) oder ein Mensch schlägt Invarianten vor, zum
+   Beispiel aus einer User Story oder einer bestehenden Testsuite. Neue Invarianten starten als
+   `pending`.
+2. **Freigeben** — ein Mensch gibt sie in der Web-Oberfläche frei. Agenten können Invarianten weder
+   aktivieren noch deaktivieren oder archivieren; diese Entscheidung bleibt beim Menschen.
+3. **Prüfen** — Agenten, CI-Jobs oder Tester prüfen die aktiven Invarianten und melden `passed`,
+   `failed` oder `not-testable`, mit einer strukturierten Zusammenfassung für alles, was nicht grün ist.
+4. **Verfolgen** — das Dashboard zeigt, welche Versprechen gerade gehalten werden und welche
+   verletzt sind, gestützt auf einen unveränderlichen Verlauf aller Ergebnisse.
+
+---
+
+## Funktionen
+
+- **Für Agenten gebaut**: integrierter Model-Context-Protocol-Server (MCP), eine CLI und eine REST-API
+  mit OpenAPI-Vertrag — Agenten arbeiten direkt aus Ihrer Entwicklungsumgebung oder Pipeline mit
+  ThenTest.
+- **Mensch entscheidet**: Agenten entwerfen und melden; nur Menschen geben frei, deaktivieren oder
+  archivieren. Alles, was ein Agent anlegt, ist als KI-erzeugt markiert.
+- **Entkoppelte Verifikation**: Wahrheit einmal definieren und mit KI-Assistenten, Playwright- oder
+  Vitest-Suiten oder manuellen Stichproben prüfen — Strategie wechseln, ohne die Invariante zu ändern.
+- **Unveränderlicher Verlauf**: Prüfergebnisse lassen sich weder ändern noch löschen, Invarianten
+  werden archiviert statt gelöscht.
+- **Selbst gehostet, keine Daten verlassen Ihre Infrastruktur**: SQLite als Standard, PostgreSQL
+  optional, keine Telemetrie, keine Auftragsverarbeitungsverträge (AVV) mit Drittanbietern nötig.
 
 ---
 
@@ -68,14 +93,41 @@ JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compos
 
 ### 3. KI-Assistenten arbeitsbereit machen
 Verbinden Sie Ihre Coding-Assistenten über das Model Context Protocol mit ThenTest:
-*   👉 **[MCP-Anbindungsleitfaden (engl.)](docs/mcp.md)** / **[de](docs/mcp.de.md)** — Anleitung zur Verbindung von KI-Assistenten via Stdio-Bridge oder direkt über HTTP/SSE.
+*   👉 **[MCP-Anbindungsleitfaden (engl.)](docs/mcp.md)** / **[de](docs/mcp.de.md)** — KI-Assistenten über den Streamable-HTTP-Endpunkt der Instanz oder den lokalen stdio-Server der CLI anbinden.
 *   👉 **[KI-Prompt-Vorlagen (engl.)](docs/prompting.md)** / **[de](docs/prompting.de.md)** — Hinweise zur Nutzung von KI-Prompts zum Entwerfen von Invarianten, Melden von Ergebnissen und zur Fehlerdiagnose.
 
 ### 4. Testergebnisse über die CLI melden
 Um Testergebnisse aus Ihren lokalen Skripten, Testreihen (Vitest, Playwright) oder CI/CD-Pipelines zu melden, nutzen Sie die offizielle `@thentest/cli`:
-*   👉 **[CLI-Handbuch](../cli/README.md)** — Anleitung zur Installation und Nutzung der CLI (z.B. `thentest report` oder `thentest invariants list`).
+*   👉 **CLI-Handbuch (engl.)** — Installation und Nutzung der CLI (z.B. `thentest report` oder `thentest invariants list`).
 
 Für benutzerdefinierte HTTP-Integrationen verweisen wir direkt auf die OpenAPI-Spezifikation unter `http://localhost:3000/api/v1/openapi.json` oder im Repository unter [openapi.json](openapi.json).
+
+---
+
+## Konfiguration
+
+Alle Einstellungen sind Umgebungsvariablen des Containers.
+
+| Variable | Standard | Zweck |
+|---|---|---|
+| `JWT_SECRET` | — (Pflicht) | Signiert die Session-Cookies. Mindestens 32 Zeichen; ohne startet der Server nicht. |
+| `ADMIN_EMAIL` | `setup@thentest.local` | Konto, das beim ersten Start die einmalige Admin-Einladung erhält. |
+| `DATABASE_PATH` | `/app/data/invariants.db` | SQLite-Datei (im Volume `thentest-data`). |
+| `DATABASE_URL` | — | PostgreSQL-Verbindung, z.B. `postgres://user:pass@host:5432/thentest`. Hat Vorrang vor `DATABASE_PATH`. |
+| `API_PORT` | `3000` | HTTP-Port im Container. |
+| `CORS_ORIGIN` | — | Kommagetrennte Liste zusätzlicher Browser-Origins, die die API aufrufen dürfen. `*` wird abgelehnt. |
+| `TRUST_PROXY` | `false` | Hinter einem Reverse Proxy auf `true` setzen, damit Client-IPs aus `X-Forwarded-For` gelesen werden. |
+| `ADMIN_RESET` | `false` | Admin-Wiederherstellung, siehe unten. |
+
+### Fehlerbehebung
+
+- **Die Admin-Einladung ist abgelaufen (48 h)**: Container neu starten (`docker restart thentest-app`).
+  Solange kein Nutzer existiert, gibt jeder Start eine neue Einladung aus.
+- **Kein Zugang mehr zum Admin-Konto**: einmal mit `ADMIN_RESET=true` starten. Das entfernt das
+  Admin-Konto (frühere Aktionen bleiben im Verlauf, einem gelöschten Nutzer zugeordnet) und gibt eine
+  neue Einladung für `ADMIN_EMAIL` aus. Die Variable danach wieder entfernen.
+- **Docker Compose**: Compose baut das Image aus diesem Repository und benennt das Volume
+  `<projekt>_thentest-data`; es teilt also keine Daten mit einem per `docker run` gestarteten Container.
 
 ---
 
