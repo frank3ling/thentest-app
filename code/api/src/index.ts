@@ -12,6 +12,7 @@ import adminRoutes from "./routes/admin.js";
 import promptsRoutes from "./routes/prompts.js";
 import { authMiddleware } from "./middleware/auth.middleware.js";
 import { bootstrap } from "./services/bootstrap.service.js";
+import { getJwtSecret } from "./services/jwt.service.js";
 import { getOpenApiDocument } from "./openapi.js";
 import { ping, runMigrations } from "./persistence/db.js";
 import fs from "node:fs";
@@ -144,6 +145,16 @@ async function start(): Promise<void> {
         "reflecting an arbitrary origin would expose it to every website. Set CORS_ORIGIN " +
         "to an explicit origin or comma-separated allowlist.",
     );
+    process.exit(1);
+  }
+
+  // Fail-fast on a missing/too-short JWT_SECRET in production (F-API-105, F-API-152):
+  // getJwtSecret() is otherwise first called on login, so the server would start and
+  // report healthy while every login and invite redemption fails with a 500.
+  try {
+    getJwtSecret();
+  } catch (err) {
+    console.error(`[auth] ${(err as Error).message}`);
     process.exit(1);
   }
 
