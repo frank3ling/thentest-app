@@ -37,30 +37,41 @@ Start the ThenTest server locally via Docker:
 
 ```bash
 docker run -d \
+  --name thentest-app \
   -p 3000:3000 \
-  -v $(pwd)/data:/app/data \
+  -v thentest-data:/app/data \
   -e JWT_SECRET="$(openssl rand -hex 32)" \
   -e ADMIN_EMAIL=admin@example.com \
-  ghcr.io/frank3ling/thentest-app-free
+  ghcr.io/frank3ling/thentest-app
 ```
 
-`JWT_SECRET` is required in production (min. 32 chars) — without it the container exits.
-On first start ThenTest prints a one-time invite link for the `ADMIN_EMAIL` account to
-the container logs:
+`JWT_SECRET` is required (min. 32 characters) — without it the container exits on start.
+Data lives in the Docker volume `thentest-data` and survives container updates.
+
+### 2. Create the Admin Account
+On first start ThenTest prints a one-time invite (valid for 48 hours) for the `ADMIN_EMAIL`
+account to the container logs:
 
 ```bash
-docker logs thentest-app | grep -i invite
+docker logs thentest-app
 ```
 
-Open that link to set the admin password, then navigate to `http://localhost:3000` to
-access the dashboard and generate your API tokens.
+Copy the `Token:` value from the `INITIAL ADMIN INVITE` box and open
+`http://localhost:3000/invite/<token>` in your browser to set the admin password. Then sign in
+at `http://localhost:3000` and create API keys under **Settings → API keys**.
 
-### 2. Make Your AI Assistants Ready to Work
+Prefer Docker Compose? Clone this repository, then run:
+
+```bash
+JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compose up -d
+```
+
+### 3. Make Your AI Assistants Ready to Work
 Connect your coding assistants to ThenTest using the Model Context Protocol:
 *   👉 **[MCP Setup Guide](docs/mcp.md)** — Guide to connecting AI coding assistants via Stdio bridge or direct HTTP/SSE.
 *   👉 **[AI Prompt Templates](docs/prompting.md)** — Instructions on how to use AI prompt templates for drafting invariants, logging test results, and diagnosing failures.
 
-### 3. Report Test Results via CLI
+### 4. Report Test Results via CLI
 To report verification outcomes from your local scripts, test suites (Vitest, Playwright), or CI/CD pipelines, use the official `@thentest/cli`:
 *   👉 **[CLI Usage Guide](../cli/README.md)** — Learn how to install and run the CLI (e.g. `thentest report` or `thentest invariants list`).
 
@@ -70,4 +81,8 @@ For custom HTTP integrations, reference the OpenAPI specification directly at `h
 
 ## License & Fair Source
 
-ThenTest is licensed under the [Fair Source License (FSL)](LICENSE). The core tool is permanently free and completely unlimited for individual and team use.
+ThenTest is licensed under the [Functional Source License, FSL-1.1-Apache-2.0](LICENSE) — a Fair Source license that converts to Apache 2.0 two years after each release. The core tool is permanently free and completely unlimited for individual and team use.
+
+### Pro (planned)
+
+A paid tier for compliance-heavy teams (SSO, audit log, signed exports) is planned but not available. This repository contains the complete free version — no feature gates, no limits. Interested in Pro? Let us know in [GitHub Discussions](https://github.com/frank3ling/thentest-app/discussions).

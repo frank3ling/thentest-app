@@ -37,19 +37,41 @@ Starten Sie den ThenTest-Server lokal via Docker:
 
 ```bash
 docker run -d \
+  --name thentest-app \
   -p 3000:3000 \
-  -v $(pwd)/data:/app/data \
-  thentest/app
+  -v thentest-data:/app/data \
+  -e JWT_SECRET="$(openssl rand -hex 32)" \
+  -e ADMIN_EMAIL=admin@example.com \
+  ghcr.io/frank3ling/thentest-app
 ```
 
-Rufen Sie nach dem Start `http://localhost:3000` auf, um das Dashboard zu öffnen und Ihre API-Tokens zu generieren.
+`JWT_SECRET` ist Pflicht (mindestens 32 Zeichen) — ohne beendet sich der Container beim Start.
+Die Daten liegen im Docker-Volume `thentest-data` und bleiben bei Container-Updates erhalten.
 
-### 2. KI-Assistenten arbeitsbereit machen
+### 2. Admin-Konto anlegen
+Beim ersten Start schreibt ThenTest eine einmalige Einladung (48 Stunden gültig) für das
+`ADMIN_EMAIL`-Konto in die Container-Logs:
+
+```bash
+docker logs thentest-app
+```
+
+Kopieren Sie den `Token:`-Wert aus dem Kasten `INITIAL ADMIN INVITE` und öffnen Sie
+`http://localhost:3000/invite/<token>` im Browser, um das Admin-Passwort zu setzen. Danach unter
+`http://localhost:3000` anmelden und unter **Settings → API keys** API-Schlüssel erzeugen.
+
+Lieber mit Docker Compose? Repository klonen, dann:
+
+```bash
+JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compose up -d
+```
+
+### 3. KI-Assistenten arbeitsbereit machen
 Verbinden Sie Ihre Coding-Assistenten über das Model Context Protocol mit ThenTest:
 *   👉 **[MCP-Anbindungsleitfaden (engl.)](docs/mcp.md)** / **[de](docs/mcp.de.md)** — Anleitung zur Verbindung von KI-Assistenten via Stdio-Bridge oder direkt über HTTP/SSE.
 *   👉 **[KI-Prompt-Vorlagen (engl.)](docs/prompting.md)** / **[de](docs/prompting.de.md)** — Hinweise zur Nutzung von KI-Prompts zum Entwerfen von Invarianten, Melden von Ergebnissen und zur Fehlerdiagnose.
 
-### 3. Testergebnisse über die CLI melden
+### 4. Testergebnisse über die CLI melden
 Um Testergebnisse aus Ihren lokalen Skripten, Testreihen (Vitest, Playwright) oder CI/CD-Pipelines zu melden, nutzen Sie die offizielle `@thentest/cli`:
 *   👉 **[CLI-Handbuch](../cli/README.md)** — Anleitung zur Installation und Nutzung der CLI (z.B. `thentest report` oder `thentest invariants list`).
 
@@ -59,4 +81,8 @@ Für benutzerdefinierte HTTP-Integrationen verweisen wir direkt auf die OpenAPI-
 
 ## Lizenz & Fair Source
 
-ThenTest steht unter der [Fair Source License (FSL)](LICENSE). Das Core-Tool ist dauerhaft kostenfrei und für Einzelpersonen sowie Teams unbegrenzt nutzbar.
+ThenTest steht unter der [Functional Source License, FSL-1.1-Apache-2.0](LICENSE) — einer Fair-Source-Lizenz, die zwei Jahre nach jedem Release automatisch zu Apache 2.0 wird. Das Core-Tool ist dauerhaft kostenfrei und für Einzelpersonen sowie Teams unbegrenzt nutzbar.
+
+### Pro (geplant)
+
+Eine kostenpflichtige Stufe für Teams mit Compliance-Anforderungen (SSO, Audit-Log, signierte Exporte) ist geplant, aber nicht verfügbar. Dieses Repository enthält die vollständige freie Version — ohne Feature-Sperren, ohne Limits. Interesse an Pro? Sagen Sie es uns in den [GitHub Discussions](https://github.com/frank3ling/thentest-app/discussions).

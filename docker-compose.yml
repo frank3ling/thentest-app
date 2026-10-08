@@ -7,15 +7,16 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./data:/app/data
+      - thentest-data:/app/data
     restart: unless-stopped
-    # Optional environment variables. 
-    # If not set, JWT_SECRET and ADMIN_EMAIL fallback to auto-generation/setup placeholders.
-    # environment:
-    #   - JWT_SECRET=change_me_to_something_secure_with_at_least_32_chars
-    #   - ADMIN_EMAIL=admin@example.com
-    #   # PostgreSQL backend (start the postgres service below first):
-    #   - DATABASE_URL=postgres://thentest:thentest@postgres:5432/thentest
+    environment:
+      # Required in production (min. 32 chars) — the container exits without it.
+      # Example: JWT_SECRET="$(openssl rand -hex 32)" docker compose up -d
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - min. 32 chars, see README Quickstart}
+      # Account for the one-time initial admin invite printed to the logs on first start.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      # PostgreSQL backend (start the postgres service below first):
+      # DATABASE_URL: postgres://thentest:thentest@postgres:5432/thentest
 
   # Optional PostgreSQL backend (see products/thentest/spec/persistence.md).
   # Not started by default; enable with:  docker compose --profile postgres up
@@ -37,4 +38,5 @@ services:
     restart: unless-stopped
 
 volumes:
+  thentest-data:
   pgdata:
