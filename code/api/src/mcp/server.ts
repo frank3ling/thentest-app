@@ -139,7 +139,7 @@ export function createMcpServer(tokenId?: string): McpServer {
     "get_invariant",
     "Get a single invariant by ID.",
     {
-      id: z.string().describe("Invariant ID (e.g. INV-MGMT-001)"),
+      id: z.string().describe("Invariant ID (UUID, as returned by list_invariants)"),
     },
     async (params) => {
       try {
@@ -193,7 +193,7 @@ export function createMcpServer(tokenId?: string): McpServer {
           content: [
             {
               type: "text",
-              text: "Status transitions require a human session (D3) and cannot be performed via MCP.",
+              text: "Status transitions require a human session in the ThenTest UI and cannot be performed via MCP.",
             },
           ],
           isError: true,
