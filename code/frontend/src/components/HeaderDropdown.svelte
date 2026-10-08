@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { version } from '../../package.json'
   import { getCurrentUser, logout } from '../lib/auth.svelte'
   import { navigate } from '../lib/router.svelte'
   import Modal from './common/Modal.svelte'
 
-  // Build identity shown in the About modal (F-FE-042, licensing.md).
-  const APP_VERSION = 'v1.0.0'
+  // Build identity shown in the About modal (F-FE-042, licensing.md), taken from
+  // package.json so it cannot drift from the released version (F-FE-073).
+  const APP_VERSION = `v${version}`
   // Single repo link (was two separate, both pointing at the wrong repo name —
   // "thentest" instead of "thentest-app", a 404 for real users).
   const REPO_URL = 'https://github.com/frank3ling/thentest-app'
