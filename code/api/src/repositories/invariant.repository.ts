@@ -211,16 +211,4 @@ export const invariantRepository = {
 
     return { data: results, total };
   },
-
-  /**
-   * Counts all non-archived invariants (pending, active, inactive).
-   * This is used for licensing limits where the tier quota applies to all managed invariants.
-   */
-  async countActive(tx: TxClient = db): Promise<number> {
-    const result = await tx
-      .select({ count: sql<number>`count(*)`.mapWith(Number) })
-      .from(invariants)
-      .where(sql`${invariants.status} != 'archived'`);
-    return result[0]?.count ?? 0;
-  },
 };

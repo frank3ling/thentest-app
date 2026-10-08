@@ -3,8 +3,8 @@
   import { navigate } from '../lib/router.svelte'
   import Modal from './common/Modal.svelte'
 
-  // Free-tier build identity shown in the About modal (F-FE-042, licensing.md).
-  const APP_VERSION = 'v1.0.0-free'
+  // Build identity shown in the About modal (F-FE-042, licensing.md).
+  const APP_VERSION = 'v1.0.0'
   // Single repo link (was two separate, both pointing at the wrong repo name —
   // "thentest" instead of "thentest-app", a 404 for real users).
   const REPO_URL = 'https://github.com/frank3ling/thentest-app'

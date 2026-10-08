@@ -77,16 +77,6 @@
         <NavIcon name="key" />
         <span>API keys</span>
       </a>
-      <a
-        href="/settings/license"
-        class:active={param === 'license'}
-        role="tab"
-        aria-selected={param === 'license' ? 'true' : 'false'}
-        onclick={(e) => handleNavigate(e, '/settings/license')}
-      >
-        <NavIcon name="license" />
-        <span>License</span>
-      </a>
     </div>
   {:else if route === 'playground'}
     <div class="nav-links" role="tablist" aria-label="Playground sections">

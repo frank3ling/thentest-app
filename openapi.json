@@ -2184,63 +2184,6 @@
           }
         }
       }
-    },
-    "/api/v1/license": {
-      "get": {
-        "summary": "Get the current license status",
-        "description": "Returns the active tier (free/pro), derived offline from the configured license file (licensing.md, INV-GATE-002/003/004). No license file or an invalid/expired one degrades to free.",
-        "security": [
-          {
-            "BearerToken": []
-          },
-          {
-            "SessionCookie": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "License status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "tier": {
-                      "type": "string",
-                      "enum": [
-                        "free",
-                        "pro"
-                      ]
-                    },
-                    "licensee": {
-                      "type": "string"
-                    },
-                    "expiresAt": {
-                      "type": "string"
-                    },
-                    "invalidLicensePresent": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "tier"
-                  ]
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Failed to read license status",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   }
 }

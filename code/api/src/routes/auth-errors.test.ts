@@ -438,7 +438,7 @@ describe("Auth Error Messages", () => {
     });
   });
 
-  describe("PATCH /api/v1/auth/password (Change Password & Audit Log)", () => {
+  describe("PATCH /api/v1/auth/password (Change Password)", () => {
     it("successfully changes password and logs event", async () => {
       const email = "pwd-change-test@test.local";
       await createTestUser(email, "user");
