@@ -3,6 +3,7 @@
   import { api } from '../lib/api'
   import { navigate } from '../lib/router.svelte'
   import { formatRelativeTime } from '../lib/date'
+  import { describeHidden, visibleLabels } from '../lib/labels'
   import type { Invariant } from '../lib/types'
   import FilterBar from './common/FilterBar.svelte'
   import FilterSelect from './common/FilterSelect.svelte'
@@ -438,6 +439,7 @@
         </thead>
         <tbody>
           {#each entries as entry (entry.id)}
+            {@const lbl = visibleLabels(entry.labels, filterLabelKey, filterLabelValue)}
             <tr
               role="link"
               tabindex="0"
@@ -475,7 +477,7 @@
               </td>
               <td class="col-labels">
                 <div class="labels-list">
-                  {#each Object.entries(entry.labels) as [k, v]}
+                  {#each lbl.shown as [k, v]}
                     <button
                       class="label-badge"
                       class:active={filterLabelKey === k && filterLabelValue === v}
@@ -485,6 +487,9 @@
                       {k}:{truncate(v, 15)}
                     </button>
                   {/each}
+                  {#if lbl.hidden.length > 0}
+                    <span class="label-more" title={describeHidden(lbl.hidden)} aria-label="{lbl.hidden.length} more labels: {describeHidden(lbl.hidden)}">+{lbl.hidden.length}</span>
+                  {/if}
                 </div>
               </td>
             </tr>
@@ -708,6 +713,18 @@
   }
   .detail-badge {
     cursor: default;
+  }
+
+  /* "+N" summary of labels beyond the first three (REQ-UI-072): informative, not a filter. */
+  .label-more {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 8px;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+    border: 1px dashed var(--color-border);
+    border-radius: 3px;
+    cursor: help;
   }
 
 

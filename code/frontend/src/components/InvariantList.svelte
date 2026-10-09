@@ -5,6 +5,7 @@
   import { navigate } from '../lib/router.svelte'
   import { getLastSeenAt, markSeen } from '../lib/activity'
   import { formatDate, formatRelativeTime } from '../lib/date'
+  import { describeHidden, visibleLabels } from '../lib/labels'
   import FilterBar from './common/FilterBar.svelte'
   import FilterSelect from './common/FilterSelect.svelte'
   import Button from './common/Button.svelte'
@@ -339,8 +340,9 @@
               </td>
               <td class="col-labels">
                 {#if inv.labels && Object.keys(inv.labels).length > 0}
+                  {@const lbl = visibleLabels(inv.labels, filterLabelKey, filterLabelValue)}
                   <div class="labels-list">
-                    {#each Object.entries(inv.labels) as [key, value]}
+                    {#each lbl.shown as [key, value]}
                       <button
                         class="label-chip"
                         class:active={filterLabelKey === key && filterLabelValue === value}
@@ -350,6 +352,9 @@
                         {key}{value ? `=${value}` : ''}
                       </button>
                     {/each}
+                    {#if lbl.hidden.length > 0}
+                      <span class="label-more" title={describeHidden(lbl.hidden)} aria-label="{lbl.hidden.length} more labels: {describeHidden(lbl.hidden)}">+{lbl.hidden.length}</span>
+                    {/if}
                   </div>
                 {:else}
                   <span class="muted">—</span>
@@ -471,6 +476,18 @@
     color: var(--color-text);
     border-color: rgba(255, 255, 255, 0.2);
     background: var(--color-surface-hover, rgba(255, 255, 255, 0.05));
+  }
+
+  /* "+N" summary of labels beyond the first three (REQ-UI-072): informative, not a filter. */
+  .label-more {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 8px;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+    border: 1px dashed var(--color-border);
+    border-radius: 3px;
+    cursor: help;
   }
 
   .label-chip.active {
