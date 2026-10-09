@@ -84,8 +84,8 @@ Beim ersten Start schreibt ThenTest eine einmalige Einladung (48 Stunden gültig
 docker logs thentest-app
 ```
 
-Kopieren Sie den `Token:`-Wert aus dem Kasten `INITIAL ADMIN INVITE` und öffnen Sie
-`http://localhost:3000/invite/<token>` im Browser, um das Admin-Passwort zu setzen. Danach unter
+Öffnen Sie den Pfad aus der Zeile `Open in browser:` im Kasten `INITIAL ADMIN INVITE` auf Ihrer
+Instanz, z.B. `http://localhost:3000/invite/<token>`, und setzen Sie das Admin-Passwort. Danach unter
 `http://localhost:3000` anmelden und unter **Settings → API keys** API-Schlüssel erzeugen.
 
 Lieber mit Docker Compose? Repository klonen, dann:
@@ -120,6 +120,7 @@ Alle Einstellungen sind Umgebungsvariablen des Containers.
 | `API_PORT` | `3000` | HTTP-Port im Container. |
 | `CORS_ORIGIN` | — | Kommagetrennte Liste zusätzlicher Browser-Origins, die die API aufrufen dürfen. `*` wird abgelehnt. |
 | `TRUST_PROXY` | `false` | Hinter einem Reverse Proxy auf `true` setzen, damit Client-IPs aus `X-Forwarded-For` gelesen werden. |
+| `ROLES_ENABLED` | `false` | `true`: später eingeladene Nutzer werden normale Nutzer ohne Zugriff auf Nutzer- und API-key-Verwaltung (der erste Admin bleibt Admin). Rollen lassen sich danach nicht ändern. |
 | `ADMIN_RESET` | `false` | Admin-Wiederherstellung, siehe unten. |
 
 ### Fehlerbehebung

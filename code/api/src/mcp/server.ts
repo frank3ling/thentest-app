@@ -20,7 +20,7 @@ function loadPromptFile(filename: string): string {
 
 export function createMcpServer(tokenId?: string): McpServer {
   const server = new McpServer({
-    name: "invariants-system",
+    name: "thentest",
     version: "0.1.0",
   });
 

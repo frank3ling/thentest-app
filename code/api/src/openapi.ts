@@ -13,7 +13,7 @@ export function getOpenApiDocument() {
   return generator.generateDocument({
     openapi: "3.0.3",
     info: {
-      title: "Invariants System API",
+      title: "ThenTest API",
       version: "0.1.0",
       description:
         "REST API for managing quality invariants and their verification protocol. " +

@@ -82,8 +82,8 @@ account to the container logs:
 docker logs thentest-app
 ```
 
-Copy the `Token:` value from the `INITIAL ADMIN INVITE` box and open
-`http://localhost:3000/invite/<token>` in your browser to set the admin password. Then sign in
+Open the path from the `Open in browser:` line of the `INITIAL ADMIN INVITE` box on your instance,
+e.g. `http://localhost:3000/invite/<token>`, and set the admin password. Then sign in
 at `http://localhost:3000` and create API keys under **Settings → API keys**.
 
 Prefer Docker Compose? Clone this repository, then run:
@@ -118,6 +118,7 @@ All settings are environment variables of the container.
 | `API_PORT` | `3000` | HTTP port inside the container. |
 | `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
 | `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy so client IPs are read from `X-Forwarded-For`. |
+| `ROLES_ENABLED` | `false` | `true`: users invited later become plain users without access to user and API-key management (the first admin stays admin). Roles cannot be changed afterwards. |
 | `ADMIN_RESET` | `false` | Admin recovery, see below. |
 
 ### Troubleshooting

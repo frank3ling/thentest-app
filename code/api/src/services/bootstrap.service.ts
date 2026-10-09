@@ -63,6 +63,7 @@ export async function bootstrap(): Promise<void> {
       console.log("╠══════════════════════════════════════════════════════════════╣");
       console.log(`║  Email: ${adminEmail}`);
       console.log(`║  Token: ${token}`);
+      console.log(`║  Open in browser: /invite/${token}`);
       console.log(`║  Redeem: POST /api/v1/auth/invite/${token}`);
       console.log(`║  Expires: ${expiresAt}`);
       console.log("╠══════════════════════════════════════════════════════════════╣");
@@ -99,6 +100,7 @@ export async function bootstrap(): Promise<void> {
   console.log("╠══════════════════════════════════════════════════════════════╣");
   console.log(`║  Email: ${adminEmail}`);
   console.log(`║  Token: ${token}`);
+  console.log(`║  Open in browser: /invite/${token}`);
   console.log(`║  Redeem: POST /api/v1/auth/invite/${token}`);
   console.log(`║  Expires: ${expiresAt}`);
   console.log("╚══════════════════════════════════════════════════════════════╝");
