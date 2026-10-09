@@ -219,7 +219,7 @@
       <dt>Created</dt>
       <dd>{formatDateTime(invariant.createdAt)} · {invariant.createdByDisplay || invariant.createdBy}</dd>
       <dt>Updated</dt>
-      <dd>{formatDateTime(invariant.updatedAt)}{#if invariant.updatedBy} · {invariant.updatedBy}{/if}</dd>
+      <dd>{formatDateTime(invariant.updatedAt)}</dd>
       <dt>ID</dt>
       <dd class="mono">{invariant.id}</dd>
     </dl>

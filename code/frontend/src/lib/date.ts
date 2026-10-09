@@ -1,53 +1,41 @@
 /**
- * Localized date and datetime formatting utilities.
- * Automatically respects the user's browser/system locale settings.
+ * Date and time formatting for the UI (cross-cutting/i18n.md): the app is English-only and
+ * shows absolute dates in ISO 8601 (`YYYY-MM-DD`, `YYYY-MM-DD HH:mm`) in the viewer's local time,
+ * independent of the browser locale. Relative times are always English.
  */
 
-export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
+const pad = (n: number) => String(n).padStart(2, '0')
+
+function parse(iso: string | null | undefined): Date | null {
+  if (!iso) return null
   const d = new Date(iso)
-  if (isNaN(d.getTime())) return '—'
-  return d.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit'
-  })
+  return isNaN(d.getTime()) ? null : d
+}
+
+export function formatDate(iso: string | null | undefined): string {
+  const d = parse(iso)
+  if (!d) return '—'
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  const d = new Date(iso)
-  if (isNaN(d.getTime())) return '—'
-  return d.toLocaleString(undefined, {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit'
-  })
+  const d = parse(iso)
+  if (!d) return '—'
+  return `${formatDate(iso)} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' })
+
 export function formatRelativeTime(iso: string | null | undefined): string {
-  if (!iso) return 'never'
-  const date = new Date(iso)
-  if (isNaN(date.getTime())) return 'never'
-  const now = new Date()
-  const diffMs = date.getTime() - now.getTime()
-  const diffSeconds = Math.round(diffMs / 1000)
+  const date = parse(iso)
+  if (!date) return 'never'
+  const diffSeconds = Math.round((date.getTime() - Date.now()) / 1000)
   const diffMins = Math.round(diffSeconds / 60)
   const diffHours = Math.round(diffMins / 60)
   const diffDays = Math.round(diffHours / 24)
 
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
-
-  if (Math.abs(diffSeconds) < 60) {
-    return rtf.format(diffSeconds, 'second')
-  }
-  if (Math.abs(diffMins) < 60) {
-    return rtf.format(diffMins, 'minute')
-  }
-  if (Math.abs(diffHours) < 24) {
-    return rtf.format(diffHours, 'hour')
-  }
+  if (Math.abs(diffSeconds) < 60) return rtf.format(diffSeconds, 'second')
+  if (Math.abs(diffMins) < 60) return rtf.format(diffMins, 'minute')
+  if (Math.abs(diffHours) < 24) return rtf.format(diffHours, 'hour')
   return rtf.format(diffDays, 'day')
 }
