@@ -135,6 +135,13 @@ Alle Einstellungen sind Umgebungsvariablen des Containers.
 
 ---
 
+## Mitwirken
+
+Issues sind willkommen, Pull Requests nehmen wir nicht an — siehe [CONTRIBUTING.md](CONTRIBUTING.md) (engl.).
+Sicherheitslücken bitte vertraulich melden, wie in [SECURITY.md](SECURITY.md) beschrieben.
+
+---
+
 ## Lizenz & Fair Source
 
 ThenTest steht unter der [Functional Source License, FSL-1.1-Apache-2.0](LICENSE) — einer Fair-Source-Lizenz, die zwei Jahre nach jedem Release automatisch zu Apache 2.0 wird. Das Core-Tool ist dauerhaft kostenfrei und für Einzelpersonen sowie Teams unbegrenzt nutzbar.

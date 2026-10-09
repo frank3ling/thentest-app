@@ -133,6 +133,13 @@ All settings are environment variables of the container.
 
 ---
 
+## Contributing
+
+Issues are welcome, pull requests are not accepted — see [CONTRIBUTING.md](CONTRIBUTING.md). Security
+issues: please report them privately as described in [SECURITY.md](SECURITY.md).
+
+---
+
 ## License & Fair Source
 
 ThenTest is licensed under the [Functional Source License, FSL-1.1-Apache-2.0](LICENSE) — a Fair Source license that converts to Apache 2.0 two years after each release. The core tool is permanently free and completely unlimited for individual and team use.
