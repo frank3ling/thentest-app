@@ -176,6 +176,7 @@
           id="f-title"
           type="text"
           bind:value={title}
+          placeholder="Short name, e.g. Lists sorted per tab (max. ~80 characters)"
           required
           aria-invalid={fieldErrors.title ? 'true' : undefined}
           aria-describedby={fieldErrors.title ? 'f-title-err' : undefined}

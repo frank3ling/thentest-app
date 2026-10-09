@@ -213,10 +213,11 @@
 
 <style>
   .detail-view {
-    max-width: 1280px;
+    max-width: 1000px;
     margin: 0 auto;
-    padding: var(--space-6) var(--space-8);
+    padding: var(--space-6);
     width: 100%;
+    font-size: var(--font-size-sm);
   }
 
   @media (max-width: 768px) {
@@ -267,9 +268,9 @@
   }
 
   h1 {
-    font-size: var(--font-size-2xl);
-    font-weight: 700;
-    letter-spacing: -0.02em;
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    overflow-wrap: anywhere;
     color: var(--color-text);
     margin: 0;
     line-height: 1.2;
@@ -312,7 +313,8 @@
 
   @media (min-width: 1024px) {
     .detail-grid {
-      grid-template-columns: 7fr 3fr;
+      /* minmax(0, …): long labels must not push the side column out of view (PR-111) */
+      grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
       align-items: start;
     }
   }
@@ -341,7 +343,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
-    padding: var(--space-6);
+    padding: var(--space-4);
     transition: border-color 150ms ease;
   }
 
@@ -366,23 +368,21 @@
 
   .detail-section h2,
   .sidebar-section h2 {
-    font-size: var(--font-size-base);
+    font-size: var(--font-size-xs);
     font-weight: 600;
-    color: var(--color-text);
+    color: var(--color-text-muted);
     text-transform: none;
     letter-spacing: normal;
-    margin: 0 0 var(--space-4) 0;
-    border-bottom: 1px solid var(--color-border-subtle);
-    padding-bottom: var(--space-3);
+    margin: 0 0 var(--space-2) 0;
   }
 
   .statement-card h2 {
-    color: var(--color-primary-300);
+    color: var(--color-primary-text);
   }
 
   .statement-text {
-    font-size: var(--font-size-lg);
-    font-weight: 500;
+    font-size: var(--font-size-base);
+    font-weight: 400;
     line-height: 1.5;
     color: var(--color-text);
   }
@@ -413,6 +413,8 @@
     align-items: center;
     gap: 2px;
     color: var(--color-text-muted);
+    max-width: 100%;
+    overflow-wrap: anywhere;
   }
 
   .tag-key {

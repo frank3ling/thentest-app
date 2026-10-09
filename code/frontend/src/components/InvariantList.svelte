@@ -54,7 +54,12 @@
     filterNotTested = ''
     filterLabelKey = ''
     filterLabelValue = ''
-    loadData(status, 1, {})
+    // Deep links from the dashboard (e.g. /active?result=not-testable) pre-set the result filter (PR-111).
+    // Built from the URL only — reading filter state here would make this effect depend on the state it writes.
+    const urlResult = new URLSearchParams(window.location.search).get('result') ?? ''
+    const initialResult = ['passed', 'failed', 'not-testable'].includes(urlResult) ? urlResult : ''
+    filterResult = initialResult
+    loadData(status, 1, initialResult ? { lastResult: initialResult } : {})
     loadLabelFacets()
   })
 
