@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { app } from "../index.js";
 import { db } from "../persistence/db.js";
-import { users, systemTokens, invariants, protocolEntries } from "../persistence/tables.js";
+import {
+  users,
+  systemTokens,
+  invariants,
+  protocolEntries,
+  invites,
+} from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "crypto";
 import { eq } from "drizzle-orm";
@@ -436,11 +442,31 @@ describe("Admin & Auth Flows", () => {
         createdAt: new Date().toISOString(),
       });
 
+      // The (redeemed) invite that brought the victim in carries their email
+      const inviteId = "invite-test-gdpr";
+      await db.insert(invites).values({
+        id: inviteId,
+        email: "to-delete@test.local",
+        tokenHash: createHash("sha256").update(randomBytes(16)).digest("hex"),
+        createdBy: adminId,
+        expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+        usedAt: new Date().toISOString(),
+        createdAt: new Date().toISOString(),
+      });
+
       const res = await app.request(`/api/v1/admin/users/${victimId}`, {
         method: "DELETE",
         headers: h(adminCookie),
       });
       expect(res.status).toBe(200);
+
+      // No PII left behind in the invite addressed to the victim (F-API-155)
+      const invite = await db
+        .select()
+        .from(invites)
+        .where(eq(invites.id, inviteId))
+        .then((r) => r[0]);
+      expect(invite?.email).toBe("[deleted]");
 
       // Verify user is gone
       const user = await db
@@ -503,6 +529,16 @@ describe("Admin & Auth Flows", () => {
         }),
       });
       expect(res.status).toBe(200);
+
+      // Stored as argon2id with a 32-byte salt (INV-COMPL-006, F-API-156)
+      const stored = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, USER_EMAIL))
+        .then((r) => r[0].passwordHash);
+      const [, type, , , salt] = stored.split("$");
+      expect(type).toBe("argon2id");
+      expect(Buffer.from(salt, "base64").length).toBeGreaterThanOrEqual(32);
 
       // Reset password back for other tests
       const hash = await argon2.hash(PASSWORD);

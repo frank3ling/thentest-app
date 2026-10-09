@@ -2,10 +2,17 @@ import { userRepository } from "../repositories/user.repository.js";
 import * as argon2 from "argon2";
 import { SignJWT } from "jose";
 import { getJwtSecret } from "./jwt.service.js";
-import { createHash, randomUUID } from "crypto";
+import { createHash, randomBytes, randomUUID } from "crypto";
 import { db } from "../persistence/db.js";
 import { events } from "../events.js";
 import { AppError } from "../errors.js";
+
+// Argon2id with a fresh 32-byte salt per hash (INV-COMPL-006). node-argon2 ≥0.4x has no
+// saltLength option and defaults to 16 bytes, so the salt is generated here; memory and
+// iterations keep the library defaults (64 MiB, t=3), well above the spec minimum (F-API-156).
+function hashPassword(password: string): Promise<string> {
+  return argon2.hash(password, { type: argon2.argon2id, salt: randomBytes(32) });
+}
 
 const DUMMY_HASH =
   "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$dummyhashvaluefortimingnormalization";
@@ -122,7 +129,7 @@ export const authService = {
       throw new AppError("Email already registered", 409);
     }
 
-    const passwordHash = await argon2.hash(password);
+    const passwordHash = await hashPassword(password);
     const userId = randomUUID();
     const now = new Date().toISOString();
 
@@ -161,7 +168,7 @@ export const authService = {
       throw new AppError("Current password is incorrect", 401);
     }
 
-    const passwordHash = await argon2.hash(newPass);
+    const passwordHash = await hashPassword(newPass);
     await db.transaction(async (tx) => {
       await userRepository.updateUser(user.id, { passwordHash }, tx);
       // Invalidate all other active sessions after a password change (F-API-098).
@@ -193,7 +200,7 @@ export const authService = {
     const user = await userRepository.findById(reset.userId);
     const email = user ? user.email : "unknown";
 
-    const passwordHash = await argon2.hash(password);
+    const passwordHash = await hashPassword(password);
     const now = new Date().toISOString();
 
     await db.transaction(async (tx) => {
