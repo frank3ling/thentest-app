@@ -215,7 +215,7 @@
                           <span class="result result-{run.result}" role="img" aria-label="Status: {run.result}" style="font-weight: 700; margin-right: var(--space-2);">
                             {resultIcon(run.result)}
                           </span>
-                          <span class="muted-text" style="font-size: 11px;">{formatRelativeTime(run.testedAt)}</span>
+                          <span class="muted-text" style="font-size: var(--font-size-xs);">{formatRelativeTime(run.testedAt)}</span>
                         </a>
                       </td>
                       <td>
@@ -463,7 +463,7 @@
   .status-badge,
   .agent-badge {
     display: inline-block;
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     padding: 3px 8px 3px 7px;
     border-radius: 3px;
@@ -586,7 +586,8 @@
   button.full-width {
     width: 100%;
     justify-content: center;
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--font-size-sm);
   }
 
   /* Run Status Badge */
@@ -610,7 +611,7 @@
     border: 1px solid var(--color-border);
     border-radius: 9999px;
     padding: 3px 12px;
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     display: inline-flex;
     align-items: center;
     gap: 2px;
@@ -738,7 +739,7 @@
     border: 1px solid var(--color-border);
     border-radius: 9999px;
     padding: 2px 8px;
-    font-size: 10px;
+    font-size: var(--font-size-xs);
     display: inline-flex;
     align-items: center;
     gap: 2px;

@@ -138,7 +138,7 @@
     right: var(--space-2);
     background: rgba(0, 0, 0, 0.6);
     color: white;
-    font-size: 10px;
+    font-size: var(--font-size-xs);
     padding: 2px 6px;
     border-radius: 3px;
     pointer-events: none;

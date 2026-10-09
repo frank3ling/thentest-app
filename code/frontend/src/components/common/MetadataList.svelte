@@ -108,7 +108,7 @@
   .id-val {
     font-family: var(--font-mono);
     /* 11px + muted instead of 10px + disabled (~2:1) — IDs must stay legible. */
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     color: var(--color-text-muted);
     word-break: break-all;
     text-align: right;

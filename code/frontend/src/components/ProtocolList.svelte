@@ -633,7 +633,7 @@
     display: inline-block;
     padding: 2px 8px;
     border-radius: 4px;
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     text-align: center;
   }
@@ -658,7 +658,7 @@
     font-weight: 500;
   }
   .inv-id {
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     margin-top: 2px;
   }
 
@@ -677,7 +677,7 @@
     background: var(--color-surface-raised);
     border: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     /* Tappable filter control — enlarge hit area without exploding row height. */
     padding: 6px 10px;
     border-radius: 3px;

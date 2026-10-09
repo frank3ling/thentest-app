@@ -453,7 +453,7 @@
     background: var(--color-surface);
     border: 1px solid var(--color-border);
     color: var(--color-text-muted);
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     /* Tappable filter control — enlarge hit area without exploding row height. */
     padding: 6px 10px;
     border-radius: 3px;
@@ -530,7 +530,7 @@
 
   .new-marker {
     display: inline-block;
-    font-size: 10px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     color: var(--color-secondary-text);
     margin-right: var(--space-1);

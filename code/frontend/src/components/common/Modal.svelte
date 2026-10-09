@@ -198,7 +198,7 @@
     border: none;
     padding: 0;
     color: var(--color-text-muted);
-    font-size: 24px;
+    font-size: var(--font-size-2xl);
     line-height: 1;
     cursor: pointer;
     opacity: 0.6;

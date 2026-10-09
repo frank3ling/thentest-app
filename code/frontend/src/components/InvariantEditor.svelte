@@ -426,7 +426,7 @@
     color: var(--color-text-muted);
     cursor: pointer;
     padding: var(--space-1);
-    font-size: 14px;
+    font-size: var(--font-size-sm);
     transition: color 150ms ease;
   }
 
@@ -436,7 +436,7 @@
 
   .btn-small {
     padding: var(--space-1) var(--space-2);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     background: transparent;
     border: 1px solid var(--color-border);
     color: var(--color-text-muted);
@@ -454,7 +454,7 @@
 
   .field-error-msg {
     color: var(--color-error-text);
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     margin-top: 2px;
   }
 </style>

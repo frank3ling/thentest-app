@@ -176,7 +176,7 @@
        (INV-A11Y-003, F-FE-076, see design-system.md). */
     background: var(--color-primary-650);
     color: white;
-    font-size: 12px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     letter-spacing: 0.5px;
     user-select: none;

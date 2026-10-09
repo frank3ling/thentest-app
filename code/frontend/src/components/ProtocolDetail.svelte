@@ -287,7 +287,7 @@
 
   .agent-badge {
     display: inline-block;
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     padding: 3px 8px 3px 7px;
     border-radius: 3px;
@@ -409,7 +409,7 @@
     border: 1px solid var(--color-border);
     border-radius: 9999px;
     padding: 3px 12px;
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     display: inline-flex;
     align-items: center;
     gap: 2px;

@@ -15,7 +15,7 @@
 <style>
   .severity-badge {
     display: inline-block;
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     padding: 3px 8px 3px 7px;
     border-radius: 3px;

@@ -412,7 +412,7 @@
     border: 1px solid rgba(224, 115, 72, 0.3);
     border-radius: 4px;
     padding: 2px 8px;
-    font-size: 11px;
+    font-size: var(--font-size-xs);
     font-weight: 600;
     text-transform: uppercase;
   }
