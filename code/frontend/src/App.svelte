@@ -7,7 +7,6 @@
   import Invite from './components/Invite.svelte'
   import ResetPassword from './components/ResetPassword.svelte'
   import Settings from './components/Settings.svelte'
-  import HeaderDropdown from './components/HeaderDropdown.svelte'
   import InvariantList from './components/InvariantList.svelte'
   import InvariantDetail from './components/InvariantDetail.svelte'
   import InvariantEditor from './components/InvariantEditor.svelte'
@@ -82,30 +81,16 @@
 {:else if authState === 'unauthenticated'}
   <Login />
 {:else}
-  <header>
-    <div class="header-row-1">
-      <div class="brand-container">
-        <a href="/dashboard" class="brand-link" onclick={(e) => { e.preventDefault(); navigate('/dashboard') }}>
-          <span class="brand">ThenTest</span>
-        </a>
-      </div>
-      <div class="header-actions">
-        <HeaderDropdown />
-      </div>
-    </div>
-  </header>
 
-  <div class="app-layout" class:no-sidebar={parsed.route === 'detail' || parsed.route === 'protocol-detail' || parsed.route === 'not-found'}>
-    {#if parsed.route !== 'detail' && parsed.route !== 'protocol-detail' && parsed.route !== 'not-found'}
-      <Sidebar
-        route={parsed.route}
-        param={parsed.param}
-        reviewHasNew={reviewHasNew}
-        protocolHasNew={protocolHasNew}
-        lastListRoute={lastListRoute}
-        navigate={navigate}
-      />
-    {/if}
+  <div class="app-layout">
+    <Sidebar
+      route={parsed.route}
+      param={parsed.param}
+      reviewHasNew={reviewHasNew}
+      protocolHasNew={protocolHasNew}
+      lastListRoute={lastListRoute}
+      navigate={navigate}
+    />
 
     <main id="main">
       {#if parsed.route === 'settings'}
@@ -148,67 +133,15 @@
     color: var(--color-text-muted);
   }
 
-  header {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 100;
-    background: rgba(28, 30, 36, 0.8);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  .header-row-1 {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-2) var(--space-4);
-    height: 48px;
-  }
-
-  .brand-container {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .brand-link {
-    color: inherit;
-    text-decoration: none;
-    display: flex;
-    align-items: center;
-    transition: color 150ms ease;
-  }
-  .brand-link:hover {
-    color: var(--color-primary-text);
-  }
-
-  .brand {
-    font-weight: 600;
-    font-size: var(--font-size-lg);
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-
   .app-layout {
     display: flex;
-    margin-top: 49px; /* header height + border */
-    min-height: calc(100dvh - 49px);
+    min-height: 100dvh;
   }
 
   main {
     flex: 1;
-    margin-left: 180px;
-    transition: margin-left 150ms ease;
-  }
-  .no-sidebar main {
-    margin-left: 0;
+    min-width: 0;
+    margin-left: 200px; /* sidebar width */
   }
 
   .content {

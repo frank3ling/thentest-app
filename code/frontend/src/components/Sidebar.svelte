@@ -1,5 +1,6 @@
 <script lang="ts">
   import NavIcon from './common/NavIcon.svelte';
+  import ProfileMenu from './ProfileMenu.svelte';
 
   interface Props {
     route: string;
@@ -35,6 +36,9 @@
 </script>
 
 <nav class="sidebar" aria-label="Main navigation">
+  <!-- No header bar (PR-112): the product name heads the navigation, the profile sits at the bottom. -->
+  <a href="/dashboard" class="brand" onclick={(e) => handleNavigate(e, '/dashboard')}>ThenTest</a>
+  <div class="nav-body">
   {#if route === 'settings'}
     <div class="nav-links" role="tablist" aria-label="Settings pages">
       <a
@@ -168,20 +172,49 @@
       <span>Create</span>
     </a>
   {/if}
+  </div>
+  <div class="nav-footer">
+    <ProfileMenu />
+  </div>
 </nav>
 
 <style>
   .sidebar {
     position: fixed;
-    top: 49px;
+    top: 0;
     left: 0;
     bottom: 0;
-    width: 180px;
+    width: 200px;
+    z-index: 100;
     display: flex;
     flex-direction: column;
-    padding: var(--space-4) var(--space-3);
+    padding: var(--space-3) var(--space-3);
     border-right: 1px solid var(--color-border);
     background: var(--color-surface);
+  }
+
+  .sidebar .brand {
+    min-height: 0;
+    padding: var(--space-2) var(--space-3) var(--space-4);
+    color: var(--color-text);
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    background: transparent;
+  }
+  .sidebar .brand:hover {
+    color: var(--color-primary-text);
+    background: transparent;
+  }
+
+  .nav-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .nav-footer {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--color-border);
   }
 
   .nav-links {

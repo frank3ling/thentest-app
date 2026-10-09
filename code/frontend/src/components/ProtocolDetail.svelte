@@ -333,7 +333,7 @@
   @media (min-width: 1024px) {
     .sidebar {
       position: sticky;
-      top: 65px;
+      top: var(--space-4);
     }
   }
 

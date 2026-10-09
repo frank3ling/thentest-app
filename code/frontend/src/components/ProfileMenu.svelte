@@ -75,14 +75,19 @@
 
 <div class="dropdown-wrapper">
   <button
-    class="avatar-btn"
+    class="profile-btn"
+    class:open
     bind:this={avatarBtn}
     onclick={toggle}
     aria-label="User menu"
     aria-expanded={open}
     aria-haspopup="true"
   >
-    <span class="avatar">{initials}</span>
+    <span class="avatar" aria-hidden="true">{initials}</span>
+    {#if user}
+      <span class="profile-email" title={user.email}>{user.email}</span>
+    {/if}
+    <svg class="chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
   </button>
 
   {#if open}
@@ -136,18 +141,32 @@
     position: relative;
   }
 
-  .avatar-btn {
+  /* Profile row at the bottom of the navigation (PR-112): avatar + email, menu opens upward. */
+  .profile-btn {
     display: flex;
     align-items: center;
-    justify-content: center;
+    gap: var(--space-2);
+    width: 100%;
+    /* 44px touch target (WCAG 2.5.8), like the nav links. */
+    min-height: 44px;
+    padding: var(--space-2) var(--space-2);
     background: transparent;
     border: none;
-    padding: 0;
+    border-radius: var(--radius);
+    color: var(--color-text-muted);
     cursor: pointer;
+    text-align: left;
+    transition: all 120ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .profile-btn:hover,
+  .profile-btn.open {
+    background: var(--color-surface-raised);
+    color: var(--color-text);
   }
 
   .avatar {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: 32px;
@@ -161,20 +180,34 @@
     font-weight: 600;
     letter-spacing: 0.5px;
     user-select: none;
-    transition: all 120ms cubic-bezier(0.4, 0, 0.2, 1);
   }
-  .avatar-btn:hover .avatar {
-    background: var(--color-primary-700);
+
+  .profile-email {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--font-size-sm);
+    font-weight: 500;
   }
-  .avatar-btn:active .avatar {
-    transform: scale(0.95);
+
+  .chevron {
+    flex-shrink: 0;
+    color: var(--color-text-disabled);
+    transition: transform 120ms ease;
+  }
+  .profile-btn.open .chevron {
+    transform: rotate(180deg);
   }
 
   .dropdown {
     position: absolute;
-    right: 0;
-    top: calc(100% + var(--space-2));
-    min-width: 200px;
+    left: 0;
+    bottom: calc(100% + var(--space-2));
+    min-width: 100%;
+    width: max-content;
+    max-width: 280px;
     background: var(--color-surface-raised);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
@@ -191,6 +224,7 @@
     gap: 2px;
   }
   .email {
+    overflow-wrap: anywhere;
     font-size: var(--font-size-sm);
     font-weight: 500;
     color: var(--color-text);

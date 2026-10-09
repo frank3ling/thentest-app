@@ -33,7 +33,7 @@ export default defineConfig({
         'src/components/Login.svelte',
         'src/components/Invite.svelte',
         'src/components/ResetPassword.svelte',
-        'src/components/HeaderDropdown.svelte',
+        'src/components/ProfileMenu.svelte',
         'src/lib/api.ts',
         'src/lib/auth.svelte.ts',
         'src/lib/admin.ts',

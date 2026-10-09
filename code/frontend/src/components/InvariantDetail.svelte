@@ -515,7 +515,7 @@
   @media (min-width: 1024px) {
     .sidebar {
       position: sticky;
-      top: 65px; /* header height + spacing */
+      top: var(--space-4);
     }
   }
 

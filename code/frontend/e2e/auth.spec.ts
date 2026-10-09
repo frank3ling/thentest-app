@@ -41,6 +41,6 @@ test.describe('Authentication Flow', () => {
     await expect(dashboardTab).toContainText('Dashboard')
     
     // Header brand is shown
-    await expect(page.locator('header .brand')).toHaveText('ThenTest')
+    await expect(page.locator('.sidebar .brand')).toHaveText('ThenTest')
   })
 })
