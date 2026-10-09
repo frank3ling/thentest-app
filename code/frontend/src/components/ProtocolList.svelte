@@ -578,13 +578,20 @@
     color: var(--color-error-text);
   }
 
+  /* Fixed layout so the table fits the 1024px minimum width next to the navigation (F-FE-080):
+     the side columns keep their width, the invariant column takes the rest and truncates. */
+  table {
+    table-layout: fixed;
+  }
+
   .col-result {
-    width: 150px;
+    width: 130px;
+    white-space: nowrap;
   }
 
   .col-severity {
     white-space: nowrap;
-    width: 90px;
+    width: 96px;
   }
 
   .col-invariant {
@@ -592,11 +599,12 @@
   }
 
   .col-actor {
-    width: 180px;
+    width: 140px;
+    overflow-wrap: anywhere;
   }
 
   .col-labels {
-    width: 320px;
+    width: 190px;
   }
 
   /* Severity badges styling is now managed by SeverityBadge.svelte */
@@ -607,7 +615,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 500px;
+    max-width: 100%;
   }
 
   .preview-failed {
@@ -656,6 +664,7 @@
 
   .inv-title {
     font-weight: 500;
+    overflow-wrap: anywhere;
   }
   .inv-id {
     font-size: var(--font-size-xs);
@@ -670,7 +679,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    max-width: 320px;
+    max-width: 100%;
   }
 
   .label-badge {
@@ -681,6 +690,10 @@
     /* Tappable filter control — enlarge hit area without exploding row height. */
     padding: 6px 10px;
     border-radius: 3px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     cursor: pointer;
     transition: all 120ms ease;
   }
