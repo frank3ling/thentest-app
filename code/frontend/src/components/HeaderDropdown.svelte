@@ -153,7 +153,9 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--color-primary);
+    /* 650 like the primary button: white on --color-primary is only 3.1:1, 650 gives 4.87:1
+       (INV-A11Y-003, F-FE-076, see design-system.md). */
+    background: var(--color-primary-650);
     color: white;
     font-size: 12px;
     font-weight: 600;
@@ -162,7 +164,7 @@
     transition: all 120ms cubic-bezier(0.4, 0, 0.2, 1);
   }
   .avatar-btn:hover .avatar {
-    background: var(--color-primary-600);
+    background: var(--color-primary-700);
   }
   .avatar-btn:active .avatar {
     transform: scale(0.95);
