@@ -247,6 +247,7 @@ export const userService = {
       await protocolRepository.anonymizeCreatedBy(id, tx);
       await userRepository.anonymizeSystemTokensCreatedBy(id, tx);
       await userRepository.anonymizeInvitesCreatedBy(id, tx);
+      await userRepository.anonymizeInvitesForEmail(user.email, tx);
       await userRepository.deleteUser(id, tx);
 
       await events.emit("user:deleted", { tx, auth, record: { id: user.id, email: user.email } });

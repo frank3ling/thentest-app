@@ -193,6 +193,11 @@ export const userRepository = {
     await tx.update(invites).set({ createdBy: "[deleted]" }).where(eq(invites.createdBy, userId));
   },
 
+  // Invites addressed TO the deleted user still carry their email (INV-AUTH-006, F-API-155).
+  async anonymizeInvitesForEmail(email: string, tx: TxClient = db) {
+    await tx.update(invites).set({ email: "[deleted]" }).where(eq(invites.email, email));
+  },
+
   async findSystemTokenByHash(tokenHash: string, tx: TxClient = db) {
     return (
       await tx.select().from(systemTokens).where(eq(systemTokens.tokenHash, tokenHash)).limit(1)
