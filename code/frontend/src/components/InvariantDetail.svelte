@@ -381,7 +381,7 @@
     gap: var(--space-4);
     background: rgba(248, 113, 113, 0.1);
     border: 1px solid rgba(248, 113, 113, 0.25);
-    color: #f87171;
+    color: var(--color-error-text);
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius);
     margin-bottom: var(--space-6);
@@ -426,7 +426,7 @@
   }
 
   .run-back-btn {
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .run-back-btn:hover {
@@ -720,7 +720,7 @@
   }
 
   .error-text {
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   /* Runs List Styling */
@@ -768,7 +768,7 @@
   }
   .all-runs-link {
     font-size: var(--font-size-sm);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     text-decoration: none;
     font-weight: 500;
     transition: color 150ms ease;
@@ -781,7 +781,7 @@
   .alert-warning {
     background: rgba(251, 191, 36, 0.1);
     border: 1px solid rgba(251, 191, 36, 0.25);
-    color: #fbbf24;
+    color: var(--color-warning);
   }
 
   .alert-icon {

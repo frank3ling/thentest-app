@@ -20,17 +20,25 @@
   --color-secondary-600: #2b8a85;
   --color-secondary-700: #1f6e6a;
 
+  /* Accent colours as TEXT on the dark surfaces (PR-110): slightly lighter than the fill
+     tokens so they reach >=4.5:1 on bg, surface and surface-raised. Fills/borders keep
+     the base tokens. */
+  --color-primary-text: #e68c69;
+  --color-secondary-text: #44b3ad;
+  --color-error-text: #f97e7e;
+
   /* Surfaces */
-  --color-bg: #121316;
-  --color-surface: #1c1e24;
-  --color-surface-raised: #252830;
-  --color-border: rgba(255, 255, 255, 0.08);
-  --color-border-subtle: rgba(255, 255, 255, 0.04);
+  /* Deep grey instead of near-black (PR-110) */
+  --color-bg: #212329;
+  --color-surface: #2a2d34;
+  --color-surface-raised: #343842;
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-border-subtle: rgba(255, 255, 255, 0.05);
 
   /* Text */
-  --color-text: #ededf0;
-  --color-text-muted: #9ca0b0;
-  --color-text-disabled: #5c6070;
+  --color-text: #f0f1f4;
+  --color-text-muted: #b0b4c1;
+  --color-text-disabled: #6f7484;
 
   /* Semantic */
   --color-success: #34d399;
@@ -94,7 +102,7 @@ body {
 }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-primary-text);
   text-decoration: none;
 }
 
@@ -265,7 +273,7 @@ tbody tr:hover td:last-child {
   color: var(--color-success);
 }
 .result-failed {
-  color: var(--color-error);
+  color: var(--color-error-text);
 }
 .result-not-testable {
   color: var(--color-warning);

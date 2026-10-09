@@ -403,7 +403,7 @@
   }
 
   .error-text {
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   .table-wrap {
@@ -470,7 +470,7 @@
 
   .label-chip.active {
     background: rgba(224, 115, 72, 0.15);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     border-color: rgba(224, 115, 72, 0.3);
   }
 
@@ -527,7 +527,7 @@
     display: inline-block;
     font-size: 10px;
     font-weight: 600;
-    color: var(--color-secondary);
+    color: var(--color-secondary-text);
     margin-right: var(--space-1);
     vertical-align: middle;
   }
@@ -545,7 +545,7 @@
   }
 
   .result-failed {
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   .result-not-testable {

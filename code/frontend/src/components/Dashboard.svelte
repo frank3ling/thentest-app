@@ -402,7 +402,7 @@
   }
 
   .preview-failed {
-    color: var(--color-error);
+    color: var(--color-error-text);
     font-weight: 500;
   }
 
@@ -441,7 +441,7 @@
   }
 
   .result-failed {
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   .result-not-testable {

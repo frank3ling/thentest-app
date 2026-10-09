@@ -241,7 +241,7 @@
     margin-top: var(--space-2);
   }
   .about-links a {
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .menu-icon {

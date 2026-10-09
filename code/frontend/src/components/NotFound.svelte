@@ -43,7 +43,7 @@
     height: 64px;
     border-radius: 50%;
     background: rgba(224, 115, 72, 0.1);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -59,7 +59,7 @@
     font-size: 4rem;
     margin: 0;
     line-height: 1;
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     font-weight: 800;
   }
 

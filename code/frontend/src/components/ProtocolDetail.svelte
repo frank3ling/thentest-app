@@ -246,7 +246,7 @@
   }
 
   .run-back-btn {
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .run-back-btn:hover {
@@ -522,7 +522,7 @@
 
   .close-fullscreen-btn:hover {
     border-color: var(--color-primary);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .empty {
@@ -532,7 +532,7 @@
   }
 
   .error-text {
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   .muted-text {

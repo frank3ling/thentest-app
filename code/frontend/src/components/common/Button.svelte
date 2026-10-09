@@ -115,7 +115,7 @@
   }
   button.secondary:hover:not(:disabled) {
     border-color: var(--color-primary);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
   button.secondary:active:not(:disabled) {
     border-color: var(--color-primary-700);
@@ -126,7 +126,7 @@
   button.danger {
     background: transparent;
     border: 1px solid var(--color-error);
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
   button.danger:hover:not(:disabled) {
     background: rgba(248, 113, 113, 0.1);

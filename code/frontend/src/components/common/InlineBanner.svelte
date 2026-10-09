@@ -93,7 +93,7 @@
   /* Error */
   .banner.error {
     background: rgba(248, 113, 113, 0.1);
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   /* Warning */
@@ -105,7 +105,7 @@
   /* Info */
   .banner.info {
     background: rgba(58, 175, 169, 0.1);
-    color: var(--color-secondary);
+    color: var(--color-secondary-text);
   }
 
   .close-btn {

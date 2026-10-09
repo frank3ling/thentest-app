@@ -209,7 +209,7 @@
     background: var(--color-surface-raised);
   }
   .sidebar a.active {
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     background: var(--color-surface-raised);
     font-weight: 600;
   }
@@ -238,7 +238,7 @@
   .sidebar .nav-action:hover,
   .sidebar .nav-action-back:hover {
     border-color: var(--color-primary);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     background: transparent;
   }
   .sidebar .nav-action.active {

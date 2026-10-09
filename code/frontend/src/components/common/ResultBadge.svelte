@@ -35,28 +35,30 @@
     line-height: 1;
   }
 
+  /* Badge pattern from design-system.md: surface background, coloured left edge and text
+     (a translucent tint would push the text below 4.5:1 on cards — PR-110). */
   .result-badge.result-passed {
-    background: rgba(52, 211, 153, 0.18);
-    color: #34d399;
-    border: 1px solid rgba(52, 211, 153, 0.3);
-    border-left: 3px solid #34d399;
+    background: var(--color-surface);
+    color: var(--color-success);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-success);
     box-shadow: 0 0 12px rgba(52, 211, 153, 0.15);
   }
 
   .result-badge.result-failed {
-    background: rgba(248, 113, 113, 0.18);
-    color: #f87171;
-    border: 1px solid rgba(248, 113, 113, 0.3);
-    border-left: 3px solid #f87171;
+    background: var(--color-surface);
+    color: var(--color-error-text);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-error);
     box-shadow: 0 0 12px rgba(248, 113, 113, 0.2);
     animation: pulse-badge 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 
   .result-badge.result-not-testable {
-    background: rgba(251, 191, 36, 0.18);
-    color: #fbbf24;
-    border: 1px solid rgba(251, 191, 36, 0.3);
-    border-left: 3px solid #fbbf24;
+    background: var(--color-surface);
+    color: var(--color-warning);
+    border: 1px solid var(--color-border);
+    border-left: 3px solid var(--color-warning);
     box-shadow: 0 0 12px rgba(251, 191, 36, 0.15);
   }
 

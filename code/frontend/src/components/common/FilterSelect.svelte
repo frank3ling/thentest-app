@@ -72,7 +72,7 @@
   select.active {
     border-color: var(--color-primary);
     background: rgba(224, 115, 72, 0.05);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     font-weight: 500;
   }
 </style>

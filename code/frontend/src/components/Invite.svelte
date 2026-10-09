@@ -197,7 +197,7 @@
 
   .error {
     font-size: var(--font-size-sm);
-    color: var(--color-error);
+    color: var(--color-error-text);
     padding: var(--space-2) var(--space-3);
     background: rgba(248, 113, 113, 0.1);
     border-radius: var(--radius);

@@ -575,7 +575,7 @@
   .alert.error {
     background: rgba(248, 113, 113, 0.15);
     border: 1px solid rgba(248, 113, 113, 0.25);
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   .col-result {
@@ -611,7 +611,7 @@
   }
 
   .preview-failed {
-    color: var(--color-error);
+    color: var(--color-error-text);
     font-weight: 500;
   }
 
@@ -639,15 +639,15 @@
   }
   .status-indicator-badge.passed {
     background: rgba(16, 185, 129, 0.15);
-    color: #34d399;
+    color: var(--color-success);
   }
   .status-indicator-badge.failed {
     background: rgba(239, 68, 68, 0.15);
-    color: #f87171;
+    color: var(--color-error-text);
   }
   .status-indicator-badge.not-testable {
     background: rgba(245, 158, 11, 0.15);
-    color: #fbbf24;
+    color: var(--color-warning);
   }
 
   .relative-time {
@@ -686,11 +686,11 @@
   }
   .label-badge:hover {
     border-color: var(--color-primary);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
   .label-badge.active {
     background: rgba(224, 115, 72, 0.15);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     border-color: rgba(224, 115, 72, 0.3);
   }
   .detail-badge {

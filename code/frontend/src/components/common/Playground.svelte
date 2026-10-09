@@ -35,19 +35,21 @@
   // Dummy attachments
   const dummyAttachments = [
     {
-      url: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=640&auto=format&fit=crop&q=60',
+      // Local sample instead of a remote image: the Free build loads no external resources (INV-COMPL-002)
+      url: '/playground-sample.svg',
       type: 'image' as const,
       name: 'screenshot-verification-run-1.png',
       sizeBytes: 154231
     },
     {
-      url: 'https://www.w3schools.com/html/mov_bbb.mp4',
+      // Same-origin placeholder (not shipped): demonstrates the player without an external request
+      url: '/playground-sample.webm',
       type: 'video' as const,
       name: 'agent-recording.mp4',
       sizeBytes: 1048576
     },
     {
-      url: 'https://raw.githubusercontent.com/thentest/thentest/main/README.md',
+      url: 'https://github.com/frank3ling/thentest-app/blob/main/README.md',
       type: 'other' as const,
       name: 'playwright-runner-log.txt',
       sizeBytes: 12450
@@ -406,7 +408,7 @@
 
   .badge {
     background: rgba(224, 115, 72, 0.15);
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     border: 1px solid rgba(224, 115, 72, 0.3);
     border-radius: 4px;
     padding: 2px 8px;
@@ -458,7 +460,7 @@
 
   .code-ref {
     font-family: var(--font-mono);
-    color: var(--color-secondary);
+    color: var(--color-secondary-text);
     background: rgba(58, 175, 169, 0.08);
     padding: 2px 6px;
     border-radius: 4px;

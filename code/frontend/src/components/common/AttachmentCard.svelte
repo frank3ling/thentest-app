@@ -164,7 +164,6 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3);
-    background: rgba(255, 255, 255, 0.02);
     border: 1px dashed var(--color-border);
     border-radius: var(--radius);
   }
@@ -172,7 +171,7 @@
   .download-link {
     font-size: var(--font-size-sm);
     font-weight: 500;
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .download-link:hover {
@@ -190,13 +189,13 @@
   }
 
   .warning-icon {
-    color: var(--color-error);
+    color: var(--color-error-text);
     flex-shrink: 0;
   }
 
   .unsafe-text {
     font-size: var(--font-size-sm);
     font-weight: 500;
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 </style>

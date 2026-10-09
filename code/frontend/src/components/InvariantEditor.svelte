@@ -355,7 +355,7 @@
   .editor-error {
     background: rgba(248, 113, 113, 0.1);
     border: 1px solid rgba(248, 113, 113, 0.2);
-    color: var(--color-error);
+    color: var(--color-error-text);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);
     margin-bottom: var(--space-3);
@@ -382,7 +382,7 @@
   }
 
   .required {
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   .field-row {
@@ -430,7 +430,7 @@
   }
 
   .label-remove:hover {
-    color: var(--color-error);
+    color: var(--color-error-text);
   }
 
   .btn-small {
@@ -452,7 +452,7 @@
   }
 
   .field-error-msg {
-    color: var(--color-error);
+    color: var(--color-error-text);
     font-size: 12px;
     margin-top: 2px;
   }

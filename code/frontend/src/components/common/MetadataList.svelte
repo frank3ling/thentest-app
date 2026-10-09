@@ -85,7 +85,7 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: var(--color-primary);
+    color: var(--color-primary-text);
     text-decoration: none;
     max-width: 180px;
     white-space: nowrap;
@@ -96,7 +96,7 @@
   }
 
   .ref-link:hover {
-    color: var(--color-primary-600);
+    color: var(--color-primary-text);
     text-decoration: underline;
   }
 

@@ -182,7 +182,7 @@
     transition: color 150ms ease;
   }
   .brand-link:hover {
-    color: var(--color-primary);
+    color: var(--color-primary-text);
   }
 
   .brand {
