@@ -12,6 +12,9 @@ result.
 
 ## Why Invariants
 
+The name says it: in **Given → When → Then**, the *Then* is what actually matters — the outcome
+that must hold. ThenTest keeps the *Then* and leaves the *Given* and *When* to whoever verifies it.
+
 Step-by-step test cases describe **how** to test: open this page, click that button, expect this
 list. They break whenever the UI changes, and they turn an AI assistant into an expensive macro
 recorder. An invariant describes only **what** must be true:

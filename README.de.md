@@ -12,6 +12,9 @@ welchem Ergebnis.
 
 ## Warum Invarianten
 
+Der Name sagt es: In **Given → When → Then** kommt es auf das *Then* an — das Ergebnis, das gelten
+muss. ThenTest behält das *Then* und überlässt *Given* und *When* dem, der prüft.
+
 Schrittweise Testfälle beschreiben, **wie** getestet wird: diese Seite öffnen, jenen Button klicken,
 diese Liste erwarten. Sie brechen bei jeder UI-Änderung und machen einen KI-Assistenten zum teuren
 Makro-Recorder. Eine Invariante beschreibt nur, **was** gelten muss:
