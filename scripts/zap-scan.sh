@@ -10,7 +10,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-REPORT_DIR="$PROJECT_ROOT/../../reports"
+REPORT_DIR="${ZAP_REPORT_DIR:-$PROJECT_ROOT/reports}"
 OPENAPI_URL="http://host.docker.internal:3000/api/v1/openapi.json"
 ZAP_IMAGE="ghcr.io/zaproxy/zaproxy:stable"
 TIMESTAMP=$(date +%Y%m%d-%H%M%S)

@@ -1,5 +1,5 @@
-// Spec Linter — validates OpenSpec-style spec files.
-// Usage: npx tsx openspec-poc/lint-spec.ts openspec-poc/specs/invariant-management/spec.md
+// Spec Linter — validates spec files (### Requirement / #### Scenario structure, INV references).
+// Usage (from code/api, which provides tsx): npx tsx ../../scripts/lint-spec.ts <path/to/spec.md>
 
 import { readFileSync } from "fs";
 import { basename } from "path";

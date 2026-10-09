@@ -5,3 +5,6 @@
 analyses/*.DS_Store
 .DS_Store
 data/
+
+# ZAP scan output (scripts/zap-scan.sh)
+reports/
