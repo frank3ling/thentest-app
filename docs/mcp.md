@@ -40,8 +40,9 @@ claude mcp add --transport http thentest http://localhost:3000/mcp \
 ### 2. Local stdio server (via the CLI)
 
 For clients that only support command-based (stdio) MCP servers, the
-`@thentest/cli` includes a local MCP server. It
-offers the same tools and forwards each call to the ThenTest REST API.
+`@thentest/cli` includes a local stdio server. It
+relays every MCP message unchanged to your instance's `/mcp` endpoint, so tools and prompts are always
+exactly those of the instance.
 
 *   **Command:** `npx -y @thentest/cli@latest mcp`
 *   **Environment variables:**
