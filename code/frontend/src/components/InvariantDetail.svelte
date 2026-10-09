@@ -138,8 +138,8 @@
         <div class="meta-chips">
           <span class="status-badge status-{invariant.status}">{invariant.status.charAt(0).toUpperCase() + invariant.status.slice(1)}</span>
           <SeverityBadge severity={invariant.severity} />
-          {#if !invariant.createdBy.includes('@') && invariant.createdBy !== 'admin' && invariant.createdBy !== 'user'}
-            <span class="agent-badge">Agent</span>
+          {#if invariant.source === 'ai'}
+            <span class="agent-badge" title="Created by an agent via API key or MCP">Agent</span>
           {/if}
         </div>
       </div>
