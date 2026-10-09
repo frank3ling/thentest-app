@@ -474,8 +474,8 @@
 
   .label-chip:hover {
     color: var(--color-text);
-    border-color: rgba(255, 255, 255, 0.2);
-    background: var(--color-surface-hover, rgba(255, 255, 255, 0.05));
+    border-color: color-mix(in srgb, var(--color-white) 20%, transparent);
+    background: var(--color-surface-hover, color-mix(in srgb, var(--color-white) 5%, transparent));
   }
 
   /* "+N" summary of labels beyond the first three (REQ-UI-072): informative, not a filter. */
@@ -491,9 +491,9 @@
   }
 
   .label-chip.active {
-    background: rgba(224, 115, 72, 0.15);
+    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
     color: var(--color-primary-text);
-    border-color: rgba(224, 115, 72, 0.3);
+    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
   }
 
   .muted {

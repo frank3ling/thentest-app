@@ -407,9 +407,9 @@
   }
 
   .badge {
-    background: rgba(224, 115, 72, 0.15);
+    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
     color: var(--color-primary-text);
-    border: 1px solid rgba(224, 115, 72, 0.3);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 30%, transparent);
     border-radius: 4px;
     padding: 2px 8px;
     font-size: var(--font-size-xs);
@@ -432,7 +432,7 @@
     border: 1px solid var(--color-border-subtle);
     border-radius: var(--radius);
     padding: var(--space-6);
-    background: rgba(255, 255, 255, 0.01);
+    background: color-mix(in srgb, var(--color-white) 1%, transparent);
   }
 
   .playground-section h2 {
@@ -461,7 +461,7 @@
   .code-ref {
     font-family: var(--font-mono);
     color: var(--color-secondary-text);
-    background: rgba(58, 175, 169, 0.08);
+    background: color-mix(in srgb, var(--color-secondary) 8%, transparent);
     padding: 2px 6px;
     border-radius: 4px;
     font-size: 0.9em;

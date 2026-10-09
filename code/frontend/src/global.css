@@ -44,6 +44,31 @@
   --color-success: #34d399;
   --color-error: #f87171;
   --color-warning: #fbbf24;
+  --color-info: #60a5fa;
+  --color-neutral: #a1a1aa;
+
+  /* Fixed colours that components may only use via these tokens (REQ-DS-001, PR-115). Transparent
+     tints: color-mix(in srgb, var(--token) N%, transparent). */
+  --color-white: #ffffff;
+  --color-black: #000000;
+  --color-agent: #a78bfa;
+  --color-code-bg: #15161a;
+
+  /* Severity: fill/border tone + light text tone for badges */
+  --color-severity-critical: #dc2626;
+  --color-severity-critical-text: #fca5a5;
+  --color-severity-high: #ea580c;
+  --color-severity-high-text: #fed7aa;
+  --color-severity-medium: #ca8a04;
+  --color-severity-medium-text: #fef08a;
+  --color-severity-low: var(--color-neutral);
+  --color-severity-low-text: #e4e4e7;
+
+  /* Status badge text tones (borders use success/warning/error/neutral) */
+  --color-status-pending-text: #fde047;
+  --color-status-active-text: #a7f3d0;
+  --color-status-inactive-text: #fca5a5;
+  --color-status-archived-text: #e4e4e7;
 
   /* Spacing */
   --space-1: 4px;

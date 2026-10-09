@@ -136,8 +136,8 @@
     position: absolute;
     bottom: var(--space-2);
     right: var(--space-2);
-    background: rgba(0, 0, 0, 0.6);
-    color: white;
+    background: color-mix(in srgb, var(--color-black) 60%, transparent);
+    color: var(--color-white);
     font-size: var(--font-size-xs);
     padding: 2px 6px;
     border-radius: 3px;
@@ -156,7 +156,7 @@
     width: 100%;
     height: 100%;
     display: block;
-    background: black;
+    background: var(--color-black);
   }
 
   .download-container {
@@ -183,8 +183,8 @@
     align-items: center;
     gap: var(--space-2);
     padding: var(--space-3);
-    background: rgba(248, 113, 113, 0.08);
-    border: 1px solid rgba(248, 113, 113, 0.25);
+    background: color-mix(in srgb, var(--color-error) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-error) 25%, transparent);
     border-radius: var(--radius);
   }
 

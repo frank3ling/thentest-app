@@ -23,7 +23,7 @@
     border-radius: var(--radius);
     margin-bottom: var(--space-6);
     flex-wrap: wrap;
-    background: rgba(255, 255, 255, 0.02);
+    background: color-mix(in srgb, var(--color-white) 2%, transparent);
     border: 1px solid var(--color-border);
   }
 </style>

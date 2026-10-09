@@ -155,7 +155,7 @@
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(18, 19, 22, 0.65);
+    background: color-mix(in srgb, var(--color-black) 65%, transparent);
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
     display: flex;
@@ -170,7 +170,7 @@
     border-radius: var(--radius);
     width: 100%;
     max-width: 500px;
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 16px 48px color-mix(in srgb, var(--color-black) 50%, transparent);
     display: flex;
     flex-direction: column;
     max-height: 90vh;

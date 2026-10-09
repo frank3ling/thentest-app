@@ -68,7 +68,7 @@
 
   .kpi-card.interactive:hover {
     background: var(--color-surface-raised);
-    border-color: rgba(255, 255, 255, 0.12);
+    border-color: color-mix(in srgb, var(--color-white) 12%, transparent);
   }
 
   .kpi-title {
@@ -92,7 +92,7 @@
     width: 36px;
     height: 36px;
     border-radius: var(--radius);
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--color-white) 3%, transparent);
     color: var(--color-text-muted);
   }
 
@@ -111,35 +111,35 @@
 
   /* Variant-specific adjustments */
   .kpi-card.success {
-    border-color: rgba(16, 185, 129, 0.2);
+    border-color: color-mix(in srgb, var(--color-success) 20%, transparent);
   }
   .kpi-card.success .kpi-icon {
-    color: #10b981;
-    background: rgba(16, 185, 129, 0.08);
+    color: var(--color-success);
+    background: color-mix(in srgb, var(--color-success) 8%, transparent);
   }
   .kpi-card.success:hover {
-    border-color: rgba(16, 185, 129, 0.35);
+    border-color: color-mix(in srgb, var(--color-success) 35%, transparent);
   }
 
   .kpi-card.warning {
-    border-color: rgba(245, 158, 11, 0.2);
+    border-color: color-mix(in srgb, var(--color-warning) 20%, transparent);
   }
   .kpi-card.warning .kpi-icon {
-    color: #f59e0b;
-    background: rgba(245, 158, 11, 0.08);
+    color: var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 8%, transparent);
   }
   .kpi-card.warning:hover {
-    border-color: rgba(245, 158, 11, 0.35);
+    border-color: color-mix(in srgb, var(--color-warning) 35%, transparent);
   }
 
   .kpi-card.danger {
-    border-color: rgba(239, 68, 68, 0.2);
+    border-color: color-mix(in srgb, var(--color-error) 20%, transparent);
   }
   .kpi-card.danger .kpi-icon {
-    color: #ef4444;
-    background: rgba(239, 68, 68, 0.08);
+    color: var(--color-error-text);
+    background: color-mix(in srgb, var(--color-error) 8%, transparent);
   }
   .kpi-card.danger:hover {
-    border-color: rgba(239, 68, 68, 0.35);
+    border-color: color-mix(in srgb, var(--color-error) 35%, transparent);
   }
 </style>

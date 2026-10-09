@@ -299,7 +299,7 @@
     border-bottom: 1px solid var(--color-border);
     line-height: 1.2;
     vertical-align: middle;
-    border-left-color: #a78bfa;
+    border-left-color: var(--color-agent);
   }
 
   /* Grid Layout */
@@ -356,13 +356,13 @@
 
   .detail-section:hover,
   .sidebar-section:hover {
-    border-color: rgba(255, 255, 255, 0.12);
+    border-color: color-mix(in srgb, var(--color-white) 12%, transparent);
   }
 
   .statement-card {
-    border: 1px solid rgba(224, 115, 72, 0.4);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
     border-left: 4px solid var(--color-primary);
-    background: linear-gradient(90deg, rgba(224, 115, 72, 0.02) 0%, transparent 100%), var(--color-surface);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 2%, transparent) 0%, transparent 100%), var(--color-surface);
   }
 
   .detail-section h2,
@@ -405,7 +405,7 @@
   }
 
   .label-tag {
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--color-white) 6%, transparent);
     border: 1px solid var(--color-border);
     border-radius: 9999px;
     padding: 3px 12px;
@@ -456,7 +456,7 @@
   .markdown-content :global(code) {
     font-family: var(--font-mono);
     font-size: 0.9em;
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--color-white) 6%, transparent);
     padding: 2px 5px;
     border-radius: 3px;
     border: 1px solid var(--color-border);
@@ -464,7 +464,7 @@
   }
 
   .markdown-content :global(pre) {
-    background: #15161a;
+    background: var(--color-code-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     padding: var(--space-3) var(--space-4);
@@ -490,7 +490,7 @@
     right: 0;
     bottom: 0;
     z-index: 1000;
-    background: rgba(0, 0, 0, 0.9);
+    background: color-mix(in srgb, var(--color-black) 90%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -512,7 +512,7 @@
     max-height: 80dvh;
     object-fit: contain;
     border-radius: var(--radius);
-    box-shadow: 0 0 32px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 0 32px color-mix(in srgb, var(--color-black) 80%, transparent);
   }
 
   .close-fullscreen-btn {

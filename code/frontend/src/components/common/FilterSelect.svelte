@@ -60,7 +60,7 @@
 
   select:hover {
     color: var(--color-text);
-    border-color: rgba(255, 255, 255, 0.2);
+    border-color: color-mix(in srgb, var(--color-white) 20%, transparent);
   }
 
   select:focus {
@@ -71,7 +71,7 @@
 
   select.active {
     border-color: var(--color-primary);
-    background: rgba(224, 115, 72, 0.05);
+    background: color-mix(in srgb, var(--color-primary) 5%, transparent);
     color: var(--color-primary-text);
     font-weight: 500;
   }

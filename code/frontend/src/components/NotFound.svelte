@@ -35,14 +35,14 @@
     max-width: 480px;
     width: 100%;
     text-align: center;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.24);
+    box-shadow: 0 8px 32px color-mix(in srgb, var(--color-black) 24%, transparent);
   }
 
   .icon-wrap {
     width: 64px;
     height: 64px;
     border-radius: 50%;
-    background: rgba(224, 115, 72, 0.1);
+    background: color-mix(in srgb, var(--color-primary) 10%, transparent);
     color: var(--color-primary-text);
     display: flex;
     align-items: center;

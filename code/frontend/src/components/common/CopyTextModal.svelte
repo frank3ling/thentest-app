@@ -27,7 +27,7 @@
 
 <Modal {isOpen} {title} {onclose}>
   {#if warningText}
-    <p id="copy-modal-hint" class="hint warning-text" style="margin: 0 0 var(--space-4) 0; color: var(--color-warning, #f59e0b); font-size: var(--font-size-sm); line-height: 1.5;">
+    <p id="copy-modal-hint" class="hint warning-text" style="margin: 0 0 var(--space-4) 0; color: var(--color-warning); font-size: var(--font-size-sm); line-height: 1.5;">
       {warningText}
     </p>
   {/if}

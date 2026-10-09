@@ -30,23 +30,23 @@
   }
 
   .severity-badge.severity-critical {
-    border-left-color: #dc2626;
-    background: rgba(220, 38, 38, 0.12);
-    color: #fca5a5;
+    border-left-color: var(--color-severity-critical);
+    background: color-mix(in srgb, var(--color-severity-critical) 12%, transparent);
+    color: var(--color-severity-critical-text);
   }
   .severity-badge.severity-high {
-    border-left-color: #ea580c;
-    background: rgba(234, 88, 12, 0.15);
-    color: #fed7aa;
+    border-left-color: var(--color-severity-high);
+    background: color-mix(in srgb, var(--color-severity-high) 15%, transparent);
+    color: var(--color-severity-high-text);
   }
   .severity-badge.severity-medium {
-    border-left-color: #ca8a04;
-    background: rgba(202, 138, 4, 0.15);
-    color: #fef08a;
+    border-left-color: var(--color-severity-medium);
+    background: color-mix(in srgb, var(--color-severity-medium) 15%, transparent);
+    color: var(--color-severity-medium-text);
   }
   .severity-badge.severity-low {
-    border-left-color: #a1a1aa;
-    background: rgba(161, 161, 170, 0.12);
-    color: #e4e4e7;
+    border-left-color: var(--color-severity-low);
+    background: color-mix(in srgb, var(--color-neutral) 12%, transparent);
+    color: var(--color-severity-low-text);
   }
 </style>

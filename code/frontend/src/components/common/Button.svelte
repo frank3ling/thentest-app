@@ -96,9 +96,9 @@
 
   /* Primary */
   button.primary {
-    /* 650 instead of primary: white on #e07348 is only ~3.1:1; 650 gives 4.87:1 (WCAG AA). */
+    /* 650 instead of primary: white on --color-primary is only ~3.1:1; 650 gives 4.87:1 (WCAG AA). */
     background: var(--color-primary-650);
-    color: white;
+    color: var(--color-white);
   }
   button.primary:hover:not(:disabled) {
     background: var(--color-primary-700);
@@ -119,7 +119,7 @@
   }
   button.secondary:active:not(:disabled) {
     border-color: var(--color-primary-700);
-    background: rgba(255, 255, 255, 0.02);
+    background: color-mix(in srgb, var(--color-white) 2%, transparent);
   }
 
   /* Danger */
@@ -129,10 +129,10 @@
     color: var(--color-error-text);
   }
   button.danger:hover:not(:disabled) {
-    background: rgba(248, 113, 113, 0.1);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
   }
   button.danger:active:not(:disabled) {
-    background: rgba(248, 113, 113, 0.2);
+    background: color-mix(in srgb, var(--color-error) 20%, transparent);
   }
 
   /* Ghost */

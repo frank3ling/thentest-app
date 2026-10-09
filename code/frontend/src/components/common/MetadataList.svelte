@@ -75,7 +75,7 @@
   }
 
   .unsafe-val {
-    color: var(--color-danger, #c0392b);
+    color: var(--color-error-text);
     text-align: right;
     word-break: break-all;
     font-style: italic;

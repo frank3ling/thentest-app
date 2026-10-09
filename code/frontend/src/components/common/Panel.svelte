@@ -58,7 +58,7 @@
 
   .panel.raised {
     background: var(--color-surface-raised);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 4px 16px color-mix(in srgb, var(--color-black) 30%, transparent);
   }
 
   .panel.interactive {
@@ -68,7 +68,7 @@
   .panel.interactive:hover {
     transform: translateY(-1px);
     background: var(--color-surface-raised);
-    border-color: rgba(224, 115, 72, 0.2);
+    border-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
   }
 
   .panel.interactive:active {

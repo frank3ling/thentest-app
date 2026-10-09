@@ -42,7 +42,7 @@
     color: var(--color-success);
     border: 1px solid var(--color-border);
     border-left: 3px solid var(--color-success);
-    box-shadow: 0 0 12px rgba(52, 211, 153, 0.15);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-success) 15%, transparent);
   }
 
   .result-badge.result-failed {
@@ -50,7 +50,7 @@
     color: var(--color-error-text);
     border: 1px solid var(--color-border);
     border-left: 3px solid var(--color-error);
-    box-shadow: 0 0 12px rgba(248, 113, 113, 0.2);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-error) 20%, transparent);
     animation: pulse-badge 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 
@@ -59,17 +59,17 @@
     color: var(--color-warning);
     border: 1px solid var(--color-border);
     border-left: 3px solid var(--color-warning);
-    box-shadow: 0 0 12px rgba(251, 191, 36, 0.15);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-warning) 15%, transparent);
   }
 
   @keyframes pulse-badge {
     0%, 100% {
       opacity: 1;
-      box-shadow: 0 0 12px rgba(248, 113, 113, 0.2);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--color-error) 20%, transparent);
     }
     50% {
       opacity: .85;
-      box-shadow: 0 0 18px rgba(248, 113, 113, 0.35);
+      box-shadow: 0 0 18px color-mix(in srgb, var(--color-error) 35%, transparent);
     }
   }
 </style>

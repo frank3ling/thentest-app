@@ -276,7 +276,7 @@
   }
   .sidebar .nav-action.active {
     background: var(--color-primary);
-    color: white;
+    color: var(--color-white);
     border-color: var(--color-primary);
   }
 
@@ -284,9 +284,9 @@
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: #ef4444;
+    background: var(--color-error);
     display: inline-block;
-    box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+    box-shadow: 0 0 6px color-mix(in srgb, var(--color-error) 60%, transparent);
   }
 
   :global(.sidebar .nav-icon) {

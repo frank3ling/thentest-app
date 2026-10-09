@@ -175,7 +175,7 @@
     /* 650 like the primary button: white on --color-primary is only 3.1:1, 650 gives 4.87:1
        (INV-A11Y-003, F-FE-076, see design-system.md). */
     background: var(--color-primary-650);
-    color: white;
+    color: var(--color-white);
     font-size: var(--font-size-xs);
     font-weight: 600;
     letter-spacing: 0.5px;
@@ -211,7 +211,7 @@
     background: var(--color-surface-raised);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-black) 40%, transparent);
     z-index: 300;
     overflow: hidden;
   }

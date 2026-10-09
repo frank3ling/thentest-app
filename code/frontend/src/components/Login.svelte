@@ -164,7 +164,7 @@
     font-size: var(--font-size-sm);
     color: var(--color-error-text);
     padding: var(--space-2) var(--space-3);
-    background: rgba(248, 113, 113, 0.1);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
     border-radius: var(--radius);
   }
 
@@ -172,7 +172,7 @@
     font-size: var(--font-size-sm);
     color: var(--color-warning);
     padding: var(--space-2) var(--space-3);
-    background: rgba(251, 191, 36, 0.1);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
     border-radius: var(--radius);
     margin-bottom: var(--space-4);
   }

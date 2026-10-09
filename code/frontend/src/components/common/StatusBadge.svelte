@@ -36,23 +36,23 @@
   }
 
   .status-badge.status-pending {
-    border-left-color: #fbbf24;
-    background: rgba(251, 191, 36, 0.12);
-    color: #fde047;
+    border-left-color: var(--color-warning);
+    background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+    color: var(--color-status-pending-text);
   }
   .status-badge.status-active {
-    border-left-color: #34d399;
-    background: rgba(52, 211, 153, 0.12);
-    color: #a7f3d0;
+    border-left-color: var(--color-success);
+    background: color-mix(in srgb, var(--color-success) 12%, transparent);
+    color: var(--color-status-active-text);
   }
   .status-badge.status-inactive {
-    border-left-color: #f87171;
-    background: rgba(248, 113, 113, 0.12);
-    color: #fca5a5;
+    border-left-color: var(--color-error);
+    background: color-mix(in srgb, var(--color-error) 12%, transparent);
+    color: var(--color-status-inactive-text);
   }
   .status-badge.status-archived {
-    border-left-color: #a1a1aa;
-    background: rgba(161, 161, 170, 0.12);
-    color: #e4e4e7;
+    border-left-color: var(--color-neutral);
+    background: color-mix(in srgb, var(--color-neutral) 12%, transparent);
+    color: var(--color-status-archived-text);
   }
 </style>

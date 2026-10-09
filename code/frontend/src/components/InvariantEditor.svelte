@@ -354,8 +354,8 @@
   }
 
   .editor-error {
-    background: rgba(248, 113, 113, 0.1);
-    border: 1px solid rgba(248, 113, 113, 0.2);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-error) 20%, transparent);
     color: var(--color-error-text);
     padding: var(--space-2) var(--space-3);
     border-radius: var(--radius);

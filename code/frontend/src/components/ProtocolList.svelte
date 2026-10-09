@@ -550,14 +550,14 @@
     font-size: var(--font-size-sm);
   }
   .alert-info {
-    background: rgba(59, 130, 246, 0.1);
-    border: 1px solid rgba(59, 130, 246, 0.2);
-    color: #60a5fa;
+    background: color-mix(in srgb, var(--color-info) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-info) 20%, transparent);
+    color: var(--color-info);
   }
   .close-indicator {
     background: transparent;
     border: none;
-    color: #60a5fa;
+    color: var(--color-info);
     text-decoration: underline;
     cursor: pointer;
     font-size: var(--font-size-xs);
@@ -578,8 +578,8 @@
     margin-bottom: var(--space-4);
   }
   .alert.error {
-    background: rgba(248, 113, 113, 0.15);
-    border: 1px solid rgba(248, 113, 113, 0.25);
+    background: color-mix(in srgb, var(--color-error) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-error) 25%, transparent);
     color: var(--color-error-text);
   }
 
@@ -651,15 +651,15 @@
     text-align: center;
   }
   .status-indicator-badge.passed {
-    background: rgba(16, 185, 129, 0.15);
+    background: color-mix(in srgb, var(--color-success) 15%, transparent);
     color: var(--color-success);
   }
   .status-indicator-badge.failed {
-    background: rgba(239, 68, 68, 0.15);
+    background: color-mix(in srgb, var(--color-error) 15%, transparent);
     color: var(--color-error-text);
   }
   .status-indicator-badge.not-testable {
-    background: rgba(245, 158, 11, 0.15);
+    background: color-mix(in srgb, var(--color-warning) 15%, transparent);
     color: var(--color-warning);
   }
 
@@ -707,9 +707,9 @@
     color: var(--color-primary-text);
   }
   .label-badge.active {
-    background: rgba(224, 115, 72, 0.15);
+    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
     color: var(--color-primary-text);
-    border-color: rgba(224, 115, 72, 0.3);
+    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
   }
   .detail-badge {
     cursor: default;

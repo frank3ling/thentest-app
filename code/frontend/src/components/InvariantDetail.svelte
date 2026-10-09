@@ -375,8 +375,8 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
-    background: rgba(248, 113, 113, 0.1);
-    border: 1px solid rgba(248, 113, 113, 0.25);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-error) 25%, transparent);
     color: var(--color-error-text);
     padding: var(--space-3) var(--space-4);
     border-radius: var(--radius);
@@ -477,12 +477,12 @@
     vertical-align: middle;
   }
 
-  .status-pending { border-left-color: #fbbf24; }
-  .status-active { border-left-color: #34d399; }
-  .status-inactive { border-left-color: #f87171; }
-  .status-archived { border-left-color: #a1a1aa; }
+  .status-pending { border-left-color: var(--color-warning); }
+  .status-active { border-left-color: var(--color-success); }
+  .status-inactive { border-left-color: var(--color-error); }
+  .status-archived { border-left-color: var(--color-neutral); }
 
-  .agent-badge { border-left-color: #a78bfa; }
+  .agent-badge { border-left-color: var(--color-agent); }
 
   /* Grid Layout */
   .detail-grid {
@@ -538,13 +538,13 @@
 
   .detail-section:hover,
   .sidebar-section:hover {
-    border-color: rgba(255, 255, 255, 0.12);
+    border-color: color-mix(in srgb, var(--color-white) 12%, transparent);
   }
 
   .statement-card {
-    border: 1px solid rgba(224, 115, 72, 0.4);
+    border: 1px solid color-mix(in srgb, var(--color-primary) 40%, transparent);
     border-left: 4px solid var(--color-primary);
-    background: linear-gradient(90deg, rgba(224, 115, 72, 0.02) 0%, transparent 100%), var(--color-surface);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--color-primary) 2%, transparent) 0%, transparent 100%), var(--color-surface);
   }
 
   .detail-section h2,
@@ -607,7 +607,7 @@
   }
 
   .label-tag {
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--color-white) 6%, transparent);
     border: 1px solid var(--color-border);
     border-radius: 9999px;
     padding: 3px 12px;
@@ -658,7 +658,7 @@
   .markdown-content :global(code) {
     font-family: var(--font-mono);
     font-size: 0.9em;
-    background: rgba(255, 255, 255, 0.06);
+    background: color-mix(in srgb, var(--color-white) 6%, transparent);
     padding: 2px 5px;
     border-radius: 3px;
     border: 1px solid var(--color-border);
@@ -666,7 +666,7 @@
   }
 
   .markdown-content :global(pre) {
-    background: #15161a;
+    background: var(--color-code-bg);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     padding: var(--space-3) var(--space-4);
@@ -710,7 +710,7 @@
   }
 
   .markdown-content :global(tr:nth-child(even) td) {
-    background: rgba(255, 255, 255, 0.01);
+    background: color-mix(in srgb, var(--color-white) 1%, transparent);
   }
 
   .empty {
@@ -735,7 +735,7 @@
   }
 
   .run-labels .label-tag {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--color-white) 5%, transparent);
     border: 1px solid var(--color-border);
     border-radius: 9999px;
     padding: 2px 8px;
@@ -779,8 +779,8 @@
   }
 
   .alert-warning {
-    background: rgba(251, 191, 36, 0.1);
-    border: 1px solid rgba(251, 191, 36, 0.25);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--color-warning) 25%, transparent);
     color: var(--color-warning);
   }
 

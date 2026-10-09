@@ -86,25 +86,25 @@
 
   /* Success */
   .banner.success {
-    background: rgba(52, 211, 153, 0.1);
+    background: color-mix(in srgb, var(--color-success) 10%, transparent);
     color: var(--color-success);
   }
 
   /* Error */
   .banner.error {
-    background: rgba(248, 113, 113, 0.1);
+    background: color-mix(in srgb, var(--color-error) 10%, transparent);
     color: var(--color-error-text);
   }
 
   /* Warning */
   .banner.warning {
-    background: rgba(251, 191, 36, 0.1);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
     color: var(--color-warning);
   }
 
   /* Info */
   .banner.info {
-    background: rgba(58, 175, 169, 0.1);
+    background: color-mix(in srgb, var(--color-secondary) 10%, transparent);
     color: var(--color-secondary-text);
   }
 
@@ -128,6 +128,6 @@
 
   .close-btn:hover {
     opacity: 1;
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--color-white) 5%, transparent);
   }
 </style>
