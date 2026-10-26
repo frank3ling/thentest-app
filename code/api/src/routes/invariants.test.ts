@@ -107,27 +107,7 @@ describe("Invariant Verification Tests", () => {
       expect(res.status).toBe(200);
     });
 
-    it("rejects invalid transitions", async () => {
-      const inv = await createInvariant();
-
-      // pending → inactive (not allowed)
-      const res = await transitionTo(inv.id, "inactive");
-      expect(res.status).toBe(409);
-    });
-
-    it("archived allows only reactivate (→ pending)", async () => {
-      const inv = await createInvariant();
-      await transitionTo(inv.id, "archived");
-
-      for (const target of ["active", "inactive"]) {
-        const res = await transitionTo(inv.id, target);
-        expect(res.status, `archived → ${target} should be 409`).toBe(409);
-      }
-
-      // Reactivate: archived → pending is valid
-      const res = await transitionTo(inv.id, "pending");
-      expect(res.status).toBe(200);
-    });
+    // All 16 source/target pairs (incl. rejected ones): invariant-status-matrix.test.ts (INV-TEST-009)
 
     it("returns fully populated invariant (including labels and createdByDisplay) on status transition (F-API-083)", async () => {
       const inv = await createInvariant({ labels: { transition: "test" } });

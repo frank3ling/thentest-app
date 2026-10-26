@@ -4,3 +4,5 @@ data/
 *.db
 .env
 .env.local
+reports/
+.stryker-tmp/
