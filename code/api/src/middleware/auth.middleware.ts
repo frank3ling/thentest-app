@@ -1,6 +1,6 @@
 import { MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
-import { jwtVerify } from "jose";
+import { jwtVerify, errors } from "jose";
 import { userRepository } from "../repositories/user.repository.js";
 import { verifySystemToken } from "../services/auth.utils.js";
 import { getJwtSecret } from "../services/jwt.service.js";
@@ -69,7 +69,9 @@ export const authMiddleware: MiddlewareHandler = async (c, next) => {
       });
       return next();
     } catch (err) {
-      if (!(err instanceof Error) || !err.message.includes("expired")) {
+      // An expired session is routine, not a failure worth logging. jose's message for it
+      // ('"exp" claim timestamp check failed') never contains "expired" — check the class.
+      if (!(err instanceof errors.JWTExpired)) {
         console.error("[auth] Session verification failed:", err);
       }
       return c.json({ error: "Invalid or expired session" }, 401);

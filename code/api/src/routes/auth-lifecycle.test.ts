@@ -1,0 +1,240 @@
+import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { eq } from "drizzle-orm";
+import { randomBytes, randomUUID, createHash } from "crypto";
+import * as argon2 from "argon2";
+import { app } from "../index.js";
+import { db } from "../persistence/db.js";
+import { users, invites, passwordResets } from "../persistence/tables.js";
+
+/**
+ * F-API-158 — lockout window and duration (INV-AUTH-004), invite lookup (INV-AUTH-002),
+ * reset-token checks and ROLES_ENABLED. Found as surviving mutants in the first mutation
+ * run (PR-116).
+ */
+
+const PASSWORD = "LifecyclePassword123!";
+const FIFTEEN_MIN = 15 * 60 * 1000;
+let passwordHash = "";
+let adminId = "";
+
+function sha256(value: string) {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+async function createUser(fields: Partial<typeof users.$inferInsert> = {}) {
+  const id = randomBytes(16).toString("hex");
+  const email = `lifecycle-${id}@test.local`;
+  await db.insert(users).values({
+    id,
+    email,
+    passwordHash,
+    role: "admin",
+    status: "active",
+    failedLoginAttempts: 0,
+    isInitialAdmin: false,
+    createdAt: new Date().toISOString(),
+    ...fields,
+  });
+  return { id, email };
+}
+
+async function fetchUser(id: string) {
+  const [row] = await db.select().from(users).where(eq(users.id, id));
+  return row;
+}
+
+async function login(email: string, password: string) {
+  return app.request("/api/v1/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+beforeAll(async () => {
+  passwordHash = await argon2.hash(PASSWORD);
+  adminId = (await createUser()).id;
+});
+
+describe("F-API-158: lockout window (INV-AUTH-004)", () => {
+  it("locks after 10 failures within the window, for 15 minutes", async () => {
+    const { id, email } = await createUser();
+    for (let i = 0; i < 10; i++) {
+      expect((await login(email, "wrong-password")).status).toBe(401);
+    }
+    const before = Date.now();
+    expect((await login(email, PASSWORD)).status).toBe(423);
+
+    const row = await fetchUser(id);
+    expect(row.status).toBe("locked");
+    const lockMs = new Date(row.lockedUntil ?? 0).getTime() - before;
+    expect(lockMs).toBeGreaterThan(FIFTEEN_MIN - 60_000);
+    expect(lockMs).toBeLessThanOrEqual(FIFTEEN_MIN);
+  });
+
+  it("starts a new window when the last one is older than 15 minutes", async () => {
+    const { id, email } = await createUser({
+      failedLoginAttempts: 9,
+      failedLoginWindowStart: new Date(Date.now() - 16 * 60 * 1000).toISOString(),
+    });
+    expect((await login(email, "wrong-password")).status).toBe(401);
+
+    const row = await fetchUser(id);
+    expect(row.status).toBe("active");
+    expect(row.failedLoginAttempts).toBe(1);
+    expect(Date.now() - new Date(row.failedLoginWindowStart ?? 0).getTime()).toBeLessThan(60_000);
+  });
+
+  it("counts on within a window younger than 15 minutes", async () => {
+    const { id, email } = await createUser({
+      failedLoginAttempts: 9,
+      failedLoginWindowStart: new Date(Date.now() - 14 * 60 * 1000).toISOString(),
+    });
+    expect((await login(email, "wrong-password")).status).toBe(401);
+
+    const row = await fetchUser(id);
+    expect(row.status).toBe("locked");
+    expect(row.failedLoginAttempts).toBe(10);
+  });
+
+  it("lets the user back in once the lock has expired", async () => {
+    const { id, email } = await createUser({
+      status: "locked",
+      failedLoginAttempts: 10,
+      lockedUntil: new Date(Date.now() - 60_000).toISOString(),
+    });
+    expect((await login(email, PASSWORD)).status).toBe(200);
+
+    const row = await fetchUser(id);
+    expect(row.status).toBe("active");
+    expect(row.lockedUntil).toBeNull();
+  });
+});
+
+describe("F-API-158: invite lookup GET /auth/invite/:token (INV-AUTH-002)", () => {
+  async function insertInvite(fields: { usedAt?: string; expiresAt?: string } = {}) {
+    const token = randomBytes(24).toString("hex");
+    const email = `invitee-${token.slice(0, 8)}@test.local`;
+    await db.insert(invites).values({
+      id: randomUUID(),
+      email,
+      tokenHash: sha256(token),
+      createdBy: adminId,
+      expiresAt: fields.expiresAt ?? new Date(Date.now() + 48 * 3600 * 1000).toISOString(),
+      usedAt: fields.usedAt ?? null,
+      createdAt: new Date().toISOString(),
+    });
+    return { token, email };
+  }
+
+  async function lookup(token: string) {
+    const res = await app.request(`/api/v1/auth/invite/${token}`);
+    return { status: res.status, body: await res.json() };
+  }
+
+  it("returns the invite for a valid token (control)", async () => {
+    const { token, email } = await insertInvite();
+    expect(await lookup(token)).toEqual({ status: 200, body: { email, isBootstrap: false } });
+  });
+
+  it("rejects an unknown token", async () => {
+    expect(await lookup("no-such-invite")).toEqual({
+      status: 410,
+      body: { error: "Invalid invite" },
+    });
+  });
+
+  it("rejects a used invite", async () => {
+    const { token } = await insertInvite({ usedAt: new Date().toISOString() });
+    expect(await lookup(token)).toEqual({ status: 410, body: { error: "Invite already used" } });
+  });
+
+  it("rejects an expired invite", async () => {
+    const { token } = await insertInvite({
+      expiresAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    expect(await lookup(token)).toEqual({ status: 410, body: { error: "Invite expired" } });
+  });
+});
+
+describe("F-API-158: reset redemption POST /auth/reset/:token", () => {
+  async function insertReset(fields: { usedAt?: string; expiresAt?: string } = {}) {
+    const { id: userId } = await createUser();
+    const token = randomBytes(24).toString("hex");
+    await db.insert(passwordResets).values({
+      id: randomUUID(),
+      userId,
+      tokenHash: sha256(token),
+      expiresAt: fields.expiresAt ?? new Date(Date.now() + 3600 * 1000).toISOString(),
+      usedAt: fields.usedAt ?? null,
+      createdAt: new Date().toISOString(),
+    });
+    return token;
+  }
+
+  async function redeem(token: string) {
+    const res = await app.request(`/api/v1/auth/reset/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "BrandNewPassword123!" }),
+    });
+    return { status: res.status, body: await res.json() };
+  }
+
+  it("rejects an unknown token with its own message", async () => {
+    expect(await redeem("no-such-reset")).toEqual({
+      status: 410,
+      body: { error: "Invalid reset token" },
+    });
+  });
+
+  it("rejects a used token", async () => {
+    const token = await insertReset({ usedAt: new Date().toISOString() });
+    expect(await redeem(token)).toEqual({
+      status: 410,
+      body: { error: "Reset token already used" },
+    });
+  });
+
+  it("rejects an expired token", async () => {
+    const token = await insertReset({ expiresAt: new Date(Date.now() - 60_000).toISOString() });
+    expect(await redeem(token)).toEqual({ status: 410, body: { error: "Reset token expired" } });
+  });
+});
+
+describe("F-API-158: role of invited users (ROLES_ENABLED)", () => {
+  const original = process.env.ROLES_ENABLED;
+  afterEach(() => {
+    if (original === undefined) delete process.env.ROLES_ENABLED;
+    else process.env.ROLES_ENABLED = original;
+  });
+
+  async function redeemNewInvite() {
+    const token = randomBytes(24).toString("hex");
+    await db.insert(invites).values({
+      id: randomUUID(),
+      email: `role-${token.slice(0, 8)}@test.local`,
+      tokenHash: sha256(token),
+      createdBy: adminId,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    const res = await app.request(`/api/v1/auth/invite/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "InvitedPassword123!" }),
+    });
+    expect(res.status).toBe(201);
+    return ((await res.json()) as { role: string }).role;
+  }
+
+  it("makes every invited user an admin while roles are disabled (Free default)", async () => {
+    delete process.env.ROLES_ENABLED;
+    expect(await redeemNewInvite()).toBe("admin");
+  });
+
+  it("makes invited users regular users when ROLES_ENABLED=true", async () => {
+    process.env.ROLES_ENABLED = "true";
+    expect(await redeemNewInvite()).toBe("user");
+  });
+});

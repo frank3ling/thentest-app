@@ -153,6 +153,8 @@ describe("INV-MGMT-003 / INV-TEST-009: status transition matrix", () => {
       const id = await createInvariantIn(from);
       const res = await transitionTo(id, to);
       expect(res.status).toBe(409);
+      // Message required by the spec scenario "Invalid transition archived → active" (F-API-160).
+      expect(await res.json()).toMatchObject({ error: `Invalid transition: ${from} → ${to}` });
       expect(await currentStatus(id)).toBe(from);
     },
   );
