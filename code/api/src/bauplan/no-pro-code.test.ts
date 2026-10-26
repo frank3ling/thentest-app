@@ -22,11 +22,13 @@ const RULES: ProCodeRule[] = [
     // Lizenzprüfung: Public-Key-Import und die Bausteine eines Lizenz-Services. Session-JWTs
     // (HS256 mit JWT_SECRET) nutzen nichts davon.
     id: "license-validation",
-    pattern: /\b(importSPKI|importPKCS8|EMBEDDED_PUBLIC_KEY\w*|LICENSE_FILE_PATH|getLicenseStatus|verifyLicenseJwt)\b/,
+    pattern:
+      /\b(importSPKI|importPKCS8|EMBEDDED_PUBLIC_KEY\w*|LICENSE_FILE_PATH|getLicenseStatus|verifyLicenseJwt)\b/,
   },
   {
     id: "pro-routes",
-    pattern: /["'`]\/(api\/v1\/license|settings\/license|api\/v1\/admin\/system-log|settings\/log)\b/,
+    pattern:
+      /["'`]\/(api\/v1\/license|settings\/license|api\/v1\/admin\/system-log|settings\/log)\b/,
   },
   {
     id: "upsell-ui",
@@ -113,7 +115,9 @@ describe("Bauplan: kein Pro-Code auf main (INV-GATE-006, INV-TEST-001)", () => {
       "Upgrade to Pro (4,800 € / year)",
     ];
     for (const [i, rule] of RULES.entries()) {
-      expect(rule.pattern.test(sample[i]), `Regel ${rule.id} erkennt ihr Beispiel nicht`).toBe(true);
+      expect(rule.pattern.test(sample[i]), `Regel ${rule.id} erkennt ihr Beispiel nicht`).toBe(
+        true,
+      );
     }
   });
 });
