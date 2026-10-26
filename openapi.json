@@ -26,33 +26,6 @@
       }
     },
     "schemas": {
-      "InvariantStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "active",
-          "inactive",
-          "archived"
-        ]
-      },
-      "Severity": {
-        "type": "string",
-        "enum": [
-          "critical",
-          "high",
-          "medium",
-          "low"
-        ]
-      },
-      "ProtocolResult": {
-        "type": "string",
-        "nullable": true,
-        "enum": [
-          "passed",
-          "failed",
-          "not-testable"
-        ]
-      },
       "Invariant": {
         "type": "object",
         "properties": {
@@ -149,6 +122,34 @@
           "source",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "InvariantStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "active",
+          "inactive",
+          "archived"
+        ]
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "critical",
+          "high",
+          "medium",
+          "low"
+        ]
+      },
+      "ProtocolResult": {
+        "type": "string",
+        "nullable": true,
+        "enum": [
+          "passed",
+          "failed",
+          "not-testable",
+          null
         ]
       },
       "ErrorResponse": {

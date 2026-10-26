@@ -29,7 +29,7 @@ export const Invariant = z
     failureIndicator: z.string(),
     referenceUrl: z.string(),
     verificationHint: z.string().nullable(),
-    labels: z.record(z.string()),
+    labels: z.record(z.string(), z.string()),
     lastTestedAt: z.string().nullable(),
     lastResult: ProtocolResult.nullable(),
     lastSuccessAt: z.string().nullable(),
@@ -91,7 +91,7 @@ export const ProtocolEntry = z
         }),
       )
       .nullable(),
-    labels: z.record(z.string()),
+    labels: z.record(z.string(), z.string()),
     testedAt: z.string().datetime(),
     createdBy: z.string(),
     createdAt: z.string().datetime(),

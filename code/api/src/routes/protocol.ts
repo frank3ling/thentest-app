@@ -24,7 +24,7 @@ const createSchema = z
     sessionId: z.string().optional(),
     release: z.string().optional(),
     notes: z.string().optional(),
-    context: z.record(z.string()).optional(),
+    context: z.record(z.string(), z.string()).optional(),
     // New keys
     summary: z.string().optional(),
     attachments: z
@@ -37,7 +37,7 @@ const createSchema = z
         }),
       )
       .optional(),
-    labels: z.record(z.string()).optional(),
+    labels: z.record(z.string(), z.string()).optional(),
   })
   .refine(
     (data) => {
@@ -193,7 +193,7 @@ registry.registerPath({
             sessionId: z.string().optional(),
             release: z.string().optional(),
             notes: z.string().optional(),
-            context: z.record(z.string()).optional(),
+            context: z.record(z.string(), z.string()).optional(),
             summary: z.string().optional(),
             attachments: z
               .array(
@@ -205,7 +205,7 @@ registry.registerPath({
                 }),
               )
               .optional(),
-            labels: z.record(z.string()).optional(),
+            labels: z.record(z.string(), z.string()).optional(),
           }),
         },
       },

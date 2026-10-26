@@ -38,7 +38,7 @@ const createSchema = z.object({
   referenceUrl: httpUrl,
   precondition: z.string().optional(),
   verificationHint: z.string().optional(),
-  labels: z.record(z.string()).optional(),
+  labels: z.record(z.string(), z.string()).optional(),
 });
 
 const updateSchema = z.object({
@@ -50,7 +50,7 @@ const updateSchema = z.object({
   referenceUrl: httpUrl.optional(),
   precondition: z.string().optional(),
   verificationHint: z.string().optional(),
-  labels: z.record(z.string()).optional(),
+  labels: z.record(z.string(), z.string()).optional(),
 });
 
 const transitionSchema = z.object({
@@ -250,7 +250,7 @@ registry.registerPath({
             referenceUrl: httpUrl,
             precondition: z.string().optional(),
             verificationHint: z.string().optional(),
-            labels: z.record(z.string()).optional(),
+            labels: z.record(z.string(), z.string()).optional(),
           }),
         },
       },
@@ -306,7 +306,7 @@ registry.registerPath({
       description: "Map of label key to its distinct values",
       content: {
         "application/json": {
-          schema: z.object({ facets: z.record(z.array(z.string())) }),
+          schema: z.object({ facets: z.record(z.string(), z.array(z.string())) }),
         },
       },
     },
@@ -351,7 +351,7 @@ registry.registerPath({
             referenceUrl: httpUrl.optional(),
             precondition: z.string().optional(),
             verificationHint: z.string().optional(),
-            labels: z.record(z.string()).optional(),
+            labels: z.record(z.string(), z.string()).optional(),
           }),
         },
       },

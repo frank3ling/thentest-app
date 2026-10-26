@@ -60,7 +60,10 @@ export function createMcpServer(tokenId?: string): McpServer {
         .describe("http(s) URL to the source requirement (Jira, Git, Confluence)"),
       precondition: z.string().optional().describe("System state required for verification"),
       verificationHint: z.string().optional().describe("Possible path to verify"),
-      labels: z.record(z.string()).optional().describe("Key-value labels for categorization"),
+      labels: z
+        .record(z.string(), z.string())
+        .optional()
+        .describe("Key-value labels for categorization"),
     },
     async (params) => {
       const { labels, ...fields } = params;
@@ -87,7 +90,10 @@ export function createMcpServer(tokenId?: string): McpServer {
         .describe("Filter by status"),
       severity: z.enum(["critical", "high", "medium", "low"]).optional(),
       lastResult: z.enum(["passed", "failed", "not-testable"]).optional(),
-      labels: z.record(z.string()).optional().describe("Filter by labels (all must match)"),
+      labels: z
+        .record(z.string(), z.string())
+        .optional()
+        .describe("Filter by labels (all must match)"),
       q: z.string().optional().describe("Fulltext search over title and statement"),
       limit: z
         .number()
@@ -173,7 +179,7 @@ export function createMcpServer(tokenId?: string): McpServer {
       precondition: z.string().optional(),
       verificationHint: z.string().optional(),
       labels: z
-        .record(z.string())
+        .record(z.string(), z.string())
         .optional()
         .describe("Key-value labels (replaces all existing labels)"),
       // Accepted here only so it reaches the handler and can be explicitly rejected
@@ -235,7 +241,10 @@ export function createMcpServer(tokenId?: string): McpServer {
       agent: z.string().optional().describe("Name/ID of the verifying agent"),
       sessionId: z.string().optional().describe("Session ID for grouping"),
       release: z.string().optional().describe("Release/version being tested"),
-      context: z.record(z.string()).optional().describe("Key-value context (URL, browser, etc.)"),
+      context: z
+        .record(z.string(), z.string())
+        .optional()
+        .describe("Key-value context (URL, browser, etc.)"),
       attachments: z
         .array(
           z.object({
@@ -246,7 +255,7 @@ export function createMcpServer(tokenId?: string): McpServer {
           }),
         )
         .optional(),
-      labels: z.record(z.string()).optional().describe("Custom labels"),
+      labels: z.record(z.string(), z.string()).optional().describe("Custom labels"),
     },
     async (params) => {
       const summary = params.summary ?? params.notes ?? null;

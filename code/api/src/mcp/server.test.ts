@@ -235,6 +235,16 @@ describe("MCP Server Integration Tests", () => {
       },
     });
     expect(result.isError).toBe(true);
-    expect((result.content[0] as any).text).toContain("Required");
+    // Every missing field is named — independent of the validator's wording.
+    const text = (result.content[0] as any).text as string;
+    for (const field of [
+      "statement",
+      "severity",
+      "assertion",
+      "failureIndicator",
+      "referenceUrl",
+    ]) {
+      expect(text).toContain(field);
+    }
   });
 });
