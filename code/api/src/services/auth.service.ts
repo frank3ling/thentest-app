@@ -145,6 +145,11 @@ export const authService = {
     const role = isBootstrap || !rolesEnabled ? "admin" : "user";
 
     await db.transaction(async (tx) => {
+      // Claim the invite first: a concurrent redemption that lost the race rolls back here
+      // instead of creating a second user (F-API-171, INV-AUTH-001/002).
+      if (!(await userRepository.markInviteUsed(invite.id, now, tx))) {
+        throw new AppError("Invite already used", 410);
+      }
       await userRepository.createUser(
         {
           id: userId,
@@ -158,8 +163,6 @@ export const authService = {
         },
         tx,
       );
-
-      await userRepository.markInviteUsed(invite.id, now, tx);
     });
 
     return { id: userId, email: targetEmail, role };

@@ -24,6 +24,8 @@ export async function purgeUser(id: string, email: string, tx: TxClient): Promis
   await userRepository.anonymizeSystemTokensCreatedBy(id, tx);
   await userRepository.anonymizeInvitesCreatedBy(id, tx);
   await userRepository.anonymizeInvitesForEmail(email, tx);
+  // Explicit, not via ON DELETE CASCADE: the migrated schema has no foreign key here (F-API-173/178).
+  await userRepository.deletePasswordResetsForUser(id, tx);
   await userRepository.deleteUser(id, tx);
 }
 
@@ -198,6 +200,8 @@ export const userService = {
 
     await db.transaction(async (tx) => {
       await userRepository.updateUser(id, { status: "locked", lockedUntil: null }, tx);
+      // Locking ends every session for good, not just while locked (F-API-172, INV-AUTH-005).
+      await userRepository.bumpSessionVersion(id, tx);
       await events.emit("user:locked", { tx, auth, record: { id: user.id, email: user.email } });
     });
   },

@@ -24,7 +24,6 @@ export function generateToken(): { token: string; tokenHash: string } {
 export async function verifySystemToken(tokenValue: string): Promise<{ id: string; name: string }> {
   const tokenHash = hashToken(tokenValue);
   let token = await userRepository.findSystemTokenByHash(tokenHash);
-  let matchedPrevious = false;
 
   if (!token) {
     token = await userRepository.findSystemTokenByPreviousHash(tokenHash);
@@ -33,7 +32,6 @@ export async function verifySystemToken(tokenValue: string): Promise<{ id: strin
         // Grace period over — the old secret no longer authenticates (INV-AUTH-015).
         throw new AppError("Invalid token", 401);
       }
-      matchedPrevious = true;
     }
   }
 
@@ -45,7 +43,8 @@ export async function verifySystemToken(tokenValue: string): Promise<{ id: strin
     throw new AppError("Invalid token", 401); // Mask revoked as invalid to prevent enumeration
   }
 
-  if (!matchedPrevious && token.expiresAt && new Date(token.expiresAt) < new Date()) {
+  // Expiry applies to both secrets — the grace period never outlives the token (F-API-174).
+  if (token.expiresAt && new Date(token.expiresAt) < new Date()) {
     throw new AppError("Token expired", 401);
   }
 

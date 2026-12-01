@@ -120,8 +120,16 @@ export const userRepository = {
     return (await tx.select().from(invites).where(eq(invites.tokenHash, tokenHash)).limit(1))[0];
   },
 
-  async markInviteUsed(id: string, usedAt: string, tx: TxClient = db) {
-    await tx.update(invites).set({ usedAt }).where(eq(invites.id, id));
+  /**
+   * Mark an invite as used — only if it is still unused. Returns false when another
+   * redemption got there first, so the caller can roll back (F-API-171, INV-AUTH-002).
+   */
+  async markInviteUsed(id: string, usedAt: string, tx: TxClient = db): Promise<boolean> {
+    const result = await tx
+      .update(invites)
+      .set({ usedAt })
+      .where(and(eq(invites.id, id), isNull(invites.usedAt)));
+    return result.rowsAffected === 1;
   },
 
   async createPasswordReset(reset: typeof passwordResets.$inferInsert, tx: TxClient = db) {
@@ -230,6 +238,11 @@ export const userRepository = {
       .update(invites)
       .set({ usedAt: now })
       .where(and(eq(invites.email, email), isNull(invites.usedAt)));
+  },
+
+  /** Remove a user's reset tokens when the user is deleted (INV-AUTH-006, F-API-173). */
+  async deletePasswordResetsForUser(userId: string, tx: TxClient = db) {
+    await tx.delete(passwordResets).where(eq(passwordResets.userId, userId));
   },
 
   async invalidatePendingResets(userId: string, now: string, tx: TxClient = db) {
