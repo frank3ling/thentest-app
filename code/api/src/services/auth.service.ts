@@ -19,6 +19,12 @@ const DUMMY_HASH =
   "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$dummyhashvaluefortimingnormalization";
 
 export const authService = {
+  /** Session check (GET /auth/me, REQ-UI-024): the public user fields, or null if gone. */
+  async getCurrentUser(userId: string) {
+    const user = await userRepository.findById(userId);
+    return user ? { id: user.id, email: user.email, role: user.role } : null;
+  },
+
   async login(email: string, password: string) {
     const user = await userRepository.findByEmail(email);
 

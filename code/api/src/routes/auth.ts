@@ -4,7 +4,6 @@ import { setCookie, deleteCookie } from "hono/cookie";
 import { authMiddleware, getClientIp } from "../middleware/auth.middleware.js";
 import { rateLimit } from "../middleware/rate-limit.middleware.js";
 import { authService } from "../services/auth.service.js";
-import { userRepository } from "../repositories/user.repository.js";
 import { handleRouteError } from "./error-handler.js";
 import { registry, ErrorResponse, cookieAuth } from "../openapi/registry.js";
 
@@ -71,11 +70,11 @@ app.post("/login", rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }), async (c) =
 // GET /api/v1/auth/me (session check — REQ-UI-024)
 app.get("/me", authMiddleware, async (c) => {
   const auth = c.get("auth");
-  const user = await userRepository.findById(auth.userId);
+  const user = await authService.getCurrentUser(auth.userId);
   if (!user) {
     return c.json({ error: "User not found" }, 401);
   }
-  return c.json({ id: user.id, email: user.email, role: user.role });
+  return c.json(user);
 });
 
 // POST /api/v1/auth/logout
