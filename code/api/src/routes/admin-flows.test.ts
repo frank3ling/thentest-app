@@ -11,6 +11,7 @@ import {
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "crypto";
 import { eq } from "drizzle-orm";
+import { getOpenApiDocument } from "../openapi.js";
 
 /**
  * Admin & Auth flow tests for coverage.
@@ -314,6 +315,21 @@ describe("Admin & Auth Flows", () => {
       expect(res.status).toBe(200);
       const data = (await res.json()) as Array<{ id: string }>;
       expect(data.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it("documents every field of the user list in the OpenAPI schema (F-API-180)", async () => {
+      const res = await app.request("/api/v1/admin/users", { headers: h(adminCookie) });
+      const data = (await res.json()) as Record<string, unknown>[];
+      const returned = [...new Set(data.flatMap((u) => Object.keys(u)))].sort();
+
+      const doc = JSON.parse(JSON.stringify(getOpenApiDocument())) as {
+        paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
+      };
+      const ok = doc.paths["/api/v1/admin/users"].get.responses["200"] as {
+        content: { "application/json": { schema: { items: { properties: object } } } };
+      };
+      const documented = Object.keys(ok.content["application/json"].schema.items.properties).sort();
+      expect(returned).toEqual(documented);
     });
 
     it("lists all users sorted alphabetically by email ascending", async () => {

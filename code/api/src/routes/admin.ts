@@ -312,6 +312,7 @@ registry.registerPath({
               status: z.enum(["active", "locked"]),
               createdAt: z.string().datetime(),
               lastLoginAt: z.string().nullable(),
+              isInitialAdmin: z.boolean(),
             }),
           ),
         },

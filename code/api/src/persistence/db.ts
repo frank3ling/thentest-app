@@ -1,5 +1,6 @@
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { createClient } from "@libsql/client";
+import { readFileSync } from "fs";
 import * as schema from "./schema.js";
 
 /**
@@ -43,5 +44,45 @@ export async function ping(): Promise<void> {
  */
 export async function runMigrations(): Promise<void> {
   const { migrate } = await import("drizzle-orm/libsql/migrator");
-  await migrate(db, { migrationsFolder: "./drizzle/sqlite" });
+  const lastApplied = await lastAppliedMigration();
+  try {
+    await migrate(db, { migrationsFolder: MIGRATIONS_FOLDER });
+  } catch (err) {
+    const name = failedMigrationName(lastApplied, err);
+    throw new Error(`Migration ${name} failed: ${(err as Error).message}`, { cause: err });
+  }
+}
+
+const MIGRATIONS_FOLDER = "./drizzle/sqlite";
+
+/** created_at of the newest applied migration; 0 on a fresh database. */
+async function lastAppliedMigration(): Promise<number> {
+  try {
+    const rs = await client.execute("SELECT max(created_at) AS last FROM __drizzle_migrations");
+    return Number(rs.rows[0]?.last ?? 0);
+  } catch {
+    return 0; // no bookkeeping table yet
+  }
+}
+
+/**
+ * Name the migration a failed batch belongs to (INV-DB-003, F-API-180). The migrator runs the
+ * statements of every pending migration, each followed by one bookkeeping insert, as a single
+ * batch; libsql reports the index of the failing statement in that batch.
+ */
+function failedMigrationName(lastApplied: number, err: unknown): string {
+  const journal = JSON.parse(readFileSync(`${MIGRATIONS_FOLDER}/meta/_journal.json`, "utf8")) as {
+    entries: { tag: string; when: number }[];
+  };
+  const pending = journal.entries.filter((e) => e.when > lastApplied);
+  const index = (err as { statementIndex?: number }).statementIndex;
+  if (index === undefined) return pending[0]?.tag ?? "(unknown)";
+  let offset = 0;
+  for (const entry of pending) {
+    const sql = readFileSync(`${MIGRATIONS_FOLDER}/${entry.tag}.sql`, "utf8");
+    const statements = sql.split("--> statement-breakpoint").length;
+    if (index < offset + statements + 1) return entry.tag;
+    offset += statements + 1;
+  }
+  return pending.at(-1)?.tag ?? "(unknown)";
 }

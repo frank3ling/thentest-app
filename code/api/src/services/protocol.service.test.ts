@@ -1,8 +1,13 @@
-import { describe, it, expect, beforeAll } from "vitest";
+import type { Client } from "@libsql/client";
+import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
+import { and, eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { protocolService } from "./protocol.service.js";
 import { invariantService } from "./invariant.service.js";
 import type { AuthContext } from "../middleware/auth.middleware.js";
+import { invariantRepository } from "../repositories/invariant.repository.js";
+import { db } from "../persistence/db.js";
+import { protocolLabels } from "../persistence/tables.js";
 
 // PR-124, Vorschlag 7 — sessionId/release become label filters in the service, so the
 // REST route and the MCP tool pass them through instead of building filters themselves.
@@ -55,3 +60,89 @@ describe("protocolService.listProtocolEntries session/release filters (PR-124)",
     expect(total).toBe(1);
   });
 });
+
+// INV-PROT-005 (F-API-180): a failing denormalization rolls back the protocol entry and its
+// labels — no protocol without the matching invariant update.
+describe("protocolService.createProtocolEntry atomicity (INV-PROT-005)", () => {
+  const auth: AuthContext = { userId: "svc-atomic", type: "session", source: "human" };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("leaves neither entry nor labels behind when the invariant update fails", async () => {
+    const inv = await invariantService.createInvariant(
+      {
+        title: "Atomic target",
+        statement: "s",
+        severity: "low",
+        assertion: "a",
+        failureIndicator: "f",
+        referenceUrl: "https://example.com/r",
+      },
+      undefined,
+      auth,
+    );
+    vi.spyOn(invariantRepository, "updateDenormalization").mockRejectedValueOnce(new Error("boom"));
+
+    await expect(
+      protocolService.createProtocolEntry(
+        { invariantId: inv.id, result: "passed", labels: { run: "atomic" } },
+        auth,
+      ),
+    ).rejects.toThrow("boom");
+
+    const { total } = await protocolService.listProtocolEntries({ invariantId: inv.id }, 50, 0);
+    expect(total).toBe(0);
+    const orphanLabels = await db
+      .select()
+      .from(protocolLabels)
+      .where(and(eq(protocolLabels.key, "run"), eq(protocolLabels.value, "atomic")))
+      .all();
+    expect(orphanLabels).toHaveLength(0);
+    const after = await invariantService.getInvariant(inv.id);
+    expect(after).not.toBeNull();
+    expect(after?.lastResult).toBeNull();
+  });
+});
+
+// INV-DB-007 (F-API-180): listing does a fixed number of queries, however many rows come back.
+describe("protocolService.listProtocolEntries query count (INV-DB-007)", () => {
+  const auth: AuthContext = { userId: "svc-n1", type: "session", source: "human" };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  async function queriesFor(rows: number): Promise<number> {
+    const inv = await invariantService.createInvariant(
+      {
+        title: `N+1 target ${rows}`,
+        statement: "s",
+        severity: "low",
+        assertion: "a",
+        failureIndicator: "f",
+        referenceUrl: "https://example.com/r",
+      },
+      undefined,
+      auth,
+    );
+    for (let i = 0; i < rows; i++) {
+      await protocolService.createProtocolEntry(
+        { invariantId: inv.id, result: "passed", labels: { n: String(i) } },
+        auth,
+      );
+    }
+    const spy = vi.spyOn(libsqlClient(), "execute");
+    const { data } = await protocolService.listProtocolEntries({ invariantId: inv.id }, 50, 0);
+    expect(data).toHaveLength(rows);
+    const count = spy.mock.calls.length;
+    spy.mockRestore();
+    return count;
+  }
+
+  it("uses as many queries for 6 entries as for 2", async () => {
+    expect(await queriesFor(6)).toBe(await queriesFor(2));
+  });
+});
+
+// db.ts types `db` as LibSQLDatabase, which hides the underlying client the driver queries through.
+function libsqlClient(): Client {
+  return (db as unknown as { $client: Client }).$client;
+}

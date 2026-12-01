@@ -294,6 +294,22 @@ describe("OWASP Auth Security Tests", () => {
       expect(setCookieHeader).toMatch(/SameSite=Strict/i);
     });
 
+    // INV-COMPL-007 (F-API-180): in production the session cookie is Secure as well.
+    it("session cookie is Secure when NODE_ENV=production (INV-COMPL-007)", async () => {
+      const previous = process.env.NODE_ENV;
+      process.env.NODE_ENV = "production";
+      try {
+        const res = await login(TEST_EMAIL, TEST_PASSWORD);
+        expect(res.status).toBe(200);
+        const setCookieHeader = res.headers.get("set-cookie") ?? "";
+        expect(setCookieHeader).toMatch(/;\s*Secure/i);
+        expect(setCookieHeader).toContain("HttpOnly");
+        expect(setCookieHeader).toMatch(/SameSite=Strict/i);
+      } finally {
+        process.env.NODE_ENV = previous;
+      }
+    });
+
     it("logout clears the session cookie in the browser (REQ-AUTH-021)", async () => {
       const loginRes = await login(TEST_EMAIL, TEST_PASSWORD);
       const cookie = getSessionCookie(loginRes);

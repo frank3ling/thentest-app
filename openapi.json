@@ -1858,6 +1858,9 @@
                       "lastLoginAt": {
                         "type": "string",
                         "nullable": true
+                      },
+                      "isInitialAdmin": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -1866,7 +1869,8 @@
                       "role",
                       "status",
                       "createdAt",
-                      "lastLoginAt"
+                      "lastLoginAt",
+                      "isInitialAdmin"
                     ]
                   }
                 }
