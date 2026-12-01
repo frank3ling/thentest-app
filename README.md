@@ -154,6 +154,4 @@ issues: please report them privately as described in [SECURITY.md](SECURITY.md).
 
 ThenTest is licensed under the [Functional Source License, FSL-1.1-Apache-2.0](LICENSE) — a Fair Source license that converts to Apache 2.0 two years after each release. The core tool is permanently free and completely unlimited for individual and team use.
 
-### Pro (planned)
-
-A paid tier for compliance-heavy teams (SSO, audit log, signed exports) is planned but not available. This repository contains the complete free version — no feature gates, no limits. Interested in Pro? Let us know in [GitHub Discussions](https://github.com/frank3ling/thentest-app/discussions).
+ThenTest is a non-commercial side project: there is no paid tier and none is planned. This repository is the whole tool — no feature gates, no limits.

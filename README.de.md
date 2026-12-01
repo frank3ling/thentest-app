@@ -156,6 +156,4 @@ Sicherheitslücken bitte vertraulich melden, wie in [SECURITY.md](SECURITY.md) b
 
 ThenTest steht unter der [Functional Source License, FSL-1.1-Apache-2.0](LICENSE) — einer Fair-Source-Lizenz, die zwei Jahre nach jedem Release automatisch zu Apache 2.0 wird. Das Core-Tool ist dauerhaft kostenfrei und für Einzelpersonen sowie Teams unbegrenzt nutzbar.
 
-### Pro (geplant)
-
-Eine kostenpflichtige Stufe für Teams mit Compliance-Anforderungen (SSO, Audit-Log, signierte Exporte) ist geplant, aber nicht verfügbar. Dieses Repository enthält die vollständige freie Version — ohne Feature-Sperren, ohne Limits. Interesse an Pro? Sagen Sie es uns in den [GitHub Discussions](https://github.com/frank3ling/thentest-app/discussions).
+ThenTest ist ein Projekt ohne kommerzielles Ziel: Es gibt keine kostenpflichtige Stufe, und es ist keine geplant. Dieses Repository ist das vollständige Tool — ohne Feature-Sperren, ohne Limits.
