@@ -142,6 +142,90 @@ describe("protocolService.listProtocolEntries query count (INV-DB-007)", () => {
   });
 });
 
+// F-API-181: pins the current behaviour before createProtocolEntry and queryAndCount are split up.
+describe("protocolService create/list behaviour", () => {
+  const auth: AuthContext = { userId: `svc-pin-${randomUUID()}`, type: "session", source: "human" };
+  let invId: string;
+  let otherInvId: string;
+
+  beforeAll(async () => {
+    const make = async (severity: "critical" | "low") =>
+      (
+        await invariantService.createInvariant(
+          {
+            title: `Pin ${severity}`,
+            statement: "s",
+            severity,
+            assertion: "a",
+            failureIndicator: "f",
+            referenceUrl: "https://example.com/r",
+          },
+          undefined,
+          auth,
+        )
+      ).id;
+    invId = await make("critical");
+    otherInvId = await make("low");
+  });
+
+  it("turns agent, sessionId, release and context into labels; explicit labels win", async () => {
+    const entry = await protocolService.createProtocolEntry(
+      {
+        invariantId: invId,
+        result: "passed",
+        agent: "a1",
+        sessionId: "s1",
+        release: "r1",
+        context: { browser: "firefox", os: "linux" },
+        labels: { agent: "explicit", "context.os": "explicit-os" },
+      },
+      auth,
+    );
+    expect(entry.labels).toEqual({
+      agent: "explicit",
+      session: "s1",
+      release: "r1",
+      "context.browser": "firefox",
+      "context.os": "explicit-os",
+    });
+  });
+
+  it("filters by severity, creator and tested-at window", async () => {
+    const creator: AuthContext = { ...auth, userId: `svc-creator-${randomUUID()}` };
+    await protocolService.createProtocolEntry({ invariantId: invId, result: "failed" }, creator);
+    await protocolService.createProtocolEntry(
+      { invariantId: otherInvId, result: "failed" },
+      creator,
+    );
+
+    const bySeverity = await protocolService.listProtocolEntries(
+      { createdBy: creator.userId, severity: "critical" },
+      50,
+      0,
+    );
+    expect(bySeverity.total).toBe(1);
+    expect(bySeverity.data.map((e) => e.invariantId)).toEqual([invId]);
+
+    const byCreator = await protocolService.listProtocolEntries(
+      { createdBy: creator.userId },
+      50,
+      0,
+    );
+    expect(byCreator.total).toBe(2);
+
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    const past = new Date(Date.now() - 86_400_000).toISOString();
+    const after = (testedAfter: string) =>
+      protocolService.listProtocolEntries({ createdBy: creator.userId, testedAfter }, 50, 0);
+    const before = (testedBefore: string) =>
+      protocolService.listProtocolEntries({ createdBy: creator.userId, testedBefore }, 50, 0);
+    expect((await after(past)).total).toBe(2);
+    expect((await after(future)).total).toBe(0);
+    expect((await before(future)).total).toBe(2);
+    expect((await before(past)).total).toBe(0);
+  });
+});
+
 // db.ts types `db` as LibSQLDatabase, which hides the underlying client the driver queries through.
 function libsqlClient(): Client {
   return (db as unknown as { $client: Client }).$client;

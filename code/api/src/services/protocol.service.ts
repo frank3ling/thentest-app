@@ -30,6 +30,27 @@ export interface CreateProtocolInput {
   labels?: Record<string, string>;
 }
 
+/**
+ * Labels for a new entry: the explicit labels, plus agent/sessionId/release/context as the labels
+ * "agent"/"session"/"release"/"context.<key>" — an explicit label of the same key wins.
+ */
+function protocolLabelsFor(params: CreateProtocolInput): Record<string, string> {
+  const labels: Record<string, string> = { ...params.labels };
+  const fields: [string, string | undefined][] = [
+    ["agent", params.agent],
+    ["session", params.sessionId],
+    ["release", params.release],
+  ];
+  for (const [key, val] of fields) {
+    if (val && !labels[key]) labels[key] = val;
+  }
+  // Unlike the fields above, an empty context value still becomes a label.
+  for (const [key, val] of Object.entries(params.context ?? {})) {
+    if (!labels[`context.${key}`]) labels[`context.${key}`] = val;
+  }
+  return labels;
+}
+
 export const protocolService = {
   async createProtocolEntry(params: CreateProtocolInput, auth: AuthContext) {
     const inv = await invariantRepository.findById(params.invariantId);
@@ -55,23 +76,7 @@ export const protocolService = {
       createdAt: now,
     };
 
-    const labelsToInsert: Record<string, string> = { ...params.labels };
-    if (params.agent && !labelsToInsert.agent) {
-      labelsToInsert.agent = params.agent;
-    }
-    if (params.sessionId && !labelsToInsert.session) {
-      labelsToInsert.session = params.sessionId;
-    }
-    if (params.release && !labelsToInsert.release) {
-      labelsToInsert.release = params.release;
-    }
-    if (params.context) {
-      for (const [key, val] of Object.entries(params.context)) {
-        if (!labelsToInsert[`context.${key}`]) {
-          labelsToInsert[`context.${key}`] = val as string;
-        }
-      }
-    }
+    const labelsToInsert = protocolLabelsFor(params);
 
     await db.transaction(async (tx) => {
       await protocolRepository.createProtocolEntry(record, tx);

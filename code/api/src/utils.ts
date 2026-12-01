@@ -47,18 +47,7 @@ export async function resolveCreatedByBatch(
   const resultMap = new Map<string, string>();
   if (uniqueIds.length === 0) return resultMap;
 
-  const userIds: string[] = [];
-  const tokenIds: string[] = [];
-
-  for (const id of uniqueIds) {
-    if (id === "mcp-agent" || id === "[deleted]") {
-      resultMap.set(id, id);
-    } else if (id.startsWith("token:")) {
-      tokenIds.push(id.slice(6));
-    } else {
-      userIds.push(id);
-    }
-  }
+  const { userIds, tokenIds } = splitCreatorIds(uniqueIds);
 
   // Batch lookups go through the repository so this stays out of the persistence
   // layer (F-API-119).
@@ -74,7 +63,7 @@ export async function resolveCreatedByBatch(
     resultMap.set(`token:${token.id}`, `Agent with ${token.name}`);
   }
 
-  // Fallback for missing/unresolved entities
+  // Fallback for missing/unresolved entities, and "mcp-agent"/"[deleted]", which stand for themselves
   for (const id of uniqueIds) {
     if (!resultMap.has(id)) {
       resultMap.set(id, id);
@@ -82,6 +71,18 @@ export async function resolveCreatedByBatch(
   }
 
   return resultMap;
+}
+
+/** Splits creator ids into user ids and token ids; "mcp-agent" and "[deleted]" are neither. */
+function splitCreatorIds(ids: string[]): { userIds: string[]; tokenIds: string[] } {
+  const userIds: string[] = [];
+  const tokenIds: string[] = [];
+  for (const id of ids) {
+    if (id === "mcp-agent" || id === "[deleted]") continue;
+    if (id.startsWith("token:")) tokenIds.push(id.slice(6));
+    else userIds.push(id);
+  }
+  return { userIds, tokenIds };
 }
 
 /**

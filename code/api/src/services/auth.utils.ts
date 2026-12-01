@@ -22,18 +22,7 @@ export function generateToken(): { token: string; tokenHash: string } {
  * valid as the *previous* secret of a rotated identity, until its own grace-period expiry.
  */
 export async function verifySystemToken(tokenValue: string): Promise<{ id: string; name: string }> {
-  const tokenHash = hashToken(tokenValue);
-  let token = await userRepository.findSystemTokenByHash(tokenHash);
-
-  if (!token) {
-    token = await userRepository.findSystemTokenByPreviousHash(tokenHash);
-    if (token) {
-      if (!token.previousExpiresAt || new Date(token.previousExpiresAt) < new Date()) {
-        // Grace period over — the old secret no longer authenticates (INV-AUTH-015).
-        throw new AppError("Invalid token", 401);
-      }
-    }
-  }
+  const token = await findBySecret(hashToken(tokenValue));
 
   if (!token) {
     throw new AppError("Invalid token", 401);
@@ -48,14 +37,30 @@ export async function verifySystemToken(tokenValue: string): Promise<{ id: strin
     throw new AppError("Token expired", 401);
   }
 
-  if (token.createdBy !== "[deleted]") {
-    const creator = await userRepository.findById(token.createdBy);
-    if (!creator || creator.status === "locked") {
-      throw new AppError("Token creator is locked", 401);
-    }
-  }
+  await assertCreatorActive(token.createdBy);
 
   await userRepository.touchSystemTokenLastUsedAt(token.id, new Date().toISOString());
 
   return { id: token.id, name: token.name };
+}
+
+/** The token whose current secret, or previous secret still in its grace period, has this hash. */
+async function findBySecret(tokenHash: string) {
+  const current = await userRepository.findSystemTokenByHash(tokenHash);
+  if (current) return current;
+
+  const rotated = await userRepository.findSystemTokenByPreviousHash(tokenHash);
+  if (rotated && (!rotated.previousExpiresAt || new Date(rotated.previousExpiresAt) < new Date())) {
+    // Grace period over — the old secret no longer authenticates (INV-AUTH-015).
+    throw new AppError("Invalid token", 401);
+  }
+  return rotated;
+}
+
+async function assertCreatorActive(createdBy: string): Promise<void> {
+  if (createdBy === "[deleted]") return;
+  const creator = await userRepository.findById(createdBy);
+  if (!creator || creator.status === "locked") {
+    throw new AppError("Token creator is locked", 401);
+  }
 }

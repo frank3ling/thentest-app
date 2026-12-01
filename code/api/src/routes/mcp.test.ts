@@ -7,6 +7,7 @@ import { randomBytes, createHash } from "crypto";
 
 describe("MCP Endpoint Integration Tests", () => {
   let validToken: string;
+  let otherToken: string;
 
   beforeAll(async () => {
     // Seed initial admin user if not present (required by services)
@@ -35,6 +36,16 @@ describe("MCP Endpoint Integration Tests", () => {
       name: "Test MCP Token",
       tokenHash,
       tokenSuffix: validToken.slice(-6),
+      createdBy: adminId,
+      createdAt: new Date().toISOString(),
+    });
+
+    otherToken = "sys_" + randomBytes(16).toString("hex");
+    await db.insert(systemTokens).values({
+      id: randomBytes(16).toString("hex"),
+      name: "Other MCP Token",
+      tokenHash: createHash("sha256").update(otherToken).digest("hex"),
+      tokenSuffix: otherToken.slice(-6),
       createdBy: adminId,
       createdAt: new Date().toISOString(),
     });
@@ -99,5 +110,55 @@ describe("MCP Endpoint Integration Tests", () => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     expect(res.status).toBe(404);
+  });
+
+  // F-API-181: pins the session handling (F-API-106) before the handler is split up.
+  describe("sessions", () => {
+    const rpc = (token: string, body: object, sessionId?: string) =>
+      app.request("/mcp", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-06-18",
+          ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+
+    async function initialize(token: string): Promise<string> {
+      const res = await rpc(token, {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" },
+        },
+      });
+      expect(res.status).toBe(200);
+      await res.text();
+      const sessionId = res.headers.get("mcp-session-id");
+      expect(sessionId).toBeTruthy();
+      return sessionId as string;
+    }
+
+    it("initialize opens a session the same token can reuse", async () => {
+      const sessionId = await initialize(validToken);
+      const res = await rpc(validToken, { jsonrpc: "2.0", id: 2, method: "tools/list" }, sessionId);
+      expect(res.status).toBe(200);
+      expect(await res.text()).toContain("list_invariants");
+    });
+
+    it("another token cannot use the session (F-API-106)", async () => {
+      const sessionId = await initialize(validToken);
+      const res = await rpc(otherToken, { jsonrpc: "2.0", id: 2, method: "tools/list" }, sessionId);
+      expect(res.status).toBe(403);
+      expect(((await res.json()) as { error: string }).error).toBe(
+        "Session does not belong to this token",
+      );
+    });
   });
 });

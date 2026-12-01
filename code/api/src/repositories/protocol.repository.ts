@@ -1,6 +1,6 @@
 import { db, type TxClient } from "../persistence/db.js";
 import { protocolEntries, protocolLabels, invariants } from "../persistence/tables.js";
-import { eq, and, gte, lte, sql, inArray, desc } from "drizzle-orm";
+import { eq, and, gte, lte, sql, inArray, desc, type SQL } from "drizzle-orm";
 
 export interface ProtocolFilters {
   invariantId?: string;
@@ -10,6 +10,30 @@ export interface ProtocolFilters {
   testedAfter?: string;
   testedBefore?: string;
   labelFilters?: Array<{ key: string; value: string }>;
+}
+
+function protocolConditions(filters: ProtocolFilters): SQL[] {
+  const conditions: SQL[] = [];
+
+  if (filters.invariantId) conditions.push(eq(protocolEntries.invariantId, filters.invariantId));
+  if (filters.result) conditions.push(eq(protocolEntries.result, filters.result));
+  if (filters.testedAfter) conditions.push(gte(protocolEntries.testedAt, filters.testedAfter));
+  if (filters.testedBefore) conditions.push(lte(protocolEntries.testedAt, filters.testedBefore));
+  if (filters.severity) conditions.push(eq(invariants.severity, filters.severity));
+  if (filters.createdBy) conditions.push(eq(protocolEntries.createdBy, filters.createdBy));
+
+  for (const lf of filters.labelFilters ?? []) {
+    conditions.push(
+      sql`exists (
+          select 1 from protocol_labels
+          where protocol_labels.protocol_id = protocol_entries.id
+            and protocol_labels.key = ${lf.key}
+            and protocol_labels.value = ${lf.value}
+        )`,
+    );
+  }
+
+  return conditions;
 }
 
 export const protocolRepository = {
@@ -47,28 +71,7 @@ export const protocolRepository = {
     offset: number,
     tx: TxClient = db,
   ): Promise<{ data: any[]; total: number }> {
-    const conditions = [];
-
-    if (filters.invariantId) conditions.push(eq(protocolEntries.invariantId, filters.invariantId));
-    if (filters.result) conditions.push(eq(protocolEntries.result, filters.result));
-    if (filters.testedAfter) conditions.push(gte(protocolEntries.testedAt, filters.testedAfter));
-    if (filters.testedBefore) conditions.push(lte(protocolEntries.testedAt, filters.testedBefore));
-    if (filters.severity) conditions.push(eq(invariants.severity, filters.severity));
-    if (filters.createdBy) conditions.push(eq(protocolEntries.createdBy, filters.createdBy));
-
-    if (filters.labelFilters && filters.labelFilters.length > 0) {
-      for (const lf of filters.labelFilters) {
-        conditions.push(
-          sql`exists (
-            select 1 from protocol_labels
-            where protocol_labels.protocol_id = protocol_entries.id
-              and protocol_labels.key = ${lf.key}
-              and protocol_labels.value = ${lf.value}
-          )`,
-        );
-      }
-    }
-
+    const conditions = protocolConditions(filters);
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
     // Total count (F-API-054)
