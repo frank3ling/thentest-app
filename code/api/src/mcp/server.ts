@@ -3,6 +3,7 @@ import { z } from "zod";
 import { invariantService } from "../services/invariant.service.js";
 import { protocolService } from "../services/protocol.service.js";
 import { loadPromptFile } from "../utils.js";
+import { PROMPT_CATALOG } from "../prompts/catalog.js";
 
 // Shared by create_invariant and update_invariant so the two cannot drift (F-API-164).
 const referenceUrlSchema = z
@@ -344,188 +345,23 @@ export function createMcpServer(tokenId?: string): McpServer {
     },
   );
 
-  // --- Prompts ---
-  server.prompt(
-    "reporting_instructions",
-    "Get system instructions for how an AI agent must format protocol entries (test results) when using ThenTest.",
-    {},
-    () => {
+  // --- Prompts (one catalog for MCP and REST, PR-124) ---
+  for (const prompt of PROMPT_CATALOG) {
+    server.prompt(prompt.name, prompt.title, {}, () => {
       try {
-        const text = loadPromptFile("PROTOCOL_REPORTING.md");
+        const text = loadPromptFile(prompt.file);
         return {
-          description: "Instructions on how to structure a protocol entry summary",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text,
-              },
-            },
-          ],
+          description: prompt.description,
+          messages: [{ role: "user", content: { type: "text", text } }],
         };
       } catch {
         return {
-          description: "Instructions on how to structure a protocol entry summary (fallback)",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text: "Format failed/not-testable summaries with sections: Expectation, Reality, Execution Path, Diagnostic Data.",
-              },
-            },
-          ],
+          description: prompt.fallbackDescription,
+          messages: [{ role: "user", content: { type: "text", text: prompt.fallback } }],
         };
       }
-    },
-  );
-
-  server.prompt(
-    "migrate_testcases",
-    "Get system instructions on how to translate legacy test cases (Excel, test management, code) into ThenTest invariants.",
-    {},
-    () => {
-      try {
-        const text = loadPromptFile("MIGRATION.md");
-        return {
-          description: "Instructions on how to migrate legacy test suites to timeless invariants",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text,
-              },
-            },
-          ],
-        };
-      } catch {
-        return {
-          description:
-            "Instructions on how to migrate legacy test suites to timeless invariants (fallback)",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text: "Analyze legacy tests, extract timeless invariants (what always holds true), and return them as a JSON array.",
-              },
-            },
-          ],
-        };
-      }
-    },
-  );
-
-  server.prompt(
-    "draft_invariants",
-    "Get system instructions on how to draft invariants from user stories and requirements.",
-    {},
-    () => {
-      try {
-        const text = loadPromptFile("STORY_REVIEW.md");
-        return {
-          description: "Instructions on how to review requirements and draft invariants",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text,
-              },
-            },
-          ],
-        };
-      } catch {
-        return {
-          description: "Instructions on how to review requirements and draft invariants (fallback)",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text: "Read user story/criteria, identify core safety properties, and return drafted invariants in JSON format.",
-              },
-            },
-          ],
-        };
-      }
-    },
-  );
-
-  server.prompt(
-    "analyze_failures",
-    "Get system instructions for how an AI agent must diagnose and root-cause invariant failures.",
-    {},
-    () => {
-      try {
-        const text = loadPromptFile("FAILURE_ANALYSIS.md");
-        return {
-          description: "Instructions on diagnosing violated invariants",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text,
-              },
-            },
-          ],
-        };
-      } catch {
-        return {
-          description: "Instructions on diagnosing violated invariants (fallback)",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text: "Systematically isolate context, gather logs/evidence, query db, formulate hypotheses, and write RCA summary.",
-              },
-            },
-          ],
-        };
-      }
-    },
-  );
-
-  server.prompt(
-    "explain_invariant",
-    "Get system instructions for explaining invariants to humans or other agents.",
-    {},
-    () => {
-      try {
-        const text = loadPromptFile("INVARIANT_EXPLANATION.md");
-        return {
-          description:
-            "Instructions on explaining the business and technical logic of an invariant",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text,
-              },
-            },
-          ],
-        };
-      } catch {
-        return {
-          description: "Instructions on explaining invariants (fallback)",
-          messages: [
-            {
-              role: "user",
-              content: {
-                type: "text",
-                text: "Break down the business meaning, technical assertion, verification strategy, and failure implications of the invariant.",
-              },
-            },
-          ],
-        };
-      }
-    },
-  );
+    });
+  }
 
   return server;
 }

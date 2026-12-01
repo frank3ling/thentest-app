@@ -2,26 +2,20 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { registry, ErrorResponse, bearerAuth, cookieAuth } from "../openapi/registry.js";
 import { loadPromptFile } from "../utils.js";
+import { findPrompt } from "../prompts/catalog.js";
 
 const app = new Hono();
-
-const PROMPT_MAPPING: Record<string, string> = {
-  reporting_instructions: "PROTOCOL_REPORTING.md",
-  migrate_testcases: "MIGRATION.md",
-  draft_invariants: "STORY_REVIEW.md",
-  analyze_failures: "FAILURE_ANALYSIS.md",
-  explain_invariant: "INVARIANT_EXPLANATION.md",
-};
 
 app.get("/:name", async (c) => {
   const name = c.req.param("name");
 
-  // Object.hasOwn guards against inherited keys like "constructor" resolving to a
-  // function instead of a filename (prototype pollution → crash / info leak, F-API-112).
-  if (!Object.hasOwn(PROMPT_MAPPING, name)) {
+  // Exact-name lookup in the shared catalog; inherited keys like "constructor" never
+  // resolve to a filename (prototype pollution → crash / info leak, F-API-112).
+  const prompt = findPrompt(name);
+  if (!prompt) {
     return c.json({ error: `Unknown prompt: ${name}` }, 404);
   }
-  const filename = PROMPT_MAPPING[name];
+  const filename = prompt.file;
 
   try {
     const content = loadPromptFile(filename);
