@@ -92,11 +92,24 @@ describe("MCP prompts served from the catalog (behavior unchanged)", () => {
   });
 
   it("returns the file content with the regular description", async () => {
-    for (const e of EXPECTED) {
-      const res = await client.getPrompt({ name: e.name, arguments: {} });
-      expect(res.description).toBe(e.description);
-      expect(res.messages[0].role).toBe("user");
-      expect((res.messages[0].content as { text: string }).text.length).toBeGreaterThan(100);
+    // File content is mocked so the test does not depend on where the prompts/ folder
+    // sits relative to the working directory (Stryker runs from a sandbox copy).
+    const fs = await import("node:fs");
+    const mod = fs.default || fs;
+    const exists = vi.spyOn(mod, "existsSync").mockReturnValue(true);
+    const read = vi
+      .spyOn(mod, "readFileSync")
+      .mockImplementation(((p: string) => `content of ${String(p).split("/").pop()}`) as never);
+    try {
+      for (const e of EXPECTED) {
+        const res = await client.getPrompt({ name: e.name, arguments: {} });
+        expect(res.description).toBe(e.description);
+        expect(res.messages[0].role).toBe("user");
+        expect((res.messages[0].content as { text: string }).text).toBe(`content of ${e.file}`);
+      }
+    } finally {
+      exists.mockRestore();
+      read.mockRestore();
     }
   });
 
