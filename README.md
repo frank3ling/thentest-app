@@ -59,6 +59,17 @@ JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compos
 with the CLI, or use the REST API directly
 ([openapi.json](openapi.json), also served at `/api/v1/openapi.json`).
 
+## Prompts for AI agents
+
+An agent connected via MCP does not need to be told what a good invariant or a useful failure
+report looks like. The instance ships **five prompt templates** for that, served as MCP prompts and
+via `GET /api/v1/prompts/<name>`: `draft_invariants` (from a user story), `migrate_testcases` (from
+existing test cases), `reporting_instructions` (structure of `failed` and `not-testable` summaries),
+`analyze_failures` and `explain_invariant`.
+
+The templates are plain Markdown in [`prompts/`](prompts/) and ship with the image, so they always
+match the running version. Details: [MCP → Prompts](docs/mcp.md#prompts).
+
 ## Configuration
 
 All settings are environment variables of the container.
