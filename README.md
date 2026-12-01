@@ -1,65 +1,38 @@
-# ThenTest — Invariant-Based Test Management for AI Coding Assistants & CI/CD
+# ThenTest
 
-> 🇩🇪 [Deutsche Version (README.de.md)](README.de.md)
+ThenTest is a self-hosted register for **invariants** — statements about your system that must
+always hold — and a log of every check against them. ThenTest does not run tests: AI coding
+assistants, CI pipelines or people verify the invariants and report the result.
 
-**ThenTest** is a self-hosted register for **invariants** — statements about your system that must
-always hold true — and a log of every check against them. ThenTest does not run tests itself: your
-AI coding assistants, CI pipelines or human testers verify the invariants however they like and
-report the outcome. ThenTest keeps track of what must be true, who checked it, when, and with what
-result.
+## Why invariants
 
----
+In **Given → When → Then**, the *Then* is the outcome that must hold. A step-by-step test case
+describes **how** to test and breaks with every UI change. An invariant describes only **what** must
+be true:
 
-## Why Invariants
+> A newly created user must always be visible in the user list.
 
-The name says it: in **Given → When → Then**, the *Then* is what actually matters — the outcome
-that must hold. ThenTest keeps the *Then* and leaves the *Given* and *When* to whoever verifies it.
+Whether that is checked through the UI, the API or the database is up to whoever checks it, and can
+change without touching the invariant. Unit tests stay where they are; invariants cover the promises
+your system makes to its users.
 
-Step-by-step test cases describe **how** to test: open this page, click that button, expect this
-list. They break whenever the UI changes, and they turn an AI assistant into an expensive macro
-recorder. An invariant describes only **what** must be true:
+## How it works
 
-> **Invariant:** A newly created user must always be visible in the user list.
+1. **Draft** — an agent (MCP, CLI, REST API) or a person proposes invariants. They start as `pending`.
+2. **Review** — a person activates them in the web UI. Agents cannot activate, deactivate or
+   archive; everything an agent creates is marked as AI-generated.
+3. **Verify** — agents, CI jobs or testers report `passed`, `failed` or `not-testable`, with a
+   summary for anything that is not `passed`.
+4. **Track** — the dashboard shows which invariants hold. Results are **append-only**, invariants
+   are archived instead of deleted.
 
-How it is verified — through the UI, the API or the database — is up to whoever checks it, and it
-can change without touching the invariant. Unit tests keep protecting developers from regressions in
-their own code; invariants protect your users from a system that quietly stops keeping its promises,
-and they survive rewrites. The two coexist.
+![Dashboard: latest result of all active invariants, violated invariants, pending review](docs/images/dashboard.png)
 
----
+![Invariant detail: statement, assertion, failure indicator and recent verification runs](docs/images/invariant.png)
 
-## How It Works
-
-1. **Draft** — an agent (via MCP or the CLI) or a person proposes invariants, for example from a
-   user story or a legacy test suite. New invariants start as `pending`.
-2. **Review** — a human approves them in the web UI. Agents cannot activate, deactivate or archive
-   invariants; that decision stays with people.
-3. **Verify** — agents, CI jobs or testers check the active invariants and report `passed`,
-   `failed` or `not-testable`, with a structured summary for anything that is not green.
-4. **Track** — the dashboard shows which promises currently hold and which are failing, backed by
-   an append-only history of every result.
-
----
-
-## Features
-
-- **Agent-native**: a built-in Model Context Protocol (MCP) server, a CLI and a REST API with an
-  OpenAPI contract — agents work with ThenTest directly from your coding environment or pipeline.
-- **Human-in-the-loop by design**: agents draft and report; only people approve, deactivate or
-  archive. Everything an agent creates is marked as AI-generated.
-- **Decoupled verification**: define the truth once and check it with AI assistants, Playwright or
-  Vitest suites, or manual spot checks — switch strategies without changing the invariant.
-- **Append-only history**: verification results can never be edited or deleted, and invariants are
-  archived instead of deleted.
-- **Self-hosted, no data leaves your machine**: one container, one embedded SQLite file, no
-  telemetry, no third-party data processing agreements (DPAs) needed.
-
----
+ThenTest runs as one container with an embedded SQLite file and sends no telemetry.
 
 ## Quickstart
-
-### 1. Start ThenTest
-Start the ThenTest server locally via Docker:
 
 ```bash
 docker run -d \
@@ -71,39 +44,20 @@ docker run -d \
   ghcr.io/frank3ling/thentest-app
 ```
 
-`JWT_SECRET` is required (min. 32 characters) — without it the container exits on start.
-Data lives in the Docker volume `thentest-data` and survives container updates.
+On first start the container log (`docker logs thentest-app`) shows a one-time admin invite, valid
+for 48 hours. Open the path from its `Open in browser:` line, e.g.
+`http://localhost:3000/invite/<token>`, and set the password. API keys for agents and CI are created
+under **Settings → API keys**.
 
-### 2. Create the Admin Account
-On first start ThenTest prints a one-time invite (valid for 48 hours) for the `ADMIN_EMAIL`
-account to the container logs:
-
-```bash
-docker logs thentest-app
-```
-
-Open the path from the `Open in browser:` line of the `INITIAL ADMIN INVITE` box on your instance,
-e.g. `http://localhost:3000/invite/<token>`, and set the admin password. Then sign in
-at `http://localhost:3000` and create API keys under **Settings → API keys**.
-
-Prefer Docker Compose? Clone this repository, then run:
+With Docker Compose, from a clone of this repository:
 
 ```bash
 JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compose up -d
 ```
 
-### 3. Make Your AI Assistants Ready to Work
-Connect your coding assistants to ThenTest using the Model Context Protocol:
-*   👉 **[MCP Setup Guide](docs/mcp.md)** — connect AI coding assistants via the instance's Streamable HTTP endpoint or the local stdio server of the CLI.
-*   👉 **[AI Prompt Templates](docs/prompting.md)** — Instructions on how to use AI prompt templates for drafting invariants, logging test results, and diagnosing failures.
-
-### 4. Report Test Results via CLI
-To report verification outcomes from your local scripts, test suites (Vitest, Playwright), or CI/CD pipelines, use the official `@thentest/cli`:
-*   👉 **CLI Usage Guide** — install and run the CLI (e.g. `thentest report` or `thentest invariants list`).
-
-For custom HTTP integrations, reference the OpenAPI specification directly at `http://localhost:3000/api/v1/openapi.json` or inspect [openapi.json](openapi.json).
-
----
+**Next steps:** connect AI assistants via [MCP](docs/mcp.md), report results from scripts and CI
+with the CLI, or use the REST API directly
+([openapi.json](openapi.json), also served at `/api/v1/openapi.json`).
 
 ## Configuration
 
@@ -112,7 +66,7 @@ All settings are environment variables of the container.
 | Variable | Default | Purpose |
 |---|---|---|
 | `JWT_SECRET` | — (required) | Signs session cookies. At least 32 characters; the server refuses to start without it. |
-| `ADMIN_EMAIL` | `setup@thentest.local` | Account that receives the one-time admin invite on first start. |
+| `ADMIN_EMAIL` | `setup@thentest.local` (Compose: `admin@example.com`) | Account that receives the one-time admin invite on first start. |
 | `DATABASE_PATH` | `/app/data/invariants.db` | SQLite file (inside the `thentest-data` volume). |
 | `API_PORT` | `3000` | HTTP port inside the container. |
 | `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
@@ -122,36 +76,41 @@ All settings are environment variables of the container.
 
 ### Backup
 
-All data lives in one SQLite file in the `thentest-data` volume. Back it up by copying the volume
-while the container is stopped, or online with
-a throwaway container that shares the volume (the app image ships without the `sqlite3` CLI):
+All data lives in one SQLite file in the `thentest-data` volume. Copy the volume while the container
+is stopped, or back it up online with a throwaway container that writes to the current host
+directory (the app image has no `sqlite3` CLI):
 
 ```bash
-docker run --rm --volumes-from thentest-app alpine \
-  sh -c "apk add --no-cache sqlite >/dev/null && sqlite3 /app/data/invariants.db '.backup /app/data/backup.db'"
+docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
+  sh -c "apk add --no-cache sqlite >/dev/null && sqlite3 /app/data/invariants.db '.backup /backup/thentest-backup.db'"
 ```
 
 ### Troubleshooting
 
-- **The admin invite expired (48 h) before it was used**: restart the container
-  (`docker restart thentest-app`). As long as no user exists, every start prints a fresh invite.
-- **Locked out of the admin account**: start once with `ADMIN_RESET=true`. This removes the admin
-  account (its past actions stay in the history, attributed to a deleted user) and prints a new
-  invite for `ADMIN_EMAIL`. Remove the variable again afterwards.
-- **Docker Compose**: Compose builds the image from this repository and names the volume
-  `<project>_thentest-data`, so it does not share data with a container started via `docker run`.
+- **Admin invite expired**: `docker restart thentest-app`. As long as no user exists, every start
+  prints a fresh invite.
+- **Locked out of the admin account**: recreate the container once with `ADMIN_RESET=true` and
+  `ADMIN_EMAIL` set to the admin account's **current** email (the volume keeps the data):
 
----
+  ```bash
+  docker rm -f thentest-app
+  docker run -d --name thentest-app -p 3000:3000 -v thentest-data:/app/data \
+    -e JWT_SECRET="<same secret as before>" -e ADMIN_EMAIL=<admin email> -e ADMIN_RESET=true \
+    ghcr.io/frank3ling/thentest-app
+  ```
 
-## Contributing
+  This removes that account (its past actions stay in the history, attributed to a deleted user)
+  and prints a new invite. If no account has that email, nothing happens. **Recreate the container
+  without `ADMIN_RESET` before the next restart** — otherwise the restart removes the new admin again.
+- **Docker Compose** builds the image from this repository and names the volume
+  `<project>_thentest-data`, so it shares no data with a container started via `docker run`.
 
-Issues are welcome, pull requests are not accepted — see [CONTRIBUTING.md](CONTRIBUTING.md). Security
-issues: please report them privately as described in [SECURITY.md](SECURITY.md).
+## Contributing & security
 
----
+Issues are welcome, pull requests are not accepted ([CONTRIBUTING.md](CONTRIBUTING.md)). Report
+security issues privately ([SECURITY.md](SECURITY.md)).
 
-## License & Fair Source
+## License
 
-ThenTest is licensed under the [Functional Source License, FSL-1.1-Apache-2.0](LICENSE) — a Fair Source license that converts to Apache 2.0 two years after each release. The core tool is permanently free and completely unlimited for individual and team use.
-
-ThenTest is a non-commercial side project: there is no paid tier and none is planned. This repository is the whole tool — no feature gates, no limits.
+[Functional Source License, FSL-1.1-Apache-2.0](LICENSE): each release becomes Apache 2.0 two years
+after it is published. There is no paid tier and no feature gate — this repository is the whole tool.
