@@ -165,7 +165,7 @@
 <section>
   <h2>Users</h2>
   <div class="header-info">
-    <p class="hint">Invite, lock, unlock, and manage user roles and permissions.</p>
+    <p class="hint">Invite users, lock or unlock accounts, reset passwords, and delete users.</p>
   </div>
 
   {#if error}
