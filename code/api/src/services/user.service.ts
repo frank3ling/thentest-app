@@ -5,9 +5,25 @@ import { events } from "../events.js";
 import { db } from "../persistence/db.js";
 import { randomUUID, randomBytes, createHash } from "crypto";
 import { AppError } from "../errors.js";
+import type { TxClient } from "../persistence/db.js";
 
 // PR-104 (Offene Frage 2, entschieden 2026-09-17): fest, nicht pro Rotation konfigurierbar.
 const TOKEN_ROTATION_GRACE_PERIOD_DAYS = 7;
+
+/**
+ * Hard-deletes a user and anonymizes every reference to it (INV-AUTH-006).
+ * Shared by the admin delete and the ADMIN_RESET bootstrap so the steps cannot
+ * drift apart again (F-API-167). Runs inside the caller's transaction.
+ */
+export async function purgeUser(id: string, email: string, tx: TxClient): Promise<void> {
+  await invariantRepository.anonymizeCreatedBy(id, tx);
+  await invariantRepository.anonymizeUpdatedBy(id, tx);
+  await protocolRepository.anonymizeCreatedBy(id, tx);
+  await userRepository.anonymizeSystemTokensCreatedBy(id, tx);
+  await userRepository.anonymizeInvitesCreatedBy(id, tx);
+  await userRepository.anonymizeInvitesForEmail(email, tx);
+  await userRepository.deleteUser(id, tx);
+}
 
 export const userService = {
   listUsers() {
@@ -242,13 +258,7 @@ export const userService = {
     }
 
     await db.transaction(async (tx) => {
-      await invariantRepository.anonymizeCreatedBy(id, tx);
-      await invariantRepository.anonymizeUpdatedBy(id, tx);
-      await protocolRepository.anonymizeCreatedBy(id, tx);
-      await userRepository.anonymizeSystemTokensCreatedBy(id, tx);
-      await userRepository.anonymizeInvitesCreatedBy(id, tx);
-      await userRepository.anonymizeInvitesForEmail(user.email, tx);
-      await userRepository.deleteUser(id, tx);
+      await purgeUser(id, user.email, tx);
 
       await events.emit("user:deleted", { tx, auth, record: { id: user.id, email: user.email } });
     });

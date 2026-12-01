@@ -2,9 +2,7 @@ import { randomBytes, randomUUID, createHash } from "crypto";
 import { eq } from "drizzle-orm";
 import { db } from "../persistence/db.js";
 import { users, invites } from "../persistence/tables.js";
-import { invariantRepository } from "../repositories/invariant.repository.js";
-import { protocolRepository } from "../repositories/protocol.repository.js";
-import { userRepository } from "../repositories/user.repository.js";
+import { purgeUser } from "./user.service.js";
 
 /**
  * One-shot startup logic: creates the initial admin invite on first boot
@@ -40,12 +38,7 @@ export async function bootstrap(): Promise<void> {
 
       // Delete user, cleanly anonymize/cleanup its references and insert new invite in one transaction
       await db.transaction(async (tx) => {
-        await invariantRepository.anonymizeCreatedBy(existing.id, tx);
-        await invariantRepository.anonymizeUpdatedBy(existing.id, tx);
-        await protocolRepository.anonymizeCreatedBy(existing.id, tx);
-        await userRepository.anonymizeSystemTokensCreatedBy(existing.id, tx);
-        await userRepository.anonymizeInvitesCreatedBy(existing.id, tx);
-        await userRepository.deleteUser(existing.id, tx);
+        await purgeUser(existing.id, existing.email, tx);
 
         await tx.insert(invites).values({
           id: randomUUID(),
