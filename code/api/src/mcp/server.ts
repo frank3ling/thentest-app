@@ -37,6 +37,20 @@ export function createMcpServer(tokenId?: string): McpServer {
     return "An internal tool execution error occurred";
   }
 
+  type ToolResult = { content: Array<{ type: "text"; text: string }>; isError?: boolean };
+  const textResult = (text: string): ToolResult => ({ content: [{ type: "text", text }] });
+  const jsonResult = (value: unknown): ToolResult => textResult(JSON.stringify(value, null, 2));
+  const errorResult = (text: string): ToolResult => ({ ...textResult(text), isError: true });
+
+  /** Runs a tool body; any thrown error becomes a sanitized tool error (PR-124). */
+  async function runTool(fn: () => Promise<ToolResult>): Promise<ToolResult> {
+    try {
+      return await fn();
+    } catch (e: unknown) {
+      return errorResult(sanitizeMcpError(e));
+    }
+  }
+
   // --- Tool: create_invariant ---
   server.tool(
     "create_invariant",
@@ -57,15 +71,9 @@ export function createMcpServer(tokenId?: string): McpServer {
     },
     async (params) => {
       const { labels, ...fields } = params;
-      try {
-        const record = await invariantService.createInvariant(fields, labels, mcpAuth);
-        return { content: [{ type: "text", text: JSON.stringify(record, null, 2) }] };
-      } catch (e: any) {
-        return {
-          content: [{ type: "text", text: sanitizeMcpError(e) }],
-          isError: true,
-        };
-      }
+      return runTool(async () =>
+        jsonResult(await invariantService.createInvariant(fields, labels, mcpAuth)),
+      );
     },
   );
 
@@ -105,7 +113,7 @@ export function createMcpServer(tokenId?: string): McpServer {
         }
       }
 
-      try {
+      return runTool(async () => {
         const { data } = await invariantService.listInvariants(
           {
             status: params.status,
@@ -117,16 +125,8 @@ export function createMcpServer(tokenId?: string): McpServer {
           limit,
           offset,
         );
-
-        return {
-          content: [{ type: "text", text: JSON.stringify({ data, limit, offset }, null, 2) }],
-        };
-      } catch (e: any) {
-        return {
-          content: [{ type: "text", text: sanitizeMcpError(e) }],
-          isError: true,
-        };
-      }
+        return jsonResult({ data, limit, offset });
+      });
     },
   );
 
@@ -138,18 +138,10 @@ export function createMcpServer(tokenId?: string): McpServer {
       id: z.string().describe("Invariant ID (UUID, as returned by list_invariants)"),
     },
     async (params) => {
-      try {
+      return runTool(async () => {
         const result = await invariantService.getInvariant(params.id);
-        if (!result) {
-          return { content: [{ type: "text", text: "Not found" }], isError: true };
-        }
-        return { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
-      } catch (e: any) {
-        return {
-          content: [{ type: "text", text: sanitizeMcpError(e) }],
-          isError: true,
-        };
-      }
+        return result ? jsonResult(result) : errorResult("Not found");
+      });
     },
   );
 
@@ -187,27 +179,13 @@ export function createMcpServer(tokenId?: string): McpServer {
     async (params) => {
       const { id, labels, status, ...fields } = params;
       if (status !== undefined) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: "Status transitions require a human session in the ThenTest UI and cannot be performed via MCP.",
-            },
-          ],
-          isError: true,
-        };
+        return errorResult(
+          "Status transitions require a human session in the ThenTest UI and cannot be performed via MCP.",
+        );
       }
-      try {
-        const updated = await invariantService.updateInvariant(id, fields, labels, mcpAuth);
-        return {
-          content: [{ type: "text", text: JSON.stringify(updated, null, 2) }],
-        };
-      } catch (e: any) {
-        return {
-          content: [{ type: "text", text: sanitizeMcpError(e) }],
-          isError: true,
-        };
-      }
+      return runTool(async () =>
+        jsonResult(await invariantService.updateInvariant(id, fields, labels, mcpAuth)),
+      );
     },
   );
 
@@ -252,28 +230,11 @@ export function createMcpServer(tokenId?: string): McpServer {
     async (params) => {
       const summary = params.summary ?? params.notes ?? null;
       if ((params.result === "failed" || params.result === "not-testable") && !summary?.trim()) {
-        return {
-          content: [
-            {
-              type: "text",
-              text: "notes/summary is required when result is 'failed' or 'not-testable'",
-            },
-          ],
-          isError: true,
-        };
+        return errorResult("notes/summary is required when result is 'failed' or 'not-testable'");
       }
-
-      try {
-        const record = await protocolService.createProtocolEntry(params, mcpAuth);
-        return {
-          content: [{ type: "text", text: JSON.stringify(record, null, 2) }],
-        };
-      } catch (e: any) {
-        return {
-          content: [{ type: "text", text: sanitizeMcpError(e) }],
-          isError: true,
-        };
-      }
+      return runTool(async () =>
+        jsonResult(await protocolService.createProtocolEntry(params, mcpAuth)),
+      );
     },
   );
 
@@ -285,20 +246,10 @@ export function createMcpServer(tokenId?: string): McpServer {
       id: z.string().describe("Protocol entry ID"),
     },
     async (params) => {
-      try {
+      return runTool(async () => {
         const entry = await protocolService.getProtocolEntry(params.id);
-        if (!entry) {
-          return { content: [{ type: "text", text: "Protocol entry not found" }], isError: true };
-        }
-        return {
-          content: [{ type: "text", text: JSON.stringify(entry, null, 2) }],
-        };
-      } catch (e: any) {
-        return {
-          content: [{ type: "text", text: sanitizeMcpError(e) }],
-          isError: true,
-        };
-      }
+        return entry ? jsonResult(entry) : errorResult("Protocol entry not found");
+      });
     },
   );
 
@@ -322,7 +273,7 @@ export function createMcpServer(tokenId?: string): McpServer {
         labelFilters.push({ key: "session", value: params.sessionId });
       }
 
-      try {
+      return runTool(async () => {
         const { data } = await protocolService.listProtocolEntries(
           {
             invariantId: params.invariantId,
@@ -332,16 +283,8 @@ export function createMcpServer(tokenId?: string): McpServer {
           limit,
           offset,
         );
-
-        return {
-          content: [{ type: "text", text: JSON.stringify({ data, limit, offset }, null, 2) }],
-        };
-      } catch (e: any) {
-        return {
-          content: [{ type: "text", text: sanitizeMcpError(e) }],
-          isError: true,
-        };
-      }
+        return jsonResult({ data, limit, offset });
+      });
     },
   );
 
