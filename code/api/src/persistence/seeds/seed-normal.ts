@@ -7,6 +7,7 @@ import { randomUUID } from "crypto";
 import { db } from "../db.js";
 import { invariants, invariantLabels, protocolEntries, protocolLabels, users } from "../schema.js";
 import { eq } from "drizzle-orm";
+import { syncLastResult } from "./sync-last-result.js";
 
 // --- Helpers ---
 
@@ -670,6 +671,7 @@ Ensure that the output status code is \`201\`.`;
     }
   }
 
+  await syncLastResult();
   console.log(`[seed-normal] Created ${protocolCount} protocol entries`);
   console.log(`\n[seed-normal] Summary:`);
   console.log(`  Pending:  ${statusDistribution[0].count}`);

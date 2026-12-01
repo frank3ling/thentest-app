@@ -6,6 +6,7 @@
 import { db } from "../db.js";
 import { invariants, protocolEntries, protocolLabels, invariantLabels, users } from "../schema.js";
 import { eq } from "drizzle-orm";
+import { syncLastResult } from "./sync-last-result.js";
 import { randomUUID } from "crypto";
 
 // --- Helpers ---
@@ -559,6 +560,7 @@ npm run verify -- --id=${id}
     }
   }
 
+  await syncLastResult();
   console.log(`[seed-mature] Created ${protocolCount} protocol entries`);
   console.log(`\n[seed-mature] Summary (mature system, ~12 months):`);
   console.log(`  Pending:   ${statusDistribution[0].count}`);
