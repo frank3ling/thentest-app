@@ -15,28 +15,6 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - min. 32 chars, see README Quickstart}
       # Account for the one-time initial admin invite printed to the logs on first start.
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
-      # PostgreSQL backend (start the postgres service below first):
-      # DATABASE_URL: postgres://thentest:thentest@postgres:5432/thentest
-
-  # Optional PostgreSQL backend (see DATABASE_URL in the README's Configuration section).
-  # Not started by default; enable with:  docker compose --profile postgres up
-  postgres:
-    image: postgres:16-alpine
-    container_name: thentest-postgres
-    profiles: ["postgres"]
-    environment:
-      POSTGRES_USER: thentest
-      # Provide via .env or shell; falls back to 'thentest' only for local dev.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thentest}
-      POSTGRES_DB: thentest
-    # Bind to loopback only — the app reaches Postgres over the compose network,
-    # so the DB must not be exposed on the host's public interface.
-    ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    restart: unless-stopped
 
 volumes:
   thentest-data:
-  pgdata:

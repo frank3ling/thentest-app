@@ -117,35 +117,6 @@ jobs:
       - name: Run Frontend Unit Tests
         run: cd code/frontend && npm run test:unit
 
-  postgres-parity:
-    name: Postgres Parity Tests (Testcontainers)
-    runs-on: ubuntu-latest
-    needs: lint-and-audit
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 22
-          cache: 'npm'
-          cache-dependency-path: code/api/package-lock.json
-
-      - name: Install Backend Dependencies
-        run: cd code/api && npm ci
-
-      # Testcontainers will automatically spin up PostgreSQL inside Docker.
-      # Docker is pre-installed and running on GitHub-hosted runners by default.
-      # REQUIRE_PARITY_PG makes the suite fail hard instead of silently degrading
-      # to SQLite if the container cannot start (F-API-133).
-      - name: Run Postgres Parity Tests
-        run: cd code/api && npm run test:pg
-        env:
-          REQUIRE_PARITY_PG: 'true'
-          NODE_ENV: test
-          JWT_SECRET: test_jwt_secret_must_be_long_enough_to_be_secure_32_chars
-
   playwright-e2e:
     name: Playwright E2E Tests
     runs-on: ubuntu-latest
@@ -237,7 +208,7 @@ jobs:
   docker-build-scan-publish:
     name: Docker Build, Scan & Publish
     runs-on: ubuntu-latest
-    needs: [lint-and-audit, secret-scan, sast-scan, vitest-unit-tests, postgres-parity, playwright-e2e, owasp-zap-dast]
+    needs: [lint-and-audit, secret-scan, sast-scan, vitest-unit-tests, playwright-e2e, owasp-zap-dast]
     permissions:
       contents: read
       packages: write

@@ -1,17 +1,11 @@
-import * as sqliteSchema from "./schema.js";
-import * as pgSchema from "./schema.pg.js";
-
 /**
- * Active table set, selected by backend (see spec/persistence.md).
+ * Table objects for the rest of the codebase (see spec/persistence.md).
  *
- * The PostgreSQL tables (schema.pg.ts) are structurally identical to the SQLite
- * ones (schema.ts) — same names, same columns. We expose the active set under
- * the SQLite types so the rest of the codebase stays dialect-agnostic; runtime
- * correctness comes from the actual table objects matching the active driver.
+ * A thin re-export of schema.ts: call sites import tables from here, so the
+ * schema module stays an implementation detail of the persistence boundary
+ * (INV-DB-004).
  */
-const active = (process.env.DATABASE_URL ? pgSchema : sqliteSchema) as typeof sqliteSchema;
-
-export const {
+export {
   invariants,
   invariantLabels,
   protocolEntries,
@@ -20,4 +14,4 @@ export const {
   invites,
   systemTokens,
   passwordResets,
-} = active;
+} from "./schema.js";

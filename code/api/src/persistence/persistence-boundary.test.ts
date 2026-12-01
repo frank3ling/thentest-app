@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
  * Persistence boundary enforcement (INV-DB-004).
  *
  * Driver and Drizzle-dialect imports must live only in the persistence boundary
- * modules. Every other module talks to the database through that boundary, so a
- * future backend (e.g. MongoDB) can be added without touching services/routes.
+ * modules. Every other module talks to the database through that boundary, so
+ * driver specifics stay in one place.
  * See spec/persistence.md.
  */
 
@@ -16,7 +16,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const SRC = join(here, "..");
 
 // The only directory allowed to import a driver or a Drizzle dialect module:
-// the persistence boundary modules (db.ts, tables.ts, schema.ts, schema.pg.ts).
+// the persistence boundary modules (db.ts, tables.ts, schema.ts).
 const BOUNDARY_DIR = "persistence";
 
 // Drivers + Drizzle dialect/migrator modules that must not leak past the boundary.

@@ -51,7 +51,7 @@ and they survive rewrites. The two coexist.
   Vitest suites, or manual spot checks — switch strategies without changing the invariant.
 - **Append-only history**: verification results can never be edited or deleted, and invariants are
   archived instead of deleted.
-- **Self-hosted, no data leaves your machine**: SQLite by default, PostgreSQL optional, no
+- **Self-hosted, no data leaves your machine**: one container, one embedded SQLite file, no
   telemetry, no third-party data processing agreements (DPAs) needed.
 
 ---
@@ -114,12 +114,22 @@ All settings are environment variables of the container.
 | `JWT_SECRET` | — (required) | Signs session cookies. At least 32 characters; the server refuses to start without it. |
 | `ADMIN_EMAIL` | `setup@thentest.local` | Account that receives the one-time admin invite on first start. |
 | `DATABASE_PATH` | `/app/data/invariants.db` | SQLite file (inside the `thentest-data` volume). |
-| `DATABASE_URL` | — | PostgreSQL connection string, e.g. `postgres://user:pass@host:5432/thentest`. Takes precedence over `DATABASE_PATH`. |
 | `API_PORT` | `3000` | HTTP port inside the container. |
 | `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
 | `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy so client IPs are read from `X-Forwarded-For`. |
 | `ROLES_ENABLED` | `false` | `true`: users invited later become plain users without access to user and API-key management (the first admin stays admin). Roles cannot be changed afterwards. |
 | `ADMIN_RESET` | `false` | Admin recovery, see below. |
+
+### Backup
+
+All data lives in one SQLite file in the `thentest-data` volume. Back it up by copying the volume
+while the container is stopped, or online with
+a throwaway container that shares the volume (the app image ships without the `sqlite3` CLI):
+
+```bash
+docker run --rm --volumes-from thentest-app alpine \
+  sh -c "apk add --no-cache sqlite >/dev/null && sqlite3 /app/data/invariants.db '.backup /app/data/backup.db'"
+```
 
 ### Troubleshooting
 

@@ -129,8 +129,8 @@ export const invariantRepository = {
 
     if (filters.q) {
       // Pair the escaped pattern with an explicit ESCAPE clause so the escaping
-      // in escapeLikeQuery actually takes effect and is identical on SQLite and
-      // Postgres (F-API-107). Drizzle's like() helper cannot emit ESCAPE.
+      // in escapeLikeQuery actually takes effect (F-API-107). Drizzle's like()
+      // helper cannot emit ESCAPE.
       const pattern = `%${escapeLikeQuery(filters.q)}%`;
       conditions.push(
         or(

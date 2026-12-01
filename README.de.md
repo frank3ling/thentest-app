@@ -53,8 +53,8 @@ Versprechen zu halten, und sie überstehen Umbauten. Beides existiert nebeneinan
   Vitest-Suiten oder manuellen Stichproben prüfen — Strategie wechseln, ohne die Invariante zu ändern.
 - **Unveränderlicher Verlauf**: Prüfergebnisse lassen sich weder ändern noch löschen, Invarianten
   werden archiviert statt gelöscht.
-- **Selbst gehostet, keine Daten verlassen Ihre Infrastruktur**: SQLite als Standard, PostgreSQL
-  optional, keine Telemetrie, keine Auftragsverarbeitungsverträge (AVV) mit Drittanbietern nötig.
+- **Selbst gehostet, keine Daten verlassen Ihre Infrastruktur**: ein Container, eine eingebettete
+  SQLite-Datei, keine Telemetrie, keine Auftragsverarbeitungsverträge (AVV) mit Drittanbietern nötig.
 
 ---
 
@@ -116,12 +116,22 @@ Alle Einstellungen sind Umgebungsvariablen des Containers.
 | `JWT_SECRET` | — (Pflicht) | Signiert die Session-Cookies. Mindestens 32 Zeichen; ohne startet der Server nicht. |
 | `ADMIN_EMAIL` | `setup@thentest.local` | Konto, das beim ersten Start die einmalige Admin-Einladung erhält. |
 | `DATABASE_PATH` | `/app/data/invariants.db` | SQLite-Datei (im Volume `thentest-data`). |
-| `DATABASE_URL` | — | PostgreSQL-Verbindung, z.B. `postgres://user:pass@host:5432/thentest`. Hat Vorrang vor `DATABASE_PATH`. |
 | `API_PORT` | `3000` | HTTP-Port im Container. |
 | `CORS_ORIGIN` | — | Kommagetrennte Liste zusätzlicher Browser-Origins, die die API aufrufen dürfen. `*` wird abgelehnt. |
 | `TRUST_PROXY` | `false` | Hinter einem Reverse Proxy auf `true` setzen, damit Client-IPs aus `X-Forwarded-For` gelesen werden. |
 | `ROLES_ENABLED` | `false` | `true`: später eingeladene Nutzer werden normale Nutzer ohne Zugriff auf Nutzer- und API-key-Verwaltung (der erste Admin bleibt Admin). Rollen lassen sich danach nicht ändern. |
 | `ADMIN_RESET` | `false` | Admin-Wiederherstellung, siehe unten. |
+
+### Datensicherung
+
+Alle Daten liegen in einer SQLite-Datei im Volume `thentest-data`. Sichern lässt sie sich, indem man
+das Volume bei gestopptem Container kopiert, oder im laufenden Betrieb über
+einen Wegwerf-Container, der das Volume mitnutzt (das App-Image enthält kein `sqlite3`-CLI):
+
+```bash
+docker run --rm --volumes-from thentest-app alpine \
+  sh -c "apk add --no-cache sqlite >/dev/null && sqlite3 /app/data/invariants.db '.backup /app/data/backup.db'"
+```
 
 ### Fehlerbehebung
 

@@ -7,7 +7,7 @@ import * as argon2 from "argon2";
 import { randomBytes } from "crypto";
 
 /**
- * F-API-107 — LIKE wildcard escaping is effective (identical on SQLite/Postgres).
+ * F-API-107 — LIKE wildcard escaping is effective.
  * F-API-108 — a label-only update is recorded in the audit diff.
  */
 
