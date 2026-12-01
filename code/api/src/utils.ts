@@ -109,3 +109,27 @@ export function buildPaginationMeta(total: number, limit: number, offset: number
 export function escapeLikeQuery(q: string): string {
   return q.replace(/[\\%_]/g, (ch) => "\\" + ch);
 }
+
+/** Label rows → `{ key: value }`; a later row with the same key wins (PR-124). */
+export function toLabelRecord(rows: ReadonlyArray<{ key: string; value: string }>) {
+  const record: Record<string, string> = {};
+  for (const { key, value } of rows) record[key] = value;
+  return record;
+}
+
+/** Label rows of many owners → one record per owner id, keyed by `idKey` (PR-124). */
+export function groupLabels<K extends string>(
+  rows: ReadonlyArray<{ key: string; value: string } & Record<K, string>>,
+  idKey: K,
+): Map<string, Record<string, string>> {
+  const map = new Map<string, Record<string, string>>();
+  for (const row of rows) {
+    let record = map.get(row[idKey]);
+    if (!record) {
+      record = {};
+      map.set(row[idKey], record);
+    }
+    record[row.key] = row.value;
+  }
+  return map;
+}

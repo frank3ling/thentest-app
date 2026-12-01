@@ -3,7 +3,7 @@ import { invariantRepository } from "../repositories/invariant.repository.js";
 import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 import { AppError } from "../errors.js";
-import { resolveCreatedBy, resolveCreatedByBatch } from "../utils.js";
+import { resolveCreatedBy, resolveCreatedByBatch, toLabelRecord, groupLabels } from "../utils.js";
 import type { AuthContext } from "../middleware/auth.middleware.js";
 
 export interface CreateProtocolInput {
@@ -97,15 +97,7 @@ export const protocolService = {
     const ids = data.map((r) => r.id);
     const allLabels = await protocolRepository.getLabelsForProtocols(ids);
 
-    const labelMap = new Map<string, Record<string, string>>();
-    for (const l of allLabels) {
-      let obj = labelMap.get(l.protocolId);
-      if (!obj) {
-        obj = {};
-        labelMap.set(l.protocolId, obj);
-      }
-      obj[l.key] = l.value;
-    }
+    const labelMap = groupLabels(allLabels, "protocolId");
 
     const creatorIds = data.map((r) => r.createdBy);
     const creatorMap = await resolveCreatedByBatch(creatorIds);
@@ -125,13 +117,7 @@ export const protocolService = {
     if (!result) return null;
 
     const labels = await protocolRepository.getLabels(id);
-    const labelsObj = labels.reduce(
-      (acc: Record<string, string>, row: { key: string; value: string }) => {
-        acc[row.key] = row.value;
-        return acc;
-      },
-      {} as Record<string, string>,
-    );
+    const labelsObj = toLabelRecord(labels);
 
     return {
       ...result,

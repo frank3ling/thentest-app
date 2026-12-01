@@ -3,7 +3,8 @@ import { events } from "../events.js";
 import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 import { AppError } from "../errors.js";
-import { resolveCreatedBy, resolveCreatedByBatch } from "../utils.js";
+import { resolveCreatedBy, resolveCreatedByBatch, toLabelRecord, groupLabels } from "../utils.js";
+import type { TxClient } from "../persistence/db.js";
 import type { AuthContext } from "../middleware/auth.middleware.js";
 
 const generateInvariantId = () => randomUUID();
@@ -37,6 +38,17 @@ export interface UpdateInvariantInput {
   verificationHint?: string;
 }
 
+/** Writes an invariant's labels inside the caller's transaction; no-op for none (PR-124). */
+async function insertLabels(
+  invariantId: string,
+  labels: Record<string, string> | undefined,
+  tx: TxClient,
+): Promise<void> {
+  if (!labels || Object.keys(labels).length === 0) return;
+  const rows = Object.entries(labels).map(([key, value]) => ({ invariantId, key, value }));
+  await invariantRepository.insertLabels(rows, tx);
+}
+
 export const invariantService = {
   async createInvariant(
     fields: CreateInvariantInput,
@@ -64,14 +76,7 @@ export const invariantService = {
     await db.transaction(async (tx) => {
       await invariantRepository.createInvariant(record, tx);
 
-      if (labels && Object.keys(labels).length > 0) {
-        const labelRows = Object.entries(labels).map(([key, value]) => ({
-          invariantId: id,
-          key,
-          value,
-        }));
-        await invariantRepository.insertLabels(labelRows, tx);
-      }
+      await insertLabels(id, labels, tx);
 
       await events.emit("invariant:created", {
         tx,
@@ -99,15 +104,7 @@ export const invariantService = {
     const ids = data.map((r) => r.id);
     const allLabels = await invariantRepository.getLabelsForInvariants(ids);
 
-    const labelMap = new Map<string, Record<string, string>>();
-    for (const l of allLabels) {
-      let obj = labelMap.get(l.invariantId);
-      if (!obj) {
-        obj = {};
-        labelMap.set(l.invariantId, obj);
-      }
-      obj[l.key] = l.value;
-    }
+    const labelMap = groupLabels(allLabels, "invariantId");
 
     const creatorIds = data.map((r) => r.createdBy);
     const creatorMap = await resolveCreatedByBatch(creatorIds);
@@ -126,8 +123,7 @@ export const invariantService = {
     if (!result) return null;
 
     const labels = await invariantRepository.getLabels(id);
-    const labelObj: Record<string, string> = {};
-    for (const l of labels) labelObj[l.key] = l.value;
+    const labelObj = toLabelRecord(labels);
 
     const createdByDisplay = await resolveCreatedBy(result.createdBy);
 
@@ -167,27 +163,14 @@ export const invariantService = {
       let oldLabelsObj: Record<string, string> | undefined;
       if (labels !== undefined) {
         const oldLabels = await invariantRepository.getLabels(id, tx);
-        oldLabelsObj = oldLabels.reduce(
-          (acc: Record<string, string>, row: { key: string; value: string }) => {
-            acc[row.key] = row.value;
-            return acc;
-          },
-          {} as Record<string, string>,
-        );
+        oldLabelsObj = toLabelRecord(oldLabels);
       }
 
       await invariantRepository.updateInvariant(id, updates, tx);
 
       if (labels !== undefined) {
         await invariantRepository.deleteLabels(id, tx);
-        if (Object.keys(labels).length > 0) {
-          const labelRows = Object.entries(labels).map(([key, value]) => ({
-            invariantId: id,
-            key,
-            value,
-          }));
-          await invariantRepository.insertLabels(labelRows, tx);
-        }
+        await insertLabels(id, labels, tx);
       }
 
       // Detect fields changed for audit logging

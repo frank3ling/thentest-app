@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { resolveCreatedBy, resolveCreatedByBatch, loadPromptFile } from "./utils.js";
+import {
+  resolveCreatedBy,
+  resolveCreatedByBatch,
+  loadPromptFile,
+  toLabelRecord,
+  groupLabels,
+} from "./utils.js";
 import { db } from "./persistence/db.js";
 import { systemTokens, users } from "./persistence/tables.js";
 import * as argon2 from "argon2";
@@ -67,5 +73,31 @@ describe("loadPromptFile", () => {
 
   it("throws for an unknown prompt file", () => {
     expect(() => loadPromptFile("DOES_NOT_EXIST.md")).toThrow(/not found/);
+  });
+});
+
+// PR-124, Vorschlag 8 — one way to turn label rows into records.
+describe("label helpers (PR-124)", () => {
+  it("toLabelRecord turns key/value rows into a record, last value wins", () => {
+    expect(toLabelRecord([])).toEqual({});
+    expect(
+      toLabelRecord([
+        { key: "team", value: "core" },
+        { key: "env", value: "prod" },
+        { key: "team", value: "qa" },
+      ]),
+    ).toEqual({ team: "qa", env: "prod" });
+  });
+
+  it("groupLabels groups rows per owner id", () => {
+    const rows = [
+      { invariantId: "a", key: "team", value: "core" },
+      { invariantId: "b", key: "env", value: "prod" },
+      { invariantId: "a", key: "env", value: "dev" },
+    ];
+    const map = groupLabels(rows, "invariantId");
+    expect(map.get("a")).toEqual({ team: "core", env: "dev" });
+    expect(map.get("b")).toEqual({ env: "prod" });
+    expect(map.get("c")).toBeUndefined();
   });
 });
