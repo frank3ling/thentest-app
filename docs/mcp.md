@@ -27,28 +27,6 @@ claude mcp add --transport http thentest http://localhost:3000/mcp \
 }
 ```
 
-## Local stdio server (CLI)
-
-For clients that only launch MCP servers as a command, the
-`@thentest/cli` relays every message unchanged
-to the instance's `/mcp` endpoint:
-
-> **Pre-release:** `@thentest/cli` is not on npm yet, so `npx` fails until the first release. Build it
-> from source as described in the CLI README and use
-> `"command": "thentest", "args": ["mcp"]` instead.
-
-```json
-{
-  "mcpServers": {
-    "thentest": {
-      "command": "npx",
-      "args": ["-y", "@thentest/cli@latest", "mcp"],
-      "env": { "THENTEST_URL": "http://localhost:3000", "THENTEST_TOKEN": "<your-api-key>" }
-    }
-  }
-}
-```
-
 ## Tools
 
 `create_invariant`, `list_invariants`, `get_invariant`, `update_invariant` (fields only, not the
