@@ -11,6 +11,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.{test,spec}.ts'],
     setupFiles: ['./src/vitest-setup.ts'],
+    // a11y-contrast.test.ts reads the colour tokens from global.css (?raw is empty otherwise).
+    css: { include: [/global\.css/] },
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts', 'src/**/*.svelte'],

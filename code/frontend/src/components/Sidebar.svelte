@@ -274,10 +274,11 @@
     color: var(--color-primary-text);
     background: transparent;
   }
+  /* primary-650 like the primary button: white on it is 4.87:1 (INV-A11Y-003, F-FE-082) */
   .sidebar .nav-action.active {
-    background: var(--color-primary);
+    background: var(--color-primary-650);
     color: var(--color-white);
-    border-color: var(--color-primary);
+    border-color: var(--color-primary-650);
   }
 
   .notification-dot {

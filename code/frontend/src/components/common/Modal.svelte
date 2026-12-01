@@ -8,6 +8,8 @@
     onclose: () => void
     children?: Snippet
     actions?: Snippet
+    /** Where focus goes on close; needed when the opener disappears before the dialog opens (F-FE-083). */
+    returnFocusTo?: HTMLElement | null
   }
 
   const {
@@ -15,7 +17,8 @@
     title,
     onclose,
     children,
-    actions
+    actions,
+    returnFocusTo = null
   }: Props = $props()
 
   let modalEl = $state<HTMLElement | null>(null)
@@ -24,6 +27,21 @@
   // Unique per instance so two simultaneously mounted dialogs don't collide on
   // the aria-labelledby target (F-FE-050).
   const titleId = `modal-title-${crypto.randomUUID()}`
+
+  // The dialog lives on <body> and the app behind it is inert while open (REQ-A11Y-009, F-FE-083).
+  function backdropAction(node: HTMLElement) {
+    const app = document.getElementById('app')
+    document.body.appendChild(node)
+    app?.setAttribute('inert', '')
+    return {
+      destroy() {
+        app?.removeAttribute('inert')
+        node.remove()
+        const target = returnFocusTo ?? previouslyFocusedEl
+        if (target?.isConnected) target.focus()
+      }
+    }
+  }
 
   function modalAction(node: HTMLElement) {
     modalEl = node
@@ -47,9 +65,6 @@
 
     return {
       destroy() {
-        if (previouslyFocusedEl) {
-          previouslyFocusedEl.focus()
-        }
         modalEl = null
       }
     }
@@ -110,6 +125,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="modal-backdrop"
+    use:backdropAction
     onclick={onclose}
     role="presentation"
   >

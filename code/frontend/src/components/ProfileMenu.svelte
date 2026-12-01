@@ -125,7 +125,12 @@
   {/if}
 </div>
 
-<Modal isOpen={aboutOpen} title="About ThenTest" onclose={() => (aboutOpen = false)}>
+<Modal
+  isOpen={aboutOpen}
+  title="About ThenTest"
+  onclose={() => (aboutOpen = false)}
+  returnFocusTo={avatarBtn}
+>
   <div class="about-body">
     <p><strong>ThenTest Core</strong> <span class="muted">{APP_VERSION}</span></p>
     <p class="muted">Invariant-based test management. Built by Frank Dreiling.</p>
