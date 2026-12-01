@@ -4,6 +4,7 @@ import { invariantService } from "../services/invariant.service.js";
 import { z } from "zod";
 import { handleRouteError } from "./error-handler.js";
 import { buildPaginationMeta } from "../utils.js";
+import { createInvariantSchema, updateInvariantSchema } from "../schemas/invariant.js";
 import {
   registry,
   Severity,
@@ -18,40 +19,6 @@ import {
 } from "../openapi/registry.js";
 
 const app = new Hono();
-
-// referenceUrl is agent-writable and later rendered as <a href> in the admin UI.
-// Restrict it to http(s) so stored javascript:/data: schemes cannot become an
-// XSS-on-click vector (F-API-099). Defense-in-depth alongside the frontend guard.
-const httpUrl = z
-  .string()
-  .url()
-  .refine((u) => /^https?:\/\//i.test(u), {
-    message: "referenceUrl must be an http(s) URL",
-  });
-
-const createSchema = z.object({
-  title: z.string().min(1),
-  statement: z.string().min(1),
-  severity: z.enum(["critical", "high", "medium", "low"]),
-  assertion: z.string().min(1),
-  failureIndicator: z.string().min(1),
-  referenceUrl: httpUrl,
-  precondition: z.string().optional(),
-  verificationHint: z.string().optional(),
-  labels: z.record(z.string(), z.string()).optional(),
-});
-
-const updateSchema = z.object({
-  title: z.string().min(1).optional(),
-  statement: z.string().min(1).optional(),
-  severity: z.enum(["critical", "high", "medium", "low"]).optional(),
-  assertion: z.string().min(1).optional(),
-  failureIndicator: z.string().min(1).optional(),
-  referenceUrl: httpUrl.optional(),
-  precondition: z.string().optional(),
-  verificationHint: z.string().optional(),
-  labels: z.record(z.string(), z.string()).optional(),
-});
 
 const transitionSchema = z.object({
   status: z.enum(["pending", "active", "inactive", "archived"]),
@@ -71,7 +38,7 @@ const listQuerySchema = z.object({
 // POST /api/v1/invariants
 app.post("/", async (c) => {
   const body = await c.req.json();
-  const parsed = createSchema.safeParse(body);
+  const parsed = createInvariantSchema.safeParse(body);
   if (!parsed.success) {
     return c.json({ error: "Validation failed", details: parsed.error.issues }, 400);
   }
@@ -167,7 +134,7 @@ app.patch("/:id", async (c) => {
     );
   }
 
-  const parsed = updateSchema.safeParse(body);
+  const parsed = updateInvariantSchema.safeParse(body);
   if (!parsed.success) {
     return c.json({ error: "Validation failed", details: parsed.error.issues }, 400);
   }
@@ -241,17 +208,7 @@ registry.registerPath({
     body: {
       content: {
         "application/json": {
-          schema: z.object({
-            title: z.string().min(1),
-            statement: z.string().min(1),
-            severity: Severity,
-            assertion: z.string().min(1),
-            failureIndicator: z.string().min(1),
-            referenceUrl: httpUrl,
-            precondition: z.string().optional(),
-            verificationHint: z.string().optional(),
-            labels: z.record(z.string(), z.string()).optional(),
-          }),
+          schema: createInvariantSchema,
         },
       },
     },
@@ -342,17 +299,7 @@ registry.registerPath({
     body: {
       content: {
         "application/json": {
-          schema: z.object({
-            title: z.string().min(1).optional(),
-            statement: z.string().min(1).optional(),
-            severity: Severity.optional(),
-            assertion: z.string().min(1).optional(),
-            failureIndicator: z.string().min(1).optional(),
-            referenceUrl: httpUrl.optional(),
-            precondition: z.string().optional(),
-            verificationHint: z.string().optional(),
-            labels: z.record(z.string(), z.string()).optional(),
-          }),
+          schema: updateInvariantSchema,
         },
       },
     },

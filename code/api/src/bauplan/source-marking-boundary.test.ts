@@ -20,12 +20,14 @@ import { extractBlock, topLevelKeys } from "./_helpers.js";
 const API_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 describe("Bauplan: source ausschließlich aus Auth-Kontext, nie aus Client-Input (INV-TEST-006)", () => {
-  it("POST-Body-Schema (createSchema, routes/invariants.ts) enthält kein source-Feld", () => {
+  it("POST-Body-Schema (invariantFields, schemas/invariant.ts) enthält kein source-Feld", () => {
     const block = extractBlock(
-      path.join(API_ROOT, "src/routes/invariants.ts"),
-      /const createSchema = z\.object\(/,
+      path.join(API_ROOT, "src/schemas/invariant.ts"),
+      /export const invariantFields = \{/,
     );
     expect(topLevelKeys(block)).not.toContain("source");
+    const routes = fs.readFileSync(path.join(API_ROOT, "src/routes/invariants.ts"), "utf-8");
+    expect(routes).toMatch(/createInvariantSchema\.safeParse/);
   });
 
   it("CreateInvariantInput-Interface (invariant.service.ts) enthält kein source-Feld", () => {

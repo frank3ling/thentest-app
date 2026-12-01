@@ -18,10 +18,10 @@ import { extractBlock, topLevelKeys } from "./_helpers.js";
 const API_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
 describe("Bauplan: Statustrennung — kein Feld-Update-Typ trägt status (INV-TEST-004)", () => {
-  it("REST updateSchema (routes/invariants.ts) enthält kein status-Feld", () => {
+  it("invariantFields (schemas/invariant.ts, Basis des REST-Updates) enthält kein status-Feld", () => {
     const block = extractBlock(
-      path.join(API_ROOT, "src/routes/invariants.ts"),
-      /const updateSchema = z\.object\(/,
+      path.join(API_ROOT, "src/schemas/invariant.ts"),
+      /export const invariantFields = \{/,
     );
     expect(topLevelKeys(block)).not.toContain("status");
   });
@@ -43,7 +43,7 @@ describe("Bauplan: Statustrennung — kein Feld-Update-Typ trägt status (INV-TE
     // Sanity: der Guard muss vor dem Schema-Parse stehen, sonst würde ein
     // status-Feld erst validiert statt sofort abgelehnt.
     const guardIdx = patchIdBlock.indexOf('"status" in body');
-    const parseIdx = patchIdBlock.indexOf("updateSchema.safeParse");
+    const parseIdx = patchIdBlock.indexOf("updateInvariantSchema.safeParse");
     expect(guardIdx).toBeGreaterThan(-1);
     expect(guardIdx).toBeLessThan(parseIdx);
   });

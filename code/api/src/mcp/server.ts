@@ -3,18 +3,37 @@ import { z } from "zod";
 import { invariantService } from "../services/invariant.service.js";
 import { protocolService } from "../services/protocol.service.js";
 import { loadPromptFile } from "../utils.js";
+import { invariantFields, updateInvariantSchema } from "../schemas/invariant.js";
 import { PROMPT_CATALOG } from "../prompts/catalog.js";
 import { Attachment } from "../openapi/registry.js";
 import { isSummaryMissing } from "../schemas/protocol.js";
 
-// Shared by create_invariant and update_invariant so the two cannot drift (F-API-164).
-const referenceUrlSchema = z
-  .string()
-  .url()
-  .refine((u) => /^https?:\/\//i.test(u), {
-    message: "referenceUrl must be an http(s) URL",
-  })
-  .describe("http(s) URL to the source requirement (Jira, Git, Confluence)");
+const REFERENCE_URL_HINT = "http(s) URL to the source requirement (Jira, Git, Confluence)";
+
+// MCP takes the invariant fields from schemas/invariant.ts and only adds the descriptions
+// agents see in tools/list (PR-124, Vorschlag 5).
+const createInvariantShape = {
+  ...invariantFields,
+  title: invariantFields.title.describe("Short title for the invariant"),
+  statement: invariantFields.statement.describe("The invariant statement — one sentence, timeless"),
+  assertion: invariantFields.assertion.describe(
+    "What exactly counts as fulfilled — machine-readable",
+  ),
+  failureIndicator: invariantFields.failureIndicator.describe(
+    "Symptoms when the invariant is violated",
+  ),
+  referenceUrl: invariantFields.referenceUrl.describe(REFERENCE_URL_HINT),
+  precondition: invariantFields.precondition.describe("System state required for verification"),
+  verificationHint: invariantFields.verificationHint.describe("Possible path to verify"),
+  labels: invariantFields.labels.describe("Key-value labels for categorization"),
+};
+
+const updateInvariantShape = {
+  ...updateInvariantSchema.shape,
+  // F-API-164 — editable like every other field (mcp.md § Tools Nr. 4).
+  referenceUrl: invariantFields.referenceUrl.describe(REFERENCE_URL_HINT).optional(),
+  labels: invariantFields.labels.describe("Key-value labels (replaces all existing labels)"),
+};
 
 export function createMcpServer(tokenId?: string): McpServer {
   const server = new McpServer({
@@ -57,20 +76,7 @@ export function createMcpServer(tokenId?: string): McpServer {
   server.tool(
     "create_invariant",
     "Create a new invariant. Returns the created invariant with generated ID and status 'pending'.",
-    {
-      title: z.string().min(1).describe("Short title for the invariant"),
-      statement: z.string().min(1).describe("The invariant statement — one sentence, timeless"),
-      severity: z.enum(["critical", "high", "medium", "low"]),
-      assertion: z.string().min(1).describe("What exactly counts as fulfilled — machine-readable"),
-      failureIndicator: z.string().min(1).describe("Symptoms when the invariant is violated"),
-      referenceUrl: referenceUrlSchema,
-      precondition: z.string().optional().describe("System state required for verification"),
-      verificationHint: z.string().optional().describe("Possible path to verify"),
-      labels: z
-        .record(z.string(), z.string())
-        .optional()
-        .describe("Key-value labels for categorization"),
-    },
+    createInvariantShape,
     async (params) => {
       const { labels, ...fields } = params;
       return runTool(async () =>
@@ -152,22 +158,10 @@ export function createMcpServer(tokenId?: string): McpServer {
     "update_invariant",
     "Update fields of an invariant (partial update). Cannot update archived invariants.",
     {
-      // min(1) mirrors the REST update schema so required fields can't be blanked
-      // via MCP (AI-edit guardrail, F-API-117).
       id: z.string().describe("Invariant ID"),
-      title: z.string().min(1).optional(),
-      statement: z.string().min(1).optional(),
-      severity: z.enum(["critical", "high", "medium", "low"]).optional(),
-      assertion: z.string().min(1).optional(),
-      failureIndicator: z.string().min(1).optional(),
-      precondition: z.string().optional(),
-      verificationHint: z.string().optional(),
-      // F-API-164 — editable like every other field (mcp.md § Tools Nr. 4).
-      referenceUrl: referenceUrlSchema.optional(),
-      labels: z
-        .record(z.string(), z.string())
-        .optional()
-        .describe("Key-value labels (replaces all existing labels)"),
+      // min(1) via the shared fields, so required fields can't be blanked via MCP
+      // (AI-edit guardrail, F-API-117).
+      ...updateInvariantShape,
       // Accepted here only so it reaches the handler and can be explicitly rejected
       // (INV-MCP-004, F-API-149) — status transitions require a human session (D3).
       // Without this in the schema, an agent-supplied status would be silently
