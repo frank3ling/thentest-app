@@ -10,11 +10,15 @@ process.env.NODE_ENV = "test";
 process.env.DATABASE_PATH = "./data/test.db";
 mkdirSync("./data", { recursive: true });
 
-// Only push schema if DB doesn't exist yet (avoids "table already exists" on second file)
+// Build the test DB from the same migrations production runs, not by pushing schema.ts —
+// a pushed schema hid that the migrations lacked most foreign keys (F-API-178).
 if (!existsSync("./data/test.db")) {
-  execSync("npx drizzle-kit push --force", {
-    env: { ...process.env, DATABASE_PATH: "./data/test.db" },
-    stdio: "pipe",
-    cwd: process.cwd(),
-  });
+  execSync(
+    `node --import tsx -e "import('./src/persistence/db.ts').then((m) => m.runMigrations())"`,
+    {
+      env: { ...process.env, DATABASE_PATH: "./data/test.db" },
+      stdio: "pipe",
+      cwd: process.cwd(),
+    },
+  );
 }
