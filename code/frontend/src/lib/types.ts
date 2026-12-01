@@ -37,3 +37,23 @@ export interface InvariantListResponse {
   data: Invariant[]
   meta: PaginationMeta
 }
+
+export interface Attachment {
+  url: string
+  type: 'image' | 'video' | 'log' | 'other'
+  name?: string
+  sizeBytes?: number
+}
+
+export interface ProtocolEntry {
+  id: string
+  invariantId: string
+  invariantTitle?: string
+  result: TestResult
+  summary: string | null
+  testedAt: string
+  createdBy: string
+  createdByDisplay?: string
+  labels: Record<string, string>
+  attachments?: Attachment[]
+}

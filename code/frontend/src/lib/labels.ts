@@ -26,3 +26,9 @@ export function visibleLabels(
 export function describeHidden(hidden: LabelEntry[]): string {
   return hidden.map(([k, v]) => (v ? `${k}:${v}` : k)).join(', ')
 }
+
+// A label clicked in a row becomes the filter value; if the value list does not contain it yet,
+// it is added and the list sorted (PR-125). Returns the given list unchanged when it is there.
+export function withLabelValue(values: string[], value: string): string[] {
+  return values.includes(value) ? values : [...values, value].sort()
+}

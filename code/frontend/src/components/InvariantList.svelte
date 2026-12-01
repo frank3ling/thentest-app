@@ -5,7 +5,10 @@
   import { navigate } from '../lib/router.svelte'
   import { getLastSeenAt, markSeen } from '../lib/activity'
   import { formatDate, formatRelativeTime } from '../lib/date'
-  import { describeHidden, visibleLabels } from '../lib/labels'
+  import { withLabelValue } from '../lib/labels'
+  import { resultIcon } from '../lib/format'
+  import LabelChips from './common/LabelChips.svelte'
+  import SkeletonRows from './common/SkeletonRows.svelte'
   import FilterBar from './common/FilterBar.svelte'
   import FilterSelect from './common/FilterSelect.svelte'
   import Button from './common/Button.svelte'
@@ -115,9 +118,7 @@
   function applyLabelFilter(key: string, val: string) {
     filterLabelKey = key
     updateLabelValues()
-    if (!availableLabelValues.includes(val)) {
-      availableLabelValues = [...availableLabelValues, val].sort()
-    }
+    availableLabelValues = withLabelValue(availableLabelValues, val)
     filterLabelValue = val
     applyFilters()
   }
@@ -136,12 +137,6 @@
   function isNew(inv: Invariant): boolean {
     if (!lastSeenAt) return false
     return inv.createdAt > lastSeenAt
-  }
-
-  function resultIcon(r: string): string {
-    if (r === 'passed') return '✓'
-    if (r === 'failed') return '✗'
-    return '△'
   }
 
   function statementPreview(statement: string): string {
@@ -254,30 +249,15 @@
             <th scope="col" class="col-labels">Labels</th>
           </tr>
         </thead>
-        <tbody>
-          {#each Array(5) as _}
-            <tr class="skeleton-row">
-              {#if showLastCheck || showCreated || showArchivedAt}
-                <td>
-                  <div class="skeleton-bar skeleton-text-short"></div>
-                </td>
-              {/if}
-              <td class="col-severity">
-                <div class="skeleton-bar skeleton-badge"></div>
-              </td>
-              <td class="col-title">
-                <div class="skeleton-bar skeleton-text"></div>
-                <div class="skeleton-bar skeleton-text-desc"></div>
-              </td>
-              <td class="col-labels">
-                <div class="skeleton-labels">
-                  <div class="skeleton-bar skeleton-label-chip"></div>
-                  <div class="skeleton-bar skeleton-label-chip"></div>
-                </div>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
+        <SkeletonRows
+          variant="invariant"
+          cells={[
+            ...(showLastCheck || showCreated || showArchivedAt ? [{ kind: 'short' as const }] : []),
+            { kind: 'badge', class: 'col-severity' },
+            { kind: 'title', class: 'col-title' },
+            { kind: 'labels', class: 'col-labels' },
+          ]}
+        />
       </table>
     </div>
   {:else if error}
@@ -340,22 +320,13 @@
               </td>
               <td class="col-labels">
                 {#if inv.labels && Object.keys(inv.labels).length > 0}
-                  {@const lbl = visibleLabels(inv.labels, filterLabelKey, filterLabelValue)}
-                  <div class="labels-list">
-                    {#each lbl.shown as [key, value]}
-                      <button
-                        class="label-chip"
-                        class:active={filterLabelKey === key && filterLabelValue === value}
-                        onclick={(e) => { e.stopPropagation(); applyLabelFilter(key, value) }}
-                        title="Filter by label {key}:{value}"
-                      >
-                        {key}{value ? `=${value}` : ''}
-                      </button>
-                    {/each}
-                    {#if lbl.hidden.length > 0}
-                      <span class="label-more" title={describeHidden(lbl.hidden)} aria-label="{lbl.hidden.length} more labels: {describeHidden(lbl.hidden)}">+{lbl.hidden.length}</span>
-                    {/if}
-                  </div>
+                  <LabelChips
+                    variant="chip"
+                    labels={inv.labels}
+                    activeKey={filterLabelKey}
+                    activeValue={filterLabelValue}
+                    onselect={applyLabelFilter}
+                  />
                 {:else}
                   <span class="muted">—</span>
                 {/if}
@@ -448,54 +419,6 @@
     overflow: hidden;
   }
 
-  .labels-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .label-chip {
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
-    /* Tappable filter control — enlarge hit area without exploding row height. */
-    padding: 6px 10px;
-    border-radius: 3px;
-    cursor: pointer;
-    transition: all 120ms ease;
-    max-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    vertical-align: middle;
-    display: inline-block;
-  }
-
-  .label-chip:hover {
-    color: var(--color-text);
-    border-color: color-mix(in srgb, var(--color-white) 20%, transparent);
-    background: var(--color-surface-hover, color-mix(in srgb, var(--color-white) 5%, transparent));
-  }
-
-  /* "+N" summary of labels beyond the first three (REQ-UI-072): informative, not a filter. */
-  .label-more {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 8px;
-    font-size: var(--font-size-xs);
-    color: var(--color-text-muted);
-    border: 1px dashed var(--color-border);
-    border-radius: 3px;
-    cursor: help;
-  }
-
-  .label-chip.active {
-    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-    color: var(--color-primary-text);
-    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
-  }
-
   .muted {
     color: var(--color-text-muted);
   }
@@ -528,11 +451,6 @@
   .row-link:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: -2px;
-  }
-  /* Keep the label filter chips clickable above the row overlay. */
-  .label-chip {
-    position: relative;
-    z-index: 1;
   }
 
   .statement-preview {
@@ -580,49 +498,4 @@
 
 
   /* Skeleton Loading Styles */
-  .skeleton-row td {
-    padding: var(--space-4) var(--space-3);
-    vertical-align: middle;
-  }
-  .skeleton-bar {
-    background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-raised) 50%, var(--color-surface) 75%);
-    background-size: 200% 100%;
-    animation: loading-skeleton 1.5s infinite linear;
-    border-radius: var(--radius-sm, 3px);
-  }
-  .skeleton-text {
-    width: 60%;
-    height: 16px;
-  }
-  .skeleton-text-desc {
-    width: 40%;
-    margin-top: var(--space-2);
-    height: 12px;
-  }
-  .skeleton-text-short {
-    width: 80px;
-    height: 16px;
-  }
-  .skeleton-badge {
-    width: 65px;
-    height: 20px;
-    border-radius: 3px;
-  }
-  .skeleton-labels {
-    display: flex;
-    gap: var(--space-1);
-  }
-  .skeleton-label-chip {
-    width: 50px;
-    height: 18px;
-    border-radius: 3px;
-  }
-  @keyframes loading-skeleton {
-    0% {
-      background-position: 200% 0;
-    }
-    100% {
-      background-position: -200% 0;
-    }
-  }
 </style>

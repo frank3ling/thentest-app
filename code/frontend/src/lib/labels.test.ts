@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { describeHidden, visibleLabels } from './labels'
+import { describeHidden, visibleLabels, withLabelValue } from './labels'
 
 const seven = { agent: 'a', env: 'e', image: 'i', release: 'r', run: 'x', selftest: 'true', session: 's' }
 
@@ -34,5 +34,24 @@ describe('visibleLabels (REQ-UI-072)', () => {
 
   it('describes hidden labels for the tooltip', () => {
     expect(describeHidden([['run', 'x'], ['flag', '']])).toBe('run:x, flag')
+  })
+})
+
+// PR-125: a label clicked in a row becomes the filter value, even if the value list
+// (facets in InvariantList, current page in ProtocolList) does not contain it yet.
+describe('withLabelValue', () => {
+  it('keeps a list that already contains the value', () => {
+    const values = ['a', 'b']
+    expect(withLabelValue(values, 'b')).toBe(values)
+  })
+
+  it('adds a missing value and sorts', () => {
+    expect(withLabelValue(['c', 'a'], 'b')).toEqual(['a', 'b', 'c'])
+  })
+
+  it('does not change the list it was given', () => {
+    const values = ['b']
+    withLabelValue(values, 'a')
+    expect(values).toEqual(['b'])
   })
 })

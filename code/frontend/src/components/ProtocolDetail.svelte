@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { api } from '../lib/api'
   import { navigate } from '../lib/router.svelte'
-  import type { Invariant } from '../lib/types'
+  import type { Invariant, ProtocolEntry } from '../lib/types'
   import { renderMarkdown } from '../lib/markdown'
   import SeverityBadge from './common/SeverityBadge.svelte'
   import ResultBadge from './common/ResultBadge.svelte'
@@ -12,23 +12,6 @@
 
   interface Props {
     id: string
-  }
-
-  interface ProtocolEntry {
-    id: string
-    invariantId: string
-    result: 'passed' | 'failed' | 'not-testable'
-    summary: string | null
-    testedAt: string
-    createdBy: string
-    createdByDisplay?: string
-    labels: Record<string, string>
-    attachments?: Array<{
-      url: string
-      type: 'image' | 'video' | 'log' | 'other'
-      name?: string
-      sizeBytes?: number
-    }>
   }
 
   const { id }: Props = $props()

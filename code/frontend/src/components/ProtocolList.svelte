@@ -3,8 +3,11 @@
   import { api } from '../lib/api'
   import { navigate } from '../lib/router.svelte'
   import { formatRelativeTime } from '../lib/date'
-  import { describeHidden, visibleLabels } from '../lib/labels'
-  import type { Invariant } from '../lib/types'
+  import { resultIcon } from '../lib/format'
+  import LabelChips from './common/LabelChips.svelte'
+  import SkeletonRows from './common/SkeletonRows.svelte'
+  import { withLabelValue } from '../lib/labels'
+  import type { Invariant, PaginationMeta, ProtocolEntry } from '../lib/types'
   import FilterBar from './common/FilterBar.svelte'
   import FilterSelect from './common/FilterSelect.svelte'
   import Button from './common/Button.svelte'
@@ -15,32 +18,9 @@
     invariantId?: string
   }
 
-  interface ProtocolEntry {
-    id: string
-    invariantId: string
-    result: 'passed' | 'failed' | 'not-testable'
-    summary: string | null
-    testedAt: string
-    createdBy: string
-    createdByDisplay?: string
-    labels: Record<string, string>
-    attachments?: Array<{
-      url: string
-      type: 'image' | 'video' | 'log' | 'other'
-      name?: string
-      sizeBytes?: number
-    }>
-  }
-
   interface ProtocolResponse {
     data: ProtocolEntry[]
-    meta: {
-      total: number
-      limit: number
-      offset: number
-      page: number
-      totalPages: number
-    }
+    meta: PaginationMeta
   }
 
   const { invariantId }: Props = $props()
@@ -66,8 +46,6 @@
   let availableActors = $state<{ id: string; name: string }[]>([])
   let availableLabelKeys = $state<string[]>([])
   let availableLabelValues = $state<string[]>([])
-
-
 
   async function loadFilterMetadata() {
     try {
@@ -215,14 +193,10 @@
   function applyLabelFilter(key: string, val: string) {
     filterLabelKey = key
     updateLabelValues()
-    if (!availableLabelValues.includes(val)) {
-      availableLabelValues = [...availableLabelValues, val].sort()
-    }
+    availableLabelValues = withLabelValue(availableLabelValues, val)
     filterLabelValue = val
     page = 1
   }
-
-
 
   function clearAllFilters() {
     filterResult = 'all'
@@ -259,21 +233,6 @@
 
     loadData()
   })
-
-
-
-
-
-  function truncate(str: string, len: number): string {
-    if (str.length <= len) return str
-    return str.slice(0, len) + '...'
-  }
-
-  function resultIcon(r: string): string {
-    if (r === 'passed') return '✓'
-    if (r === 'failed') return '✗'
-    return '△'
-  }
 
   // severity label formatting is now handled inside SeverityBadge.svelte
 
@@ -393,34 +352,16 @@
             <th scope="col" class="col-labels">Labels</th>
           </tr>
         </thead>
-        <tbody>
-          {#each Array(5) as _}
-            <tr class="skeleton-row">
-              <td class="col-result">
-                <div class="skeleton-result-wrapper">
-                  <div class="skeleton-bar skeleton-circle"></div>
-                  <div class="skeleton-bar skeleton-text-short"></div>
-                </div>
-              </td>
-              <td class="col-severity">
-                <div class="skeleton-bar skeleton-badge"></div>
-              </td>
-              <td class="col-invariant">
-                <div class="skeleton-bar skeleton-text"></div>
-                <div class="skeleton-bar skeleton-text-desc"></div>
-              </td>
-              <td class="col-actor">
-                <div class="skeleton-bar skeleton-text-short"></div>
-              </td>
-              <td class="col-labels">
-                <div class="skeleton-labels">
-                  <div class="skeleton-bar skeleton-label-chip"></div>
-                  <div class="skeleton-bar skeleton-label-chip"></div>
-                </div>
-              </td>
-            </tr>
-          {/each}
-        </tbody>
+        <SkeletonRows
+          variant="protocol"
+          cells={[
+            { kind: 'result', class: 'col-result' },
+            { kind: 'badge', class: 'col-severity' },
+            { kind: 'title', class: 'col-invariant' },
+            { kind: 'short', class: 'col-actor' },
+            { kind: 'labels', class: 'col-labels' },
+          ]}
+        />
       </table>
     </div>
   {:else if entries.length === 0}
@@ -439,7 +380,6 @@
         </thead>
         <tbody>
           {#each entries as entry (entry.id)}
-            {@const lbl = visibleLabels(entry.labels, filterLabelKey, filterLabelValue)}
             <tr
               role="link"
               tabindex="0"
@@ -476,21 +416,13 @@
                 <span class="actor">{entry.createdByDisplay || entry.createdBy}</span>
               </td>
               <td class="col-labels">
-                <div class="labels-list">
-                  {#each lbl.shown as [k, v]}
-                    <button
-                      class="label-badge"
-                      class:active={filterLabelKey === k && filterLabelValue === v}
-                      onclick={(e) => { e.stopPropagation(); applyLabelFilter(k, v) }}
-                      title="Filter by label {k}:{v}"
-                    >
-                      {k}:{truncate(v, 15)}
-                    </button>
-                  {/each}
-                  {#if lbl.hidden.length > 0}
-                    <span class="label-more" title={describeHidden(lbl.hidden)} aria-label="{lbl.hidden.length} more labels: {describeHidden(lbl.hidden)}">+{lbl.hidden.length}</span>
-                  {/if}
-                </div>
+                <LabelChips
+                  variant="badge"
+                  labels={entry.labels}
+                  activeKey={filterLabelKey}
+                  activeValue={filterLabelValue}
+                  onselect={applyLabelFilter}
+                />
               </td>
             </tr>
           {/each}
@@ -680,52 +612,6 @@
     font-weight: 500;
   }
 
-  .labels-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    max-width: 100%;
-  }
-
-  .label-badge {
-    background: var(--color-surface-raised);
-    border: 1px solid var(--color-border);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-xs);
-    /* Tappable filter control — enlarge hit area without exploding row height. */
-    padding: 6px 10px;
-    border-radius: 3px;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: all 120ms ease;
-  }
-  .label-badge:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary-text);
-  }
-  .label-badge.active {
-    background: color-mix(in srgb, var(--color-primary) 15%, transparent);
-    color: var(--color-primary-text);
-    border-color: color-mix(in srgb, var(--color-primary) 30%, transparent);
-  }
-  .detail-badge {
-    cursor: default;
-  }
-
-  /* "+N" summary of labels beyond the first three (REQ-UI-072): informative, not a filter. */
-  .label-more {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 8px;
-    font-size: var(--font-size-xs);
-    color: var(--color-text-muted);
-    border: 1px dashed var(--color-border);
-    border-radius: 3px;
-    cursor: help;
-  }
 
 
 
@@ -733,59 +619,4 @@
 
 
   /* Skeleton Loading Styles */
-  .skeleton-row td {
-    padding: var(--space-3);
-    vertical-align: top;
-  }
-  .skeleton-bar {
-    background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-raised) 50%, var(--color-surface) 75%);
-    background-size: 200% 100%;
-    animation: loading-skeleton 1.5s infinite linear;
-    border-radius: var(--radius-sm, 3px);
-  }
-  .skeleton-result-wrapper {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-  }
-  .skeleton-circle {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-  }
-  .skeleton-text {
-    width: 60%;
-    height: 16px;
-  }
-  .skeleton-text-desc {
-    width: 40%;
-    margin-top: var(--space-2);
-    height: 12px;
-  }
-  .skeleton-text-short {
-    width: 80px;
-    height: 16px;
-  }
-  .skeleton-badge {
-    width: 65px;
-    height: 20px;
-    border-radius: 3px;
-  }
-  .skeleton-labels {
-    display: flex;
-    gap: var(--space-1);
-  }
-  .skeleton-label-chip {
-    width: 50px;
-    height: 18px;
-    border-radius: 3px;
-  }
-  @keyframes loading-skeleton {
-    0% {
-      background-position: 200% 0;
-    }
-    100% {
-      background-position: -200% 0;
-    }
-  }
 </style>

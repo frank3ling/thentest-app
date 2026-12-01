@@ -3,32 +3,10 @@
   import { api } from '../lib/api'
   import { navigate } from '../lib/router.svelte'
   import { formatRelativeTime } from '../lib/date'
+  import { resultIcon } from '../lib/format'
+  import type { Invariant, ProtocolEntry } from '../lib/types'
   import Button from './common/Button.svelte'
   import SeverityBadge from './common/SeverityBadge.svelte'
-
-  interface Invariant {
-    id: string
-    title: string
-    status: 'pending' | 'active' | 'inactive' | 'archived'
-    severity: 'critical' | 'high' | 'medium' | 'low'
-    lastResult: 'passed' | 'failed' | 'not-testable' | null
-    lastTestedAt: string | null
-    lastSuccessAt: string | null
-    createdAt: string
-    createdBy: string
-  }
-
-  interface ProtocolEntry {
-    id: string
-    invariantId: string
-    invariantTitle?: string
-    result: 'passed' | 'failed' | 'not-testable'
-    summary: string | null
-    testedAt: string
-    createdBy: string
-    createdByDisplay?: string
-    labels: Record<string, string>
-  }
 
   interface Page<T> {
     data: T[]
@@ -90,12 +68,6 @@
   onMount(() => {
     loadDashboardData()
   })
-
-  function resultIcon(r: string): string {
-    if (r === 'passed') return '✓'
-    if (r === 'failed') return '✗'
-    return '△'
-  }
 
   function summaryPreview(summary: string | null): string {
     if (!summary) return ''

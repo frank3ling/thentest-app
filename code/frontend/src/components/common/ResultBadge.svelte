@@ -1,14 +1,10 @@
 <script lang="ts">
+  import { resultIcon } from '../../lib/format'
+
   interface Props {
     result: 'passed' | 'failed' | 'not-testable';
   }
   const { result }: Props = $props();
-
-  function resultIcon(r: string): string {
-    if (r === 'passed') return '✓'
-    if (r === 'failed') return '✗'
-    return '△'
-  }
 </script>
 
 <div class="result-badge result-{result}">

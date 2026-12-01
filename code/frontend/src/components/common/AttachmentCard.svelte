@@ -1,10 +1,5 @@
 <script lang="ts">
-  interface Attachment {
-    url: string;
-    type: 'image' | 'video' | 'log' | 'other';
-    name?: string;
-    sizeBytes?: number;
-  }
+  import type { Attachment } from '../../lib/types'
 
   interface Props {
     attachments: Attachment[];
