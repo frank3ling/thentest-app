@@ -3,6 +3,7 @@ import { z } from "zod";
 import { protocolService } from "../services/protocol.service.js";
 import { handleRouteError } from "./error-handler.js";
 import { buildPaginationMeta } from "../utils.js";
+import { createProtocolSchema, protocolEntryFields } from "../schemas/protocol.js";
 import {
   registry,
   ProtocolResult,
@@ -14,45 +15,6 @@ import {
 } from "../openapi/registry.js";
 
 const app = new Hono();
-
-const createSchema = z
-  .object({
-    invariantId: z.string().min(1),
-    result: z.enum(["passed", "failed", "not-testable"]),
-    // Backward compatibility keys
-    agent: z.string().optional(),
-    sessionId: z.string().optional(),
-    release: z.string().optional(),
-    notes: z.string().optional(),
-    context: z.record(z.string(), z.string()).optional(),
-    // New keys
-    summary: z.string().optional(),
-    attachments: z
-      .array(
-        z.object({
-          url: z.string(),
-          type: z.enum(["image", "video", "log", "other"]),
-          name: z.string().optional(),
-          sizeBytes: z.number().optional(),
-        }),
-      )
-      .optional(),
-    labels: z.record(z.string(), z.string()).optional(),
-  })
-  .refine(
-    (data) => {
-      const actualSummary = data.summary ?? data.notes;
-      if (data.result === "failed" || data.result === "not-testable") {
-        return !!actualSummary && actualSummary.trim().length > 0;
-      }
-      return true;
-    },
-    {
-      message:
-        "summary (describing expectation, reality, execution path, and diagnostics) is required when result is 'failed' or 'not-testable'",
-      path: ["summary"],
-    },
-  );
 
 const listQuerySchema = z.object({
   invariantId: z.string().optional(),
@@ -70,7 +32,7 @@ const listQuerySchema = z.object({
 // POST /api/v1/protocol
 app.post("/", async (c) => {
   const body = await c.req.json();
-  const parsed = createSchema.safeParse(body);
+  const parsed = createProtocolSchema.safeParse(body);
   if (!parsed.success) {
     return c.json({ error: "Validation failed", details: parsed.error.issues }, 400);
   }
@@ -182,27 +144,7 @@ registry.registerPath({
     body: {
       content: {
         "application/json": {
-          schema: z.object({
-            invariantId: z.string().min(1),
-            result: ProtocolResult,
-            agent: z.string().optional(),
-            sessionId: z.string().optional(),
-            release: z.string().optional(),
-            notes: z.string().optional(),
-            context: z.record(z.string(), z.string()).optional(),
-            summary: z.string().optional(),
-            attachments: z
-              .array(
-                z.object({
-                  url: z.string(),
-                  type: z.enum(["image", "video", "log", "other"]),
-                  name: z.string().optional(),
-                  sizeBytes: z.number().optional(),
-                }),
-              )
-              .optional(),
-            labels: z.record(z.string(), z.string()).optional(),
-          }),
+          schema: z.object(protocolEntryFields),
         },
       },
     },

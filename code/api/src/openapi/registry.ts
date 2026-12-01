@@ -17,6 +17,15 @@ export const ProtocolResult = z
   .enum(["passed", "failed", "not-testable"])
   .openapi("ProtocolResult");
 
+// Attachment of a protocol entry — shared by the response schema below, the request
+// schema (schemas/protocol.ts) and the MCP tool (PR-124).
+export const Attachment = z.object({
+  url: z.string(),
+  type: z.enum(["image", "video", "log", "other"]),
+  name: z.string().optional(),
+  sizeBytes: z.number().optional(),
+});
+
 export const Invariant = z
   .object({
     id: z.string(),
@@ -81,16 +90,7 @@ export const ProtocolEntry = z
       description:
         "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
     }),
-    attachments: z
-      .array(
-        z.object({
-          url: z.string(),
-          type: z.enum(["image", "video", "log", "other"]),
-          name: z.string().optional(),
-          sizeBytes: z.number().optional(),
-        }),
-      )
-      .nullable(),
+    attachments: z.array(Attachment).nullable(),
     labels: z.record(z.string(), z.string()),
     testedAt: z.string().datetime(),
     createdBy: z.string(),

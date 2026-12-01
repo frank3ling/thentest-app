@@ -4,6 +4,8 @@ import { invariantService } from "../services/invariant.service.js";
 import { protocolService } from "../services/protocol.service.js";
 import { loadPromptFile } from "../utils.js";
 import { PROMPT_CATALOG } from "../prompts/catalog.js";
+import { Attachment } from "../openapi/registry.js";
+import { isSummaryMissing } from "../schemas/protocol.js";
 
 // Shared by create_invariant and update_invariant so the two cannot drift (F-API-164).
 const referenceUrlSchema = z
@@ -215,21 +217,11 @@ export function createMcpServer(tokenId?: string): McpServer {
         .record(z.string(), z.string())
         .optional()
         .describe("Key-value context (URL, browser, etc.)"),
-      attachments: z
-        .array(
-          z.object({
-            url: z.string(),
-            type: z.enum(["image", "video", "log", "other"]),
-            name: z.string().optional(),
-            sizeBytes: z.number().optional(),
-          }),
-        )
-        .optional(),
+      attachments: z.array(Attachment).optional(),
       labels: z.record(z.string(), z.string()).optional().describe("Custom labels"),
     },
     async (params) => {
-      const summary = params.summary ?? params.notes ?? null;
-      if ((params.result === "failed" || params.result === "not-testable") && !summary?.trim()) {
+      if (isSummaryMissing(params)) {
         return errorResult("notes/summary is required when result is 'failed' or 'not-testable'");
       }
       return runTool(async () =>
