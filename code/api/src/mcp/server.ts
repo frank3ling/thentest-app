@@ -18,6 +18,15 @@ function loadPromptFile(filename: string): string {
   return fs.readFileSync(filePath, "utf-8");
 }
 
+// Shared by create_invariant and update_invariant so the two cannot drift (F-API-164).
+const referenceUrlSchema = z
+  .string()
+  .url()
+  .refine((u) => /^https?:\/\//i.test(u), {
+    message: "referenceUrl must be an http(s) URL",
+  })
+  .describe("http(s) URL to the source requirement (Jira, Git, Confluence)");
+
 export function createMcpServer(tokenId?: string): McpServer {
   const server = new McpServer({
     name: "thentest",
@@ -51,13 +60,7 @@ export function createMcpServer(tokenId?: string): McpServer {
       severity: z.enum(["critical", "high", "medium", "low"]),
       assertion: z.string().min(1).describe("What exactly counts as fulfilled — machine-readable"),
       failureIndicator: z.string().min(1).describe("Symptoms when the invariant is violated"),
-      referenceUrl: z
-        .string()
-        .url()
-        .refine((u) => /^https?:\/\//i.test(u), {
-          message: "referenceUrl must be an http(s) URL",
-        })
-        .describe("http(s) URL to the source requirement (Jira, Git, Confluence)"),
+      referenceUrl: referenceUrlSchema,
       precondition: z.string().optional().describe("System state required for verification"),
       verificationHint: z.string().optional().describe("Possible path to verify"),
       labels: z
@@ -178,6 +181,8 @@ export function createMcpServer(tokenId?: string): McpServer {
       failureIndicator: z.string().min(1).optional(),
       precondition: z.string().optional(),
       verificationHint: z.string().optional(),
+      // F-API-164 — editable like every other field (mcp.md § Tools Nr. 4).
+      referenceUrl: referenceUrlSchema.optional(),
       labels: z
         .record(z.string(), z.string())
         .optional()

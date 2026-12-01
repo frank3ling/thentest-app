@@ -122,4 +122,28 @@ describe("MCP AI-edit guardrails (F-API-135)", () => {
     const fresh = await db.select().from(invariants).where(eq(invariants.id, inv.id));
     expect(fresh[0].status).toBe("pending");
   });
+
+  // F-API-164 — update_invariant is a partial update of all editable fields
+  // (mcp.md § Tools Nr. 4); referenceUrl must not be dropped silently.
+  it("updates referenceUrl via update_invariant", async () => {
+    const inv = await createInvariant(client, "Reference to fix");
+    const res: any = await client.callTool({
+      name: "update_invariant",
+      arguments: { id: inv.id, referenceUrl: "https://example.com/corrected" },
+    });
+    expect(res.isError).toBeFalsy();
+    const fresh = await db.select().from(invariants).where(eq(invariants.id, inv.id));
+    expect(fresh[0].referenceUrl).toBe("https://example.com/corrected");
+  });
+
+  it("rejects a non-http referenceUrl via update_invariant", async () => {
+    const inv = await createInvariant(client, "Reference guard");
+    const res: any = await client.callTool({
+      name: "update_invariant",
+      arguments: { id: inv.id, referenceUrl: "javascript:alert(1)" },
+    });
+    expect(res.isError).toBe(true);
+    const fresh = await db.select().from(invariants).where(eq(invariants.id, inv.id));
+    expect(fresh[0].referenceUrl).toBe("https://example.com/req");
+  });
 });

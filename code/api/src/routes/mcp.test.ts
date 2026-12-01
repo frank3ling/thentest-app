@@ -84,4 +84,20 @@ describe("MCP Endpoint Integration Tests", () => {
     });
     expect(res.status).toBe(406);
   });
+
+  // INV-MCP-001, F-API-163 — Streamable HTTP: a request carrying an unknown or
+  // terminated Mcp-Session-Id gets 404, so the client knows to re-initialize.
+  it("should return 404 for an unknown Mcp-Session-Id (INV-MCP-001)", async () => {
+    const res = await app.request("/mcp", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${validToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        "Mcp-Session-Id": "00000000-0000-0000-0000-000000000000",
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+    });
+    expect(res.status).toBe(404);
+  });
 });

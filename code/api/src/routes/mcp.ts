@@ -61,6 +61,15 @@ app.all("/", async (c) => {
     return session.transport.handleRequest(c.req.raw);
   }
 
+  // Unknown or terminated session (idle sweep, DELETE, restart): 404 per the
+  // Streamable HTTP transport, so the client re-initializes (INV-MCP-001, F-API-163).
+  if (sessionId) {
+    return c.json(
+      { jsonrpc: "2.0", error: { code: -32001, message: "Session not found" }, id: null },
+      404,
+    );
+  }
+
   // New session (POST with initialize)
   if (c.req.method === "POST") {
     if (transports.size >= MAX_SESSIONS) {
