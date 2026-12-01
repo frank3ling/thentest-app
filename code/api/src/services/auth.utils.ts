@@ -1,6 +1,17 @@
-import { createHash } from "crypto";
+import { createHash, randomBytes } from "crypto";
 import { userRepository } from "../repositories/user.repository.js";
 import { AppError } from "../errors.js";
+
+/** Hex SHA-256 of a token value — only this is stored (INV-AUTH-008). */
+export function hashToken(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+/** A fresh opaque token (32 random bytes, hex) and its hash, for invites, resets and system tokens. */
+export function generateToken(): { token: string; tokenHash: string } {
+  const token = randomBytes(32).toString("hex");
+  return { token, tokenHash: hashToken(token) };
+}
 
 /**
  * Verifies a bearer system token against database records, checking expiry, revocation,
@@ -11,7 +22,7 @@ import { AppError } from "../errors.js";
  * valid as the *previous* secret of a rotated identity, until its own grace-period expiry.
  */
 export async function verifySystemToken(tokenValue: string): Promise<{ id: string; name: string }> {
-  const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
+  const tokenHash = hashToken(tokenValue);
   let token = await userRepository.findSystemTokenByHash(tokenHash);
   let matchedPrevious = false;
 

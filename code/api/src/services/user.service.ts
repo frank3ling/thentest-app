@@ -3,7 +3,8 @@ import { invariantRepository } from "../repositories/invariant.repository.js";
 import { protocolRepository } from "../repositories/protocol.repository.js";
 import { events } from "../events.js";
 import { db } from "../persistence/db.js";
-import { randomUUID, randomBytes, createHash } from "crypto";
+import { randomUUID } from "crypto";
+import { generateToken } from "./auth.utils.js";
 import { AppError } from "../errors.js";
 import type { TxClient } from "../persistence/db.js";
 import type { AuthContext } from "../middleware/auth.middleware.js";
@@ -37,8 +38,7 @@ export const userService = {
       throw new AppError("Email already registered", 409);
     }
 
-    const token = randomBytes(32).toString("hex");
-    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const { token, tokenHash } = generateToken();
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
     const id = randomUUID();
@@ -65,8 +65,7 @@ export const userService = {
   },
 
   async createToken(name: string, expiresInDays: number | undefined, auth: AuthContext) {
-    const tokenValue = randomBytes(32).toString("hex");
-    const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
+    const { token: tokenValue, tokenHash } = generateToken();
     const tokenSuffix = tokenValue.slice(-6);
     const now = new Date().toISOString();
     const id = randomUUID();
@@ -123,8 +122,7 @@ export const userService = {
       throw new AppError("Cannot rotate a revoked token", 409);
     }
 
-    const newTokenValue = randomBytes(32).toString("hex");
-    const newTokenHash = createHash("sha256").update(newTokenValue).digest("hex");
+    const { token: newTokenValue, tokenHash: newTokenHash } = generateToken();
     const newTokenSuffix = newTokenValue.slice(-6);
     const previousExpiresAt = new Date(
       Date.now() + TOKEN_ROTATION_GRACE_PERIOD_DAYS * 24 * 60 * 60 * 1000,
@@ -158,8 +156,7 @@ export const userService = {
       throw new AppError("User not found", 404);
     }
 
-    const tokenValue = randomBytes(32).toString("hex");
-    const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
+    const { token: tokenValue, tokenHash } = generateToken();
     const now = new Date().toISOString();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString(); // 15 min TTL
 

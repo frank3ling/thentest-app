@@ -1,8 +1,38 @@
-import { randomBytes, randomUUID, createHash } from "crypto";
-import { eq } from "drizzle-orm";
+import { randomUUID } from "crypto";
 import { db } from "../persistence/db.js";
-import { users, invites } from "../persistence/tables.js";
+import { userRepository } from "../repositories/user.repository.js";
 import { purgeUser } from "./user.service.js";
+import { generateToken } from "./auth.utils.js";
+
+const INVITE_TTL_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * The startup banner with the one-time invite token. Console output stays in this file:
+ * it is the documented exception of INV-TEST-007 (`no-console-log.test.ts`).
+ */
+function printInviteBox(
+  title: string,
+  email: string,
+  token: string,
+  expiresAt: string,
+  resetWarning: boolean,
+): void {
+  console.log("");
+  console.log("╔══════════════════════════════════════════════════════════════╗");
+  console.log(title);
+  console.log("╠══════════════════════════════════════════════════════════════╣");
+  console.log(`║  Email: ${email}`);
+  console.log(`║  Token: ${token}`);
+  console.log(`║  Open in browser: /invite/${token}`);
+  console.log(`║  Redeem: POST /api/v1/auth/invite/${token}`);
+  console.log(`║  Expires: ${expiresAt}`);
+  if (resetWarning) {
+    console.log("╠══════════════════════════════════════════════════════════════╣");
+    console.warn("║  ⚠️  CRITICAL: Remove ADMIN_RESET=true from environment NOW!  ║");
+  }
+  console.log("╚══════════════════════════════════════════════════════════════╝");
+  console.log("");
+}
 
 /**
  * One-shot startup logic: creates the initial admin invite on first boot
@@ -18,9 +48,9 @@ export async function bootstrap(): Promise<void> {
   // ADMIN_RESET: one-shot reset — generates new invite, then refuses to repeat
   if (process.env.ADMIN_RESET === "true") {
     // Guard: check if a pending system invite already exists for this email (prevents repeated resets)
-    const pendingInvite = (
-      await db.select().from(invites).where(eq(invites.email, adminEmail))
-    ).find((i) => !i.usedAt && new Date(i.expiresAt) > new Date());
+    const pendingInvite = (await userRepository.findInvitesByEmail(adminEmail)).find(
+      (i) => !i.usedAt && new Date(i.expiresAt) > new Date(),
+    );
 
     if (pendingInvite) {
       console.log(
@@ -29,56 +59,49 @@ export async function bootstrap(): Promise<void> {
       return;
     }
 
-    const existing = (await db.select().from(users).where(eq(users.email, adminEmail)).limit(1))[0];
+    const existing = await userRepository.findByEmail(adminEmail);
     if (existing) {
-      const token = randomBytes(32).toString("hex");
-      const tokenHash = createHash("sha256").update(token).digest("hex");
+      const { token, tokenHash } = generateToken();
       const now = new Date().toISOString();
-      const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+      const expiresAt = new Date(Date.now() + INVITE_TTL_MS).toISOString();
 
       // Delete user, cleanly anonymize/cleanup its references and insert new invite in one transaction
       await db.transaction(async (tx) => {
         await purgeUser(existing.id, existing.email, tx);
-
-        await tx.insert(invites).values({
-          id: randomUUID(),
-          email: adminEmail,
-          tokenHash,
-          createdBy: "system",
-          expiresAt,
-          createdAt: now,
-        });
+        await userRepository.createInvite(
+          {
+            id: randomUUID(),
+            email: adminEmail,
+            tokenHash,
+            createdBy: "system",
+            expiresAt,
+            createdAt: now,
+          },
+          tx,
+        );
       });
 
-      console.log("");
-      console.log("╔══════════════════════════════════════════════════════════════╗");
-      console.log("║  ADMIN RESET — NEW INVITE                                   ║");
-      console.log("╠══════════════════════════════════════════════════════════════╣");
-      console.log(`║  Email: ${adminEmail}`);
-      console.log(`║  Token: ${token}`);
-      console.log(`║  Open in browser: /invite/${token}`);
-      console.log(`║  Redeem: POST /api/v1/auth/invite/${token}`);
-      console.log(`║  Expires: ${expiresAt}`);
-      console.log("╠══════════════════════════════════════════════════════════════╣");
-      console.warn("║  ⚠️  CRITICAL: Remove ADMIN_RESET=true from environment NOW!  ║");
-      console.log("╚══════════════════════════════════════════════════════════════╝");
-      console.log("");
+      printInviteBox(
+        "║  ADMIN RESET — NEW INVITE                                   ║",
+        adminEmail,
+        token,
+        expiresAt,
+        true,
+      );
       return;
     }
   }
 
-  const userCount = (await db.select().from(users)).length;
-  if (userCount > 0) {
+  if ((await userRepository.countUsers()) > 0) {
     return; // Already bootstrapped
   }
 
   // Generate invite for admin
-  const token = randomBytes(32).toString("hex");
-  const tokenHash = createHash("sha256").update(token).digest("hex");
+  const { token, tokenHash } = generateToken();
   const now = new Date().toISOString();
-  const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
+  const expiresAt = new Date(Date.now() + INVITE_TTL_MS).toISOString();
 
-  await db.insert(invites).values({
+  await userRepository.createInvite({
     id: randomUUID(),
     email: adminEmail,
     tokenHash,
@@ -87,15 +110,11 @@ export async function bootstrap(): Promise<void> {
     createdAt: now,
   });
 
-  console.log("");
-  console.log("╔══════════════════════════════════════════════════════════════╗");
-  console.log("║  INITIAL ADMIN INVITE                                       ║");
-  console.log("╠══════════════════════════════════════════════════════════════╣");
-  console.log(`║  Email: ${adminEmail}`);
-  console.log(`║  Token: ${token}`);
-  console.log(`║  Open in browser: /invite/${token}`);
-  console.log(`║  Redeem: POST /api/v1/auth/invite/${token}`);
-  console.log(`║  Expires: ${expiresAt}`);
-  console.log("╚══════════════════════════════════════════════════════════════╝");
-  console.log("");
+  printInviteBox(
+    "║  INITIAL ADMIN INVITE                                       ║",
+    adminEmail,
+    token,
+    expiresAt,
+    false,
+  );
 }

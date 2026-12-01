@@ -103,6 +103,15 @@ export const userRepository = {
     return results.length;
   },
 
+  async countUsers(tx: TxClient = db): Promise<number> {
+    const [row] = await tx.select({ n: sql<number>`count(*)` }).from(users);
+    return Number(row?.n ?? 0);
+  },
+
+  async findInvitesByEmail(email: string, tx: TxClient = db) {
+    return tx.select().from(invites).where(eq(invites.email, email));
+  },
+
   async createInvite(invite: typeof invites.$inferInsert, tx: TxClient = db) {
     await tx.insert(invites).values(invite);
   },

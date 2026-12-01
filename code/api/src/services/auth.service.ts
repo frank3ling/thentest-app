@@ -2,7 +2,8 @@ import { userRepository } from "../repositories/user.repository.js";
 import * as argon2 from "argon2";
 import { SignJWT } from "jose";
 import { getJwtSecret } from "./jwt.service.js";
-import { createHash, randomBytes, randomUUID } from "crypto";
+import { randomBytes, randomUUID } from "crypto";
+import { hashToken } from "./auth.utils.js";
 import { db } from "../persistence/db.js";
 import { events } from "../events.js";
 import { AppError } from "../errors.js";
@@ -92,7 +93,7 @@ export const authService = {
   },
 
   async getInvite(token: string) {
-    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const tokenHash = hashToken(token);
     const invite = await userRepository.findInviteByHash(tokenHash);
 
     if (!invite) {
@@ -112,7 +113,7 @@ export const authService = {
   },
 
   async redeemInvite(token: string, password: string, emailOverride?: string) {
-    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const tokenHash = hashToken(token);
     const invite = await userRepository.findInviteByHash(tokenHash);
 
     if (!invite) {
@@ -191,7 +192,7 @@ export const authService = {
   },
 
   async redeemReset(token: string, password: string, ipAddress: string | null = null) {
-    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const tokenHash = hashToken(token);
     const reset = await userRepository.findResetByHash(tokenHash);
 
     if (!reset) {
@@ -232,7 +233,7 @@ export const authService = {
   },
 
   async getReset(token: string) {
-    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const tokenHash = hashToken(token);
     const reset = await userRepository.findResetByHash(tokenHash);
 
     if (!reset) {

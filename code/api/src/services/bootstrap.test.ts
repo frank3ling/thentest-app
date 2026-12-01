@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { randomBytes, randomUUID } from "crypto";
 import { db } from "../persistence/db.js";
@@ -43,7 +43,15 @@ describe("bootstrap ADMIN_RESET (INV-AUTH-006)", () => {
 
     process.env.ADMIN_EMAIL = email;
     process.env.ADMIN_RESET = "true";
-    await bootstrap();
+    const out: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((m = "") => void out.push(String(m)));
+    const warn = vi.spyOn(console, "warn").mockImplementation((m = "") => void out.push(String(m)));
+    try {
+      await bootstrap();
+    } finally {
+      log.mockRestore();
+      warn.mockRestore();
+    }
 
     const old = (await db.select().from(invites).where(eq(invites.id, oldInviteId)))[0];
     expect(old.email).toBe("[deleted]");
@@ -51,5 +59,24 @@ describe("bootstrap ADMIN_RESET (INV-AUTH-006)", () => {
     const current = await db.select().from(invites).where(eq(invites.email, email));
     expect(current).toHaveLength(1);
     expect(current[0].usedAt).toBeNull();
+
+    // The invite banner is unchanged by the PR-124 refactoring (printInviteBox).
+    const token = out.find((l) => l.startsWith("║  Token: "))?.slice("║  Token: ".length) ?? "";
+    expect(token).toMatch(/^[0-9a-f]{64}$/);
+    expect(out).toEqual([
+      "",
+      "╔══════════════════════════════════════════════════════════════╗",
+      "║  ADMIN RESET — NEW INVITE                                   ║",
+      "╠══════════════════════════════════════════════════════════════╣",
+      `║  Email: ${email}`,
+      `║  Token: ${token}`,
+      `║  Open in browser: /invite/${token}`,
+      `║  Redeem: POST /api/v1/auth/invite/${token}`,
+      `║  Expires: ${current[0].expiresAt}`,
+      "╠══════════════════════════════════════════════════════════════╣",
+      "║  ⚠️  CRITICAL: Remove ADMIN_RESET=true from environment NOW!  ║",
+      "╚══════════════════════════════════════════════════════════════╝",
+      "",
+    ]);
   });
 });
