@@ -1,5 +1,24 @@
+import fs from "node:fs";
+import path from "node:path";
 import { userRepository } from "./repositories/user.repository.js";
 import { db, type TxClient } from "./persistence/db.js";
+
+/**
+ * Reads a prompt template from the repo's `prompts/` folder. Shared by the MCP server
+ * and GET /api/v1/prompts/:name so both resolve the same file the same way.
+ * Container: `prompts/` sits next to the working directory; dev: two levels up from code/api.
+ */
+export function loadPromptFile(filename: string): string {
+  const candidates = [
+    path.resolve(process.cwd(), "prompts", filename),
+    path.resolve(process.cwd(), "..", "..", "prompts", filename),
+  ];
+  const filePath = candidates.find((p) => fs.existsSync(p));
+  if (!filePath) {
+    throw new Error(`Prompt file ${filename} not found at any resolved path`);
+  }
+  return fs.readFileSync(filePath, "utf-8");
+}
 
 /**
  * Resolves the display name or email for the creator of an invariant or protocol entry.

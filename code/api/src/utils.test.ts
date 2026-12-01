@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll } from "vitest";
-import { resolveCreatedBy, resolveCreatedByBatch } from "./utils.js";
+import { resolveCreatedBy, resolveCreatedByBatch, loadPromptFile } from "./utils.js";
 import { db } from "./persistence/db.js";
 import { systemTokens, users } from "./persistence/tables.js";
 import * as argon2 from "argon2";
@@ -56,5 +56,16 @@ describe("resolveCreatedByBatch", () => {
     const missingUser = randomBytes(16).toString("hex");
     const result = await resolveCreatedByBatch([missingUser]);
     expect(result.get(missingUser)).toBe(missingUser);
+  });
+});
+
+// One loader shared by the MCP server and GET /api/v1/prompts/:name, so the two cannot drift.
+describe("loadPromptFile", () => {
+  it("reads a prompt file from the repo's prompts/ folder", () => {
+    expect(loadPromptFile("STORY_REVIEW.md").length).toBeGreaterThan(0);
+  });
+
+  it("throws for an unknown prompt file", () => {
+    expect(() => loadPromptFile("DOES_NOT_EXIST.md")).toThrow(/not found/);
   });
 });

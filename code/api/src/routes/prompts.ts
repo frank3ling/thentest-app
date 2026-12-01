@@ -1,8 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import fs from "node:fs";
-import path from "node:path";
 import { registry, ErrorResponse, bearerAuth, cookieAuth } from "../openapi/registry.js";
+import { loadPromptFile } from "../utils.js";
 
 const app = new Hono();
 
@@ -13,19 +12,6 @@ const PROMPT_MAPPING: Record<string, string> = {
   analyze_failures: "FAILURE_ANALYSIS.md",
   explain_invariant: "INVARIANT_EXPLANATION.md",
 };
-
-function loadPromptFile(filename: string): string {
-  // Try prod path first (relative to project root in container)
-  let filePath = path.resolve(process.cwd(), "prompts", filename);
-  if (!fs.existsSync(filePath)) {
-    // Try dev path (two levels up from api root)
-    filePath = path.resolve(process.cwd(), "..", "..", "prompts", filename);
-  }
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`Prompt file ${filename} not found`);
-  }
-  return fs.readFileSync(filePath, "utf-8");
-}
 
 app.get("/:name", async (c) => {
   const name = c.req.param("name");

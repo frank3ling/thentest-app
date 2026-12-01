@@ -1,22 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import fs from "node:fs";
-import path from "node:path";
 import { invariantService } from "../services/invariant.service.js";
 import { protocolService } from "../services/protocol.service.js";
-
-function loadPromptFile(filename: string): string {
-  // Try prod path first (relative to project root in container)
-  let filePath = path.resolve(process.cwd(), "prompts", filename);
-  if (!fs.existsSync(filePath)) {
-    // Try dev path (two levels up from api root)
-    filePath = path.resolve(process.cwd(), "..", "..", "prompts", filename);
-  }
-  if (!fs.existsSync(filePath)) {
-    throw new Error(`Prompt file ${filename} not found at any resolved path`);
-  }
-  return fs.readFileSync(filePath, "utf-8");
-}
+import { loadPromptFile } from "../utils.js";
 
 // Shared by create_invariant and update_invariant so the two cannot drift (F-API-164).
 const referenceUrlSchema = z
