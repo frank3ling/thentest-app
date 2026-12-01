@@ -48,21 +48,10 @@ app.post("/login", rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }), async (c) =
     });
 
     return c.json(user);
-  } catch (e: any) {
-    if (e.message === "Invalid credentials") {
-      return c.json({ error: "Invalid credentials" }, 401);
-    }
-    if (e.message === "Account locked by administrator") {
-      return c.json({ error: "Account locked by administrator" }, 423);
-    }
-    if (e.message === "Account locked") {
-      if (e.retryAfter) {
-        c.header("Retry-After", String(e.retryAfter));
-      }
-      return c.json({ error: "Account locked" }, 423);
-    }
-    // Unexpected errors go through the central handler (logs, generic 500) rather
-    // than echoing e.message to the client (F-API-113).
+  } catch (e) {
+    // AppErrors carry their status (401 invalid credentials, 423 locked) and, for the
+    // rate-limit lock, retryAfter → Retry-After header; anything else is logged and
+    // answered generically instead of echoing e.message (F-API-113).
     return handleRouteError(c, e, "Authentication failed");
   }
 });
