@@ -27,6 +27,9 @@ function between(min: number, max: number): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
+// Attachments are same-origin so the frontend loads nothing from another host (INV-COMPL-002,
+// F-API-182): the image and log ship in frontend/public, the video path is a placeholder like
+// the one in Playground.svelte (not shipped; the player shows its empty state).
 function getSeedProtocolDetails(result: "passed" | "failed" | "not-testable", title: string) {
   const isLong = Math.random() > 0.5;
   const lat = between(30, 250);
@@ -38,7 +41,7 @@ function getSeedProtocolDetails(result: "passed" | "failed" | "not-testable", ti
       Math.random() > 0.8
         ? [
             {
-              url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=600&auto=format&fit=crop",
+              url: "/playground-sample.svg",
               type: "image" as const,
               name: "success_response.png",
               sizeBytes: 120400,
@@ -50,19 +53,19 @@ function getSeedProtocolDetails(result: "passed" | "failed" | "not-testable", ti
     const summary = `### Assertion Failure\n- **Expected**: HTTP 200/201 response with correct resource state\n- **Received**: Validation error or invalid response code\n- **Reason**: Assertion condition check failed during automated test runner check on "${title}".\n\n#### Diagnostics\n* Latency: \`${lat}ms\`\n* Connection state: \`active\`\n* Runner: \`PlaywrightRunner-v1.8\``;
     const attachments = [
       {
-        url: "https://images.unsplash.com/photo-1597839219216-a773cb2473e4?q=80&w=600&auto=format&fit=crop",
+        url: "/playground-sample.svg",
         type: "image" as const,
         name: "failure_screenshot.png",
         sizeBytes: 154020,
       },
       {
-        url: "https://www.w3schools.com/html/mov_bbb.mp4",
+        url: "/playground-sample.webm",
         type: "video" as const,
         name: "failure_recording.mp4",
         sizeBytes: 1048576,
       },
       {
-        url: "https://gist.githubusercontent.com/username/gistid/raw/test.log",
+        url: "/seed-sample-log.txt",
         type: "log" as const,
         name: "test_runner.log",
         sizeBytes: 2048,
@@ -73,7 +76,7 @@ function getSeedProtocolDetails(result: "passed" | "failed" | "not-testable", ti
     const summary = `### Target Unreachable\n- **Status**: Network Timeout\n- **Details**: The testing agent could not establish connection to the host server during check of "${title}".\n- **Error Code**: \`ERR_CONNECTION_TIMED_OUT\` after 5000ms.`;
     const attachments = [
       {
-        url: "https://gist.githubusercontent.com/username/gistid/raw/test.log",
+        url: "/seed-sample-log.txt",
         type: "log" as const,
         name: "ping_trace.log",
         sizeBytes: 512,

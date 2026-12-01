@@ -5,7 +5,7 @@
  * NOT for production. All passwords are "testtesttest".
  */
 import { randomUUID } from "crypto";
-import * as argon2 from "argon2";
+import { hashPassword } from "../../services/auth.utils.js";
 import { db } from "../db.js";
 import { users } from "../schema.js";
 import { eq } from "drizzle-orm";
@@ -29,7 +29,7 @@ const SEED_USERS: SeedUser[] = [
 async function upsertUser(user: SeedUser) {
   const existing = await db.select().from(users).where(eq(users.email, user.email)).get();
 
-  const passwordHash = await argon2.hash(PASSWORD);
+  const passwordHash = await hashPassword(PASSWORD);
 
   if (existing) {
     await db

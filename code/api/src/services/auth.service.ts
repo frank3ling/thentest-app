@@ -2,19 +2,12 @@ import { userRepository } from "../repositories/user.repository.js";
 import * as argon2 from "argon2";
 import { SignJWT } from "jose";
 import { getJwtSecret } from "./jwt.service.js";
-import { randomBytes, randomUUID } from "crypto";
-import { hashToken } from "./auth.utils.js";
+import { randomUUID } from "crypto";
+import { hashPassword, hashToken } from "./auth.utils.js";
 import { db } from "../persistence/db.js";
 import { events } from "../events.js";
 import { AppError } from "../errors.js";
 import type { AuthContext } from "../middleware/auth.middleware.js";
-
-// Argon2id with a fresh 32-byte salt per hash (INV-COMPL-006). node-argon2 ≥0.4x has no
-// saltLength option and defaults to 16 bytes, so the salt is generated here; memory and
-// iterations keep the library defaults (64 MiB, t=3), well above the spec minimum (F-API-156).
-function hashPassword(password: string): Promise<string> {
-  return argon2.hash(password, { type: argon2.argon2id, salt: randomBytes(32) });
-}
 
 const DUMMY_HASH =
   "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$dummyhashvaluefortimingnormalization";

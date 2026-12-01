@@ -1,6 +1,15 @@
 import { createHash, randomBytes } from "crypto";
+import * as argon2 from "argon2";
 import { userRepository } from "../repositories/user.repository.js";
 import { AppError } from "../errors.js";
+
+// Argon2id with a fresh 32-byte salt per hash (INV-COMPL-006). node-argon2 ≥0.4x has no
+// saltLength option and defaults to 16 bytes, so the salt is generated here; memory and
+// iterations keep the library defaults (64 MiB, t=3), well above the spec minimum (F-API-156).
+// Seeds use it too, so dev data carries the same hashes as production (F-API-182).
+export function hashPassword(password: string): Promise<string> {
+  return argon2.hash(password, { type: argon2.argon2id, salt: randomBytes(32) });
+}
 
 /** Hex SHA-256 of a token value — only this is stored (INV-AUTH-008). */
 export function hashToken(value: string): string {

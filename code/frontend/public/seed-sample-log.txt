@@ -1,0 +1,4 @@
+2026-12-01T09:14:02.118Z INFO  runner   starting verification run (sample log for seeded protocol entries)
+2026-12-01T09:14:02.342Z INFO  http     GET /api/v1/health -> 200 (31 ms)
+2026-12-01T09:14:03.907Z WARN  assert   response time 412 ms above budget of 250 ms
+2026-12-01T09:14:04.015Z INFO  runner   finished: 1 warning, 0 errors
