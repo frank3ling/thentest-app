@@ -294,7 +294,7 @@ describe("OWASP Auth Security Tests", () => {
       expect(setCookieHeader).toMatch(/SameSite=Strict/i);
     });
 
-    it("logout invalidates session cookie", async () => {
+    it("logout clears the session cookie in the browser (REQ-AUTH-021)", async () => {
       const loginRes = await login(TEST_EMAIL, TEST_PASSWORD);
       const cookie = getSessionCookie(loginRes);
 
@@ -306,6 +306,22 @@ describe("OWASP Auth Security Tests", () => {
       // Check cookie is cleared
       const setCookieHeader = logoutRes.headers.get("set-cookie") ?? "";
       expect(setCookieHeader).toMatch(/session=.*(?:Max-Age=0|expires=.*1970)/i);
+    });
+
+    // REQ-AUTH-021 (PR-123, Option A) — logout is browser-side only: a cookie copied
+    // before the logout stays valid until it expires. Ending all sessions is
+    // REQ-AUTH-022 (password change) or DELETE /admin/users/:id/sessions.
+    it("a cookie copied before logout stays valid until it expires (REQ-AUTH-021)", async () => {
+      const loginRes = await login(TEST_EMAIL, TEST_PASSWORD);
+      const cookie = getSessionCookie(loginRes);
+      await app.request("/api/v1/auth/logout", {
+        method: "POST",
+        headers: { Cookie: `session=${cookie}` },
+      });
+      const after = await app.request("/api/v1/auth/me", {
+        headers: { Cookie: `session=${cookie}` },
+      });
+      expect(after.status).toBe(200);
     });
 
     it("rejects tampered JWT tokens", async () => {

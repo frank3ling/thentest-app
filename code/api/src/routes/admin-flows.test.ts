@@ -348,6 +348,32 @@ describe("Admin & Auth Flows", () => {
       expect(res.status).toBe(200);
     });
 
+    // INV-AUTH-016 (PR-122) — locking the creator disables their tokens until unlock.
+    it("token of a locked creator does not authenticate, works again after unlock (INV-AUTH-016)", async () => {
+      const creatorId = await createUser("token-creator@test.local", "admin");
+      const creatorCookie = await login("token-creator@test.local");
+      const createRes = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(creatorCookie),
+        body: JSON.stringify({ name: "creator-lock" }),
+      });
+      const { token } = (await createRes.json()) as { token: string };
+      const bearer = { Authorization: `Bearer ${token}` };
+      expect((await app.request("/api/v1/invariants", { headers: bearer })).status).toBe(200);
+
+      await app.request(`/api/v1/admin/users/${creatorId}/lock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect((await app.request("/api/v1/invariants", { headers: bearer })).status).toBe(401);
+
+      await app.request(`/api/v1/admin/users/${creatorId}/unlock`, {
+        method: "PATCH",
+        headers: h(adminCookie),
+      });
+      expect((await app.request("/api/v1/invariants", { headers: bearer })).status).toBe(200);
+    });
+
     it("rejects locking non-existent user", async () => {
       const res = await app.request("/api/v1/admin/users/nonexistent/lock", {
         method: "PATCH",

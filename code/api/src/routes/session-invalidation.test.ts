@@ -59,7 +59,7 @@ describe("Session invalidation (F-API-098)", () => {
     expect((await me(cookie)).status).toBe(200);
   });
 
-  it("rejects an old session after the user changes their password", async () => {
+  it("rejects an old session after the user changes their password (REQ-AUTH-022)", async () => {
     const cookie = await login("sesuser@invalidation.test");
     expect((await me(cookie)).status).toBe(200);
 

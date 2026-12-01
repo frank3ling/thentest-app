@@ -146,4 +146,27 @@ describe("MCP AI-edit guardrails (F-API-135)", () => {
     const fresh = await db.select().from(invariants).where(eq(invariants.id, inv.id));
     expect(fresh[0].referenceUrl).toBe("https://example.com/req");
   });
+
+  // INV-MCP-003 (PR-122) — an MCP update keeps source and records the token in updatedBy.
+  it("keeps source and sets updatedBy on update via MCP (INV-MCP-003)", async () => {
+    const tokenServer = createMcpServer("tok-mcp-003");
+    const [ct, st] = pair();
+    await tokenServer.connect(st);
+    const tokenClient = new Client(
+      { name: "mcp-003-client", version: "1.0.0" },
+      { capabilities: {} },
+    );
+    await tokenClient.connect(ct);
+
+    const inv = await createInvariant(tokenClient, "Human origin");
+    await db.update(invariants).set({ source: "human" }).where(eq(invariants.id, inv.id));
+    const res: any = await tokenClient.callTool({
+      name: "update_invariant",
+      arguments: { id: inv.id, title: "Edited by agent" },
+    });
+    expect(res.isError).toBeFalsy();
+    const fresh = await db.select().from(invariants).where(eq(invariants.id, inv.id));
+    expect(fresh[0].source).toBe("human");
+    expect(fresh[0].updatedBy).toBe("token:tok-mcp-003");
+  });
 });
