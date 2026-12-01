@@ -26,7 +26,8 @@ test.describe('Protocol Navigation and Details', () => {
     await firstRow.click()
 
     // 5. Verify navigation to the protocol detail view
-    await expect(page.url()).toContain('/protocol/run/PROT-')
+    // Protocol IDs are UUIDs since F-API-170 (seed no longer uses PROT-NNN).
+    expect(page.url()).toMatch(/\/protocol\/run\/[0-9a-f-]{36}$/)
     await expect(page.locator('.detail-view')).toBeVisible()
     await expect(page.locator('h2').first()).toHaveText('Statement')
 
