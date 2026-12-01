@@ -6,6 +6,7 @@ import { createHash, randomBytes, randomUUID } from "crypto";
 import { db } from "../persistence/db.js";
 import { events } from "../events.js";
 import { AppError } from "../errors.js";
+import type { AuthContext } from "../middleware/auth.middleware.js";
 
 // Argon2id with a fresh 32-byte salt per hash (INV-COMPL-006). node-argon2 ≥0.4x has no
 // saltLength option and defaults to 16 bytes, so the salt is generated here; memory and
@@ -157,7 +158,7 @@ export const authService = {
     return { id: userId, email: targetEmail, role };
   },
 
-  async changePassword(userId: string, current: string, newPass: string, auth?: any) {
+  async changePassword(userId: string, current: string, newPass: string, auth?: AuthContext) {
     const user = await userRepository.findById(userId);
     if (!user) {
       throw new AppError("User not found", 404);

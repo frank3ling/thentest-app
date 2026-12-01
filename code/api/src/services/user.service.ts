@@ -6,6 +6,7 @@ import { db } from "../persistence/db.js";
 import { randomUUID, randomBytes, createHash } from "crypto";
 import { AppError } from "../errors.js";
 import type { TxClient } from "../persistence/db.js";
+import type { AuthContext } from "../middleware/auth.middleware.js";
 
 // PR-104 (Offene Frage 2, entschieden 2026-09-17): fest, nicht pro Rotation konfigurierbar.
 const TOKEN_ROTATION_GRACE_PERIOD_DAYS = 7;
@@ -30,7 +31,7 @@ export const userService = {
     return userRepository.listUsers();
   },
 
-  async createInvite(email: string, auth: { userId: string; type: string; source: string }) {
+  async createInvite(email: string, auth: AuthContext) {
     const existing = await userRepository.findByEmail(email);
     if (existing) {
       throw new AppError("Email already registered", 409);
@@ -63,11 +64,7 @@ export const userService = {
     return { id, email, token, expiresAt };
   },
 
-  async createToken(
-    name: string,
-    expiresInDays: number | undefined,
-    auth: { userId: string; type: string; source: string },
-  ) {
+  async createToken(name: string, expiresInDays: number | undefined, auth: AuthContext) {
     const tokenValue = randomBytes(32).toString("hex");
     const tokenHash = createHash("sha256").update(tokenValue).digest("hex");
     const tokenSuffix = tokenValue.slice(-6);
@@ -105,7 +102,7 @@ export const userService = {
     return userRepository.listSystemTokens();
   },
 
-  async revokeToken(id: string, auth: { userId: string; type: string; source: string }) {
+  async revokeToken(id: string, auth: AuthContext) {
     const token = await userRepository.findSystemTokenById(id);
     if (!token) {
       throw new AppError("Token not found", 404);
@@ -117,7 +114,7 @@ export const userService = {
     });
   },
 
-  async rotateToken(id: string, auth: { userId: string; type: string; source: string }) {
+  async rotateToken(id: string, auth: AuthContext) {
     const existing = await userRepository.findSystemTokenById(id);
     if (!existing) {
       throw new AppError("Token not found", 404);
@@ -155,10 +152,7 @@ export const userService = {
     return { id: existing.id, name: existing.name, token: newTokenValue, previousExpiresAt };
   },
 
-  async createPasswordReset(
-    userId: string,
-    auth: { userId: string; type: string; source: string; ipAddress?: string | null },
-  ) {
+  async createPasswordReset(userId: string, auth: AuthContext) {
     const user = await userRepository.findById(userId);
     if (!user) {
       throw new AppError("User not found", 404);
@@ -193,7 +187,7 @@ export const userService = {
     return { token: tokenValue, expiresAt, email: user.email };
   },
 
-  async lockUser(id: string, auth: { userId: string; type: string; source: string }) {
+  async lockUser(id: string, auth: AuthContext) {
     const user = await userRepository.findById(id);
     if (!user) {
       throw new AppError("User not found", 404);
@@ -211,7 +205,7 @@ export const userService = {
     });
   },
 
-  async unlockUser(id: string, auth: { userId: string; type: string; source: string }) {
+  async unlockUser(id: string, auth: AuthContext) {
     const user = await userRepository.findById(id);
     if (!user) {
       throw new AppError("User not found", 404);
@@ -227,7 +221,7 @@ export const userService = {
     });
   },
 
-  async logoutAllSessions(id: string, auth: { userId: string; type: string; source: string }) {
+  async logoutAllSessions(id: string, auth: AuthContext) {
     const user = await userRepository.findById(id);
     if (!user) {
       throw new AppError("User not found", 404);
@@ -245,7 +239,7 @@ export const userService = {
     });
   },
 
-  async deleteUser(id: string, auth: { userId: string; type: string; source: string }) {
+  async deleteUser(id: string, auth: AuthContext) {
     const user = await userRepository.findById(id);
     if (!user) {
       throw new AppError("User not found", 404);
