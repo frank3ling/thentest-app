@@ -5,6 +5,7 @@
 import { db } from "../db.js";
 import { invariants, protocolEntries, protocolLabels, invariantLabels, users } from "../schema.js";
 import { eq } from "drizzle-orm";
+import { randomUUID } from "crypto";
 
 function hoursAgo(h: number): string {
   return new Date(Date.now() - h * 3600_000).toISOString();
@@ -24,7 +25,8 @@ if (!admin) {
 const ADMIN_ID = admin.id;
 
 interface SeedInvariant {
-  id: string;
+  /** Seed-local handle; the stored id is a fresh UUID (INV-MGMT-001, F-API-170). */
+  key: string;
   title: string;
   statement: string;
   status: "pending" | "active" | "inactive" | "archived";
@@ -43,7 +45,7 @@ interface SeedInvariant {
 const SEED_DATA: SeedInvariant[] = [
   // --- PENDING (Review) ---
   {
-    id: "INV-MGMT-001",
+    key: "demo-01",
     title: "Invariant creation requires title",
     statement: "Every invariant MUST have a non-empty title at creation time.",
     status: "pending",
@@ -54,7 +56,7 @@ const SEED_DATA: SeedInvariant[] = [
     labels: { layer: "validation", sprint: "s03", team: "backend" },
   },
   {
-    id: "INV-MGMT-002",
+    key: "demo-02",
     title: "Status transitions follow state machine",
     statement: "Status changes MUST follow the defined state machine transitions.",
     status: "pending",
@@ -72,7 +74,7 @@ const SEED_DATA: SeedInvariant[] = [
     },
   },
   {
-    id: "INV-PROT-001",
+    key: "demo-03",
     title: "Protocol entries are append-only",
     statement: "Protocol entries MUST NOT be updatable or deletable after creation.",
     status: "pending",
@@ -83,7 +85,7 @@ const SEED_DATA: SeedInvariant[] = [
     createdAt: hoursAgo(1),
   },
   {
-    id: "INV-AUTH-001",
+    key: "demo-04",
     title: "Locked accounts cannot authenticate",
     statement: "Users with status 'locked' MUST NOT be able to obtain a session.",
     status: "pending",
@@ -102,7 +104,7 @@ const SEED_DATA: SeedInvariant[] = [
 
   // --- ACTIVE ---
   {
-    id: "INV-MGMT-003",
+    key: "demo-05",
     title: "Invariants cannot be deleted",
     statement: "No DELETE endpoint exists for invariants. Archiving is the only removal mechanism.",
     status: "active",
@@ -116,7 +118,7 @@ const SEED_DATA: SeedInvariant[] = [
     createdAt: daysAgo(7),
   },
   {
-    id: "INV-MGMT-004",
+    key: "demo-06",
     title: "Source field is immutable",
     statement: "The source field MUST NOT change after creation.",
     status: "active",
@@ -130,7 +132,7 @@ const SEED_DATA: SeedInvariant[] = [
     createdAt: daysAgo(4),
   },
   {
-    id: "INV-AUTH-002",
+    key: "demo-07",
     title: "Session expires after 24 hours",
     statement: "Authentication sessions MUST expire no later than 24 hours after creation.",
     status: "active",
@@ -145,7 +147,7 @@ const SEED_DATA: SeedInvariant[] = [
     createdAt: daysAgo(14),
   },
   {
-    id: "INV-MGMT-005",
+    key: "demo-08",
     title: "AI-created invariants have source marker",
     statement: "Every invariant created by an agent MUST have source set to 'ai'.",
     status: "active",
@@ -161,7 +163,7 @@ const SEED_DATA: SeedInvariant[] = [
 
   // --- INACTIVE ---
   {
-    id: "INV-MGMT-006",
+    key: "demo-09",
     title: "Markdown parser handles empty sections",
     statement: "The markdown parser MUST not crash on empty optional sections.",
     status: "inactive",
@@ -174,7 +176,7 @@ const SEED_DATA: SeedInvariant[] = [
     createdAt: daysAgo(21),
   },
   {
-    id: "INV-AUTH-003",
+    key: "demo-10",
     title: "Rate limiting after 5 failed attempts",
     statement:
       "After 5 failed login attempts within 15 minutes, the account MUST be temporarily locked.",
@@ -197,7 +199,7 @@ const SEED_DATA: SeedInvariant[] = [
 
   // --- ARCHIVED ---
   {
-    id: "INV-MGMT-007",
+    key: "demo-11",
     title: "Draft status supported",
     statement: "Invariants MUST support a 'draft' status before pending.",
     status: "archived",
@@ -207,7 +209,7 @@ const SEED_DATA: SeedInvariant[] = [
     createdAt: daysAgo(35),
   },
   {
-    id: "INV-AUTH-004",
+    key: "demo-12",
     title: "OAuth2 login supported",
     statement: "Users MUST be able to authenticate via OAuth2 providers.",
     status: "archived",
@@ -225,11 +227,19 @@ async function seed() {
   await db.delete(invariants).run();
   console.log("[seed-invariants] Cleared existing data");
 
+  const idByKey = new Map(SEED_DATA.map((inv) => [inv.key, randomUUID()]));
+  const idFor = (key: string): string => {
+    const id = idByKey.get(key);
+    if (!id) throw new Error(`[seed-invariants] unknown seed key ${key}`);
+    return id;
+  };
+
   for (const inv of SEED_DATA) {
+    const id = idFor(inv.key);
     await db
       .insert(invariants)
       .values({
-        id: inv.id,
+        id,
         title: inv.title,
         statement: inv.statement,
         status: inv.status,
@@ -246,12 +256,12 @@ async function seed() {
         updatedAt: inv.createdAt,
       })
       .run();
-    console.log(`[seed-invariants] Created ${inv.id} (${inv.status})`);
+    console.log(`[seed-invariants] Created ${inv.key} → ${id} (${inv.status})`);
 
     // Insert labels
     if (inv.labels) {
       const labelRows = Object.entries(inv.labels).map(([key, value]) => ({
-        invariantId: inv.id,
+        invariantId: id,
         key,
         value,
       }));
@@ -265,37 +275,37 @@ async function seed() {
   // Add some protocol entries for active invariants
   const protocols = [
     {
-      invariantId: "INV-MGMT-003",
+      invariantKey: "demo-05",
       result: "passed" as const,
       testedAt: hoursAgo(3),
       agent: "playwright-reporter",
     },
     {
-      invariantId: "INV-MGMT-003",
+      invariantKey: "demo-05",
       result: "passed" as const,
       testedAt: daysAgo(1),
       agent: "playwright-reporter",
     },
     {
-      invariantId: "INV-MGMT-004",
+      invariantKey: "demo-06",
       result: "passed" as const,
       testedAt: hoursAgo(6),
       agent: "api-checker",
     },
     {
-      invariantId: "INV-AUTH-002",
+      invariantKey: "demo-07",
       result: "failed" as const,
       testedAt: daysAgo(1),
       agent: "session-validator",
     },
     {
-      invariantId: "INV-AUTH-002",
+      invariantKey: "demo-07",
       result: "passed" as const,
       testedAt: daysAgo(3),
       agent: "session-validator",
     },
     {
-      invariantId: "INV-MGMT-005",
+      invariantKey: "demo-08",
       result: "passed" as const,
       testedAt: hoursAgo(12),
       agent: "api-checker",
@@ -304,7 +314,8 @@ async function seed() {
 
   for (let i = 0; i < protocols.length; i++) {
     const p = protocols[i];
-    const entryId = `PROT-${String(i + 1).padStart(3, "0")}`;
+    const entryId = randomUUID();
+    const invariantId = idFor(p.invariantKey);
     const summary =
       p.result === "failed" ? "Session verification failed during validation check" : null;
 
@@ -312,7 +323,7 @@ async function seed() {
       .insert(protocolEntries)
       .values({
         id: entryId,
-        invariantId: p.invariantId,
+        invariantId,
         result: p.result,
         summary,
         testedAt: p.testedAt,
@@ -329,7 +340,7 @@ async function seed() {
         value: p.agent,
       })
       .run();
-    console.log(`[seed-invariants] Protocol: ${p.invariantId} → ${p.result}`);
+    console.log(`[seed-invariants] Protocol: ${p.invariantKey} → ${p.result}`);
   }
 
   console.log(
