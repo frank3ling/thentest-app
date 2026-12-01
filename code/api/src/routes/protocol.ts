@@ -112,12 +112,6 @@ app.get("/", async (c) => {
       labelFilters.push({ key: key.slice(7), value: val as string });
     }
   }
-  if (sessionId) {
-    labelFilters.push({ key: "session", value: sessionId });
-  }
-  if (release) {
-    labelFilters.push({ key: "release", value: release });
-  }
 
   try {
     const { data, total } = await protocolService.listProtocolEntries(
@@ -129,6 +123,8 @@ app.get("/", async (c) => {
         testedAfter,
         testedBefore,
         labelFilters,
+        sessionId,
+        release,
       },
       limit,
       offset,

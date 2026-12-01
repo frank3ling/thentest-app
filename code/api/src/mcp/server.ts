@@ -268,17 +268,12 @@ export function createMcpServer(tokenId?: string): McpServer {
       const limit = Math.min(params.limit ?? 50, 200);
       const offset = params.offset ?? 0;
 
-      const labelFilters: Array<{ key: string; value: string }> = [];
-      if (params.sessionId) {
-        labelFilters.push({ key: "session", value: params.sessionId });
-      }
-
       return runTool(async () => {
         const { data } = await protocolService.listProtocolEntries(
           {
             invariantId: params.invariantId,
             result: params.result,
-            labelFilters,
+            sessionId: params.sessionId,
           },
           limit,
           offset,

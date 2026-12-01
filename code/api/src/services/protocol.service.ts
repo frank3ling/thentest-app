@@ -1,4 +1,10 @@
 import { protocolRepository, ProtocolFilters } from "../repositories/protocol.repository.js";
+
+/** List filters as REST and MCP receive them; sessionId/release are stored as labels. */
+export interface ProtocolListFilters extends ProtocolFilters {
+  sessionId?: string;
+  release?: string;
+}
 import { invariantRepository } from "../repositories/invariant.repository.js";
 import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
@@ -91,8 +97,18 @@ export const protocolService = {
     };
   },
 
-  async listProtocolEntries(filters: ProtocolFilters, limit: number, offset: number) {
-    const { data, total } = await protocolRepository.queryAndCount(filters, limit, offset);
+  async listProtocolEntries(filters: ProtocolListFilters, limit: number, offset: number) {
+    // sessionId/release are written as the labels "session"/"release" on create
+    // (above), so they are read back the same way (PR-124).
+    const { sessionId, release, ...rest } = filters;
+    const labelFilters = [...(rest.labelFilters ?? [])];
+    if (sessionId) labelFilters.push({ key: "session", value: sessionId });
+    if (release) labelFilters.push({ key: "release", value: release });
+    const { data, total } = await protocolRepository.queryAndCount(
+      { ...rest, labelFilters },
+      limit,
+      offset,
+    );
 
     const ids = data.map((r) => r.id);
     const allLabels = await protocolRepository.getLabelsForProtocols(ids);
