@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeAll } from "vitest";
 import { loadPromptFile } from "../utils.js";
 
 /**
@@ -7,28 +7,44 @@ import { loadPromptFile } from "../utils.js";
  * so this file is excluded from Stryker runs in vitest.stryker.config.ts.
  */
 describe("PROTOCOL_REPORTING.md — exploratory sessions (PR-126)", () => {
-  const prompt = loadPromptFile("PROTOCOL_REPORTING.md");
+  let prompt = "";
+
+  beforeAll(() => {
+    prompt = loadPromptFile("PROTOCOL_REPORTING.md");
+  });
+
+  /** Text from the heading matching `heading` up to the next level-2 or level-3 heading. */
+  const section = (heading: RegExp): string => {
+    const match = heading.exec(prompt);
+    if (!match) return "";
+    const rest = prompt.slice(match.index + match[0].length);
+    const end = rest.search(/^#{2,3} /m);
+    return end < 0 ? rest : rest.slice(0, end);
+  };
+  const exploratory = () => section(/^### \d+\. Exploratory Sessions$/m);
 
   it("has a section for exploratory sessions", () => {
-    expect(prompt).toMatch(/^### \d+\. Exploratory Sessions$/m);
+    expect(exploratory()).not.toBe("");
   });
 
   it("requires a summary naming the covered paths for an exploratory passed", () => {
-    const section = prompt.split(/^### \d+\. Exploratory Sessions$/m)[1] ?? "";
-    expect(section).toMatch(/`passed`[^\n]*\*\*mandatory\*\*/);
-    expect(section).toMatch(/paths you (actually )?covered/i);
+    expect(exploratory()).toMatch(/`passed`[^\n]*\*\*mandatory\*\*/);
+    expect(exploratory()).toMatch(/paths you (actually )?covered/i);
   });
 
   it("reports not-testable when the session found no path to the invariant", () => {
-    const section = prompt.split(/^### \d+\. Exploratory Sessions$/m)[1] ?? "";
-    expect(section).toMatch(/no path[^\n]*`not-testable`/i);
+    expect(exploratory()).toMatch(/no path[^\n]*`not-testable`/i);
   });
 
-  it("no longer calls the passed summary optional without exception", () => {
-    expect(prompt).toMatch(/summary` is optional, except after an exploratory session/);
+  it("names the exploratory exception in the passed results section", () => {
+    const passed = section(/^### \d+\. Passed Results$/m);
+    expect(passed).toMatch(/optional/i);
+    expect(passed).toMatch(/exploratory/i);
   });
 
-  it("recommends the method=exploratory label", () => {
-    expect(prompt).toMatch(/`method`:[^\n]*`exploratory`/);
+  it("recommends method=exploratory under the recommended labels", () => {
+    const labels = section(/^## Recommended Labels$/m);
+    expect(labels).toMatch(/^-\s+`method`:[^\n]*`method=exploratory`/m);
+    expect(exploratory()).toContain("`method=exploratory`");
   });
 });

@@ -54,7 +54,7 @@ In an exploratory session you do not run a fixed test: you try to break the inva
 *   **`passed`**: the `summary` is **mandatory**. Name the paths you actually covered (e.g. "list, search and CSV export as tenant A user; direct links to 12 tenant B case IDs"). A `passed` only covers these paths.
 *   **`failed`**: use the structure from section 2. The execution path is the one that broke the invariant.
 *   **No path found**: if the session found no way to reach what the invariant talks about, report `not-testable` with the reason, not `passed`.
-*   Add the label `method: exploratory` and a `session` label to every entry from the session.
+*   Add the label `method=exploratory` to every entry from the session, and group the entries with a session identifier (see Recommended Labels).
 
 ## Configuration
 When you are connected through the ThenTest MCP server, no further configuration is needed. When you call the CLI or the REST API instead, read `THENTEST_URL` and `THENTEST_TOKEN` from the environment. Never ask the user to paste a token into the conversation, and do not search project files for tokens.
@@ -66,4 +66,4 @@ Always categorize your protocol entry with context-specific labels:
 -   `release`: Version of the software under test (e.g., `v1.2.3`).
 -   `environment`: Environment name (e.g., `staging`, `production`, `local-ci`).
 -   `session`: Grouping identifier (e.g., CI job run ID, or agent exploration session ID).
--   `method`: How the invariant was checked. Use `exploratory` for exploratory sessions (section 4).
+-   `method`: How the invariant was checked. Use `method=exploratory` for exploratory sessions (section 4).

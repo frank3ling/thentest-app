@@ -42,6 +42,6 @@ The instance also serves these instructions as MCP prompts and via `GET /api/v1/
 |---|---|---|
 | `draft_invariants` | Derive invariants from a user story or requirements | [STORY_REVIEW.md](../prompts/STORY_REVIEW.md) |
 | `migrate_testcases` | Extract invariants from existing test cases | [MIGRATION.md](../prompts/MIGRATION.md) |
-| `reporting_instructions` | Structure the summary of `failed` and `not-testable` results | [PROTOCOL_REPORTING.md](../prompts/PROTOCOL_REPORTING.md) |
+| `reporting_instructions` | Structure the summary of `failed` and `not-testable` results; what an exploratory session reports | [PROTOCOL_REPORTING.md](../prompts/PROTOCOL_REPORTING.md) |
 | `analyze_failures` | Narrow down the cause of a failed invariant | [FAILURE_ANALYSIS.md](../prompts/FAILURE_ANALYSIS.md) |
 | `explain_invariant` | Explain an invariant to non-developers | [INVARIANT_EXPLANATION.md](../prompts/INVARIANT_EXPLANATION.md) |

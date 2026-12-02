@@ -62,7 +62,8 @@ covered in its summary, and a session that found no path to the invariant report
 2. **Review** — a person activates them in the web UI. Agents cannot activate, deactivate or
    archive; everything an agent creates is marked as AI-generated.
 3. **Verify** — agents, CI jobs or testers report `passed`, `failed` or `not-testable`, with a
-   summary for anything that is not `passed`, and for a `passed` from an exploratory session.
+   summary for anything that is not `passed`. Agents are also instructed to add one to a `passed`
+   from an exploratory session.
 4. **Track** — the dashboard shows which invariants hold. Results are **append-only**, invariants
    are archived instead of deleted.
 
@@ -104,8 +105,8 @@ with the CLI, or use the REST API directly
 An agent connected via MCP does not need to be told what a good invariant or a useful failure
 report looks like. The instance ships **five prompt templates** for that, served as MCP prompts and
 via `GET /api/v1/prompts/<name>`: `draft_invariants` (from a user story), `migrate_testcases` (from
-existing test cases), `reporting_instructions` (structure of `failed` and `not-testable` summaries),
-`analyze_failures` and `explain_invariant`.
+existing test cases), `reporting_instructions` (structure of `failed` and `not-testable` summaries,
+and what an exploratory session reports), `analyze_failures` and `explain_invariant`.
 
 The templates are plain Markdown in [`prompts/`](prompts/) and ship with the image, so they always
 match the running version. Details: [MCP → Prompts](docs/mcp.md#prompts).
