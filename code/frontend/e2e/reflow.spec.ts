@@ -96,13 +96,14 @@ test('320px: invariant titles stay at least 64px wide (REQ-A11Y-017)', async ({ 
 test('640px: navigation entries reachable by name', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 900 })
   await login(page)
-  await page.goto('/dashboard')
+  // Wait for the dashboard lists, so the exact-name lookups below run against the full page.
+  await open(page, '/dashboard')
   for (const name of ['Dashboard', 'Protocol', 'Review', 'Active', 'Inactive', 'Archived']) {
     await expect(page.getByRole('tab', { name: new RegExp(`^${name}`) })).toBeVisible()
   }
-  await expect(page.getByRole('link', { name: 'Create' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'ThenTest' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'User menu' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Create', exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'ThenTest', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'User menu', exact: true })).toBeVisible()
 })
 
 test('1280px: the 200px sidebar stays as before', async ({ page }) => {
