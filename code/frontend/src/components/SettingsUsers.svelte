@@ -48,6 +48,7 @@
     btnDelete: 'Delete',
     btnReset: 'Reset PW',
     btnSignOutEverywhere: 'Sign out everywhere',
+    moreActions: (email: string) => `More actions for ${email}`,
     badgeLocked: 'Locked',
     badgeActive: 'Active',
     adminLockTooltip: 'Initial admin cannot be locked',
@@ -124,6 +125,79 @@
   }
 
 
+
+  // REQ-UI-077 (PR-130): rarely used actions live in a row menu, so a narrow window doesn't
+  // scroll them out of sight. The menu is position: fixed, anchored to the "⋯" button.
+  const MENU_WIDTH = 200
+  let rowMenu = $state<{ user: User; top: number; left: number } | null>(null)
+  let rowMenuEl = $state<HTMLElement | null>(null)
+
+  // Keyboard: focus lands on the first item, arrows cycle, Tab leaves and closes (REQ-UI-077).
+  $effect(() => {
+    rowMenuEl?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+  })
+
+  function menuItems(): HTMLElement[] {
+    return [...(rowMenuEl?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+  }
+
+  function toggleRowMenu(e: MouseEvent, user: User) {
+    if (rowMenu?.user.id === user.id) {
+      closeRowMenu()
+      return
+    }
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    rowMenu = {
+      user,
+      top: rect.bottom + 4,
+      left: Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)),
+    }
+  }
+
+  function closeRowMenu(returnFocus = false) {
+    const id = rowMenu?.user.id
+    rowMenu = null
+    if (returnFocus && id) {
+      document.querySelector<HTMLElement>(`[data-row-menu="${CSS.escape(id)}"]`)?.focus()
+    }
+  }
+
+  // Take the user before closing: the menu state is gone afterwards.
+  function runMenuAction(action: (user: User) => unknown) {
+    const user = rowMenu?.user
+    closeRowMenu()
+    if (user) action(user)
+  }
+
+  $effect(() => {
+    if (!rowMenu) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRowMenu(true)
+      else if (e.key === 'Tab') closeRowMenu(true)
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const items = menuItems()
+        const i = items.indexOf(document.activeElement as HTMLElement)
+        const step = e.key === 'ArrowDown' ? 1 : -1
+        items[(i + step + items.length) % items.length]?.focus()
+      }
+    }
+    const onClick = (e: MouseEvent) => {
+      const target = e.target as HTMLElement
+      if (!target.closest('.row-menu') && !target.closest('[data-row-menu]')) closeRowMenu()
+    }
+    const onMove = () => closeRowMenu()
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('click', onClick, true)
+    window.addEventListener('resize', onMove)
+    window.addEventListener('scroll', onMove, true)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('click', onClick, true)
+      window.removeEventListener('resize', onMove)
+      window.removeEventListener('scroll', onMove, true)
+    }
+  })
 
   // REQ-UI-074 (PR-130): ends all sessions of the user; on the own account that includes this one,
   // so the UI goes straight to the login screen instead of failing on the next request.
@@ -286,21 +360,16 @@
                 </Button>
                 <Button
                   size="small"
-                  variant="secondary"
-                  onclick={() => handleReset(user)}
-                  loading={loadingAction === `${user.id}:reset`}
+                  variant="ghost"
+                  onclick={(e: MouseEvent) => toggleRowMenu(e, user)}
+                  loading={loadingAction === `${user.id}:reset` || loadingAction === `${user.id}:sessions`}
                   disabled={!!loadingAction}
+                  aria-label={t.moreActions(user.email)}
+                  aria-haspopup="menu"
+                  aria-expanded={rowMenu?.user.id === user.id ? 'true' : 'false'}
+                  data-row-menu={user.id}
                 >
-                  {t.btnReset}
-                </Button>
-                <Button
-                  size="small"
-                  variant="secondary"
-                  onclick={() => requestSignOutEverywhere(user)}
-                  loading={loadingAction === `${user.id}:sessions`}
-                  disabled={!!loadingAction}
-                >
-                  {t.btnSignOutEverywhere}
+                  ⋯
                 </Button>
               </div>
             </td>
@@ -309,6 +378,14 @@
       </tbody>
     </table>
   </div>
+
+  <!-- Row menu (REQ-UI-077). Fixed position, so the scrolling .table-wrapper cannot clip it. -->
+  {#if rowMenu}
+    <div class="row-menu" role="menu" bind:this={rowMenuEl} aria-label={t.moreActions(rowMenu.user.email)} style="top: {rowMenu.top}px; left: {rowMenu.left}px;">
+      <button role="menuitem" onclick={() => runMenuAction(handleReset)}>{t.btnReset}</button>
+      <button role="menuitem" onclick={() => runMenuAction(requestSignOutEverywhere)}>{t.btnSignOutEverywhere}</button>
+    </div>
+  {/if}
 </section>
 
 <style>
@@ -369,6 +446,33 @@
   td {
     white-space: nowrap;
   }
+  .row-menu {
+    position: fixed;
+    z-index: 300;
+    width: 200px;
+    padding: var(--space-1) 0;
+    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--color-black) 40%, transparent);
+  }
+  .row-menu button {
+    display: block;
+    width: 100%;
+    padding: var(--space-2) var(--space-4);
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    color: var(--color-text);
+    font-size: var(--font-size-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+  .row-menu button:hover,
+  .row-menu button:focus-visible {
+    background: var(--color-surface);
+  }
+
   .row-actions {
     display: flex;
     gap: var(--space-2);

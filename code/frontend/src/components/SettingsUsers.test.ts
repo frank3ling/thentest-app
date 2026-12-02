@@ -88,7 +88,8 @@ test('REQ-UI-074: sign out everywhere confirms, then revokes the sessions of tha
   render(SettingsUsers)
 
   const row = within((await screen.findByText('other@test.local')).closest('tr') as HTMLElement)
-  await userEvent.click(row.getByRole('button', { name: 'Sign out everywhere' }))
+  await userEvent.click(row.getByRole('button', { name: /^More actions for / }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out everywhere' }))
   expect(revokeUserSessions).not.toHaveBeenCalled()
 
   const dialog = await screen.findByRole('dialog')
@@ -105,8 +106,56 @@ test('REQ-UI-074: sign out everywhere on the own account leads to the login scre
   render(SettingsUsers)
 
   const row = within((await screen.findByText('me@test.local')).closest('tr') as HTMLElement)
-  await userEvent.click(row.getByRole('button', { name: 'Sign out everywhere' }))
+  await userEvent.click(row.getByRole('button', { name: /^More actions for / }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out everywhere' }))
   await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
   expect(revokeUserSessions).toHaveBeenCalledWith('me')
   expect(logout).toHaveBeenCalled()
+})
+
+// REQ-UI-077 (PR-130): rare actions sit in a row menu, so the row keeps Lock, Delete and "⋯".
+test('REQ-UI-077: row shows Lock, Delete and a "⋯" menu with Reset PW and Sign out everywhere', async () => {
+  fetchUsers.mockResolvedValue([plainUser('u2', 'other@test.local')])
+  render(SettingsUsers)
+
+  const row = within((await screen.findByText('other@test.local')).closest('tr') as HTMLElement)
+  expect(row.getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Lock', 'Delete', '⋯'])
+
+  const more = row.getByRole('button', { name: 'More actions for other@test.local' })
+  expect(more).toHaveAttribute('aria-haspopup', 'menu')
+  expect(more).toHaveAttribute('aria-expanded', 'false')
+
+  await userEvent.click(more)
+  expect(more).toHaveAttribute('aria-expanded', 'true')
+  const menu = screen.getByRole('menu')
+  expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent?.trim())).toEqual([
+    'Reset PW',
+    'Sign out everywhere',
+  ])
+
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(more).toHaveFocus()
+
+  await userEvent.click(more)
+  await userEvent.click(document.body)
+  expect(screen.queryByRole('menu')).toBeNull()
+})
+
+// REQ-UI-077: keyboard users land in the menu — it sits after the table in the DOM.
+test('REQ-UI-077: opening the row menu focuses its first item, arrows move, Tab closes', async () => {
+  fetchUsers.mockResolvedValue([plainUser('u2', 'other@test.local')])
+  render(SettingsUsers)
+
+  const row = within((await screen.findByText('other@test.local')).closest('tr') as HTMLElement)
+  row.getByRole('button', { name: /^More actions for / }).focus()
+  await userEvent.keyboard('{Enter}')
+  const items = within(screen.getByRole('menu')).getAllByRole('menuitem')
+  expect(items[0]).toHaveFocus()
+  await userEvent.keyboard('{ArrowDown}')
+  expect(items[1]).toHaveFocus()
+  await userEvent.keyboard('{ArrowDown}')
+  expect(items[0]).toHaveFocus()
+  await userEvent.keyboard('{Tab}')
+  expect(screen.queryByRole('menu')).toBeNull()
 })
