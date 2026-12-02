@@ -59,15 +59,25 @@ test('INV-UI-005: initial admin cannot be locked or deleted, other users can', a
 
   const initial = await row('first@test.local')
   const lock = initial.getByRole('button', { name: 'Lock' })
-  const del = initial.getByRole('button', { name: 'Delete' })
   expect(lock).toBeDisabled()
   expect(lock).toHaveAttribute('title', 'Initial admin cannot be locked')
-  expect(del).toBeDisabled()
-  expect(del).toHaveAttribute('title', 'Initial admin cannot be deleted')
+
+  // Delete lives in the row menu (REQ-UI-054, REQ-UI-077): disabled, not hidden, reason visible.
+  await userEvent.click(initial.getByRole('button', { name: /^More actions for / }))
+  const del = within(screen.getByRole('menu')).getByRole('menuitem', { name: /^Delete/ })
+  expect(del).toHaveAttribute('aria-disabled', 'true')
+  expect(del.textContent).toContain('Initial admin cannot be deleted')
+  await userEvent.click(del)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  await userEvent.keyboard('{Escape}')
 
   const other = await row('second@test.local')
   expect(other.getByRole('button', { name: 'Lock' })).toBeEnabled()
-  expect(other.getByRole('button', { name: 'Delete' })).toBeEnabled()
+  await userEvent.click(other.getByRole('button', { name: /^More actions for / }))
+  const otherDel = within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Delete' })
+  expect(otherDel).not.toHaveAttribute('aria-disabled', 'true')
+  await userEvent.click(otherDel)
+  expect(await screen.findByRole('dialog')).toHaveTextContent('Delete user "second@test.local" permanently?')
 })
 
 const plainUser = (id: string, email: string) => ({
@@ -114,12 +124,12 @@ test('REQ-UI-074: sign out everywhere on the own account leads to the login scre
 })
 
 // REQ-UI-077 (PR-130): rare actions sit in a row menu, so the row keeps Lock, Delete and "⋯".
-test('REQ-UI-077: row shows Lock, Delete and a "⋯" menu with Reset PW and Sign out everywhere', async () => {
+test('REQ-UI-077: row shows Lock, Reset PW and a "⋯" menu with Sign out everywhere and Delete', async () => {
   fetchUsers.mockResolvedValue([plainUser('u2', 'other@test.local')])
   render(SettingsUsers)
 
   const row = within((await screen.findByText('other@test.local')).closest('tr') as HTMLElement)
-  expect(row.getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Lock', 'Delete', '⋯'])
+  expect(row.getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Lock', 'Reset PW', '⋯'])
 
   const more = row.getByRole('button', { name: 'More actions for other@test.local' })
   expect(more).toHaveAttribute('aria-haspopup', 'menu')
@@ -129,8 +139,8 @@ test('REQ-UI-077: row shows Lock, Delete and a "⋯" menu with Reset PW and Sign
   expect(more).toHaveAttribute('aria-expanded', 'true')
   const menu = screen.getByRole('menu')
   expect(within(menu).getAllByRole('menuitem').map((m) => m.textContent?.trim())).toEqual([
-    'Reset PW',
     'Sign out everywhere',
+    'Delete',
   ])
 
   await userEvent.keyboard('{Escape}')

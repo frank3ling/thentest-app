@@ -128,7 +128,7 @@
 
   // REQ-UI-077 (PR-130): rarely used actions live in a row menu, so a narrow window doesn't
   // scroll them out of sight. The menu is position: fixed, anchored to the "⋯" button.
-  const MENU_WIDTH = 200
+  const MENU_WIDTH = 240
   let rowMenu = $state<{ user: User; top: number; left: number } | null>(null)
   let rowMenuEl = $state<HTMLElement | null>(null)
 
@@ -350,19 +350,18 @@
                 </Button>
                 <Button
                   size="small"
-                  variant="danger"
-                  onclick={() => requestDelete(user)}
-                  loading={loadingAction === `${user.id}:delete`}
-                  disabled={user.isInitialAdmin || !!loadingAction}
-                  title={user.isInitialAdmin ? t.adminDeleteTooltip : undefined}
+                  variant="secondary"
+                  onclick={() => handleReset(user)}
+                  loading={loadingAction === `${user.id}:reset`}
+                  disabled={!!loadingAction}
                 >
-                  {t.btnDelete}
+                  {t.btnReset}
                 </Button>
                 <Button
                   size="small"
                   variant="ghost"
                   onclick={(e: MouseEvent) => toggleRowMenu(e, user)}
-                  loading={loadingAction === `${user.id}:reset` || loadingAction === `${user.id}:sessions`}
+                  loading={loadingAction === `${user.id}:delete` || loadingAction === `${user.id}:sessions`}
                   disabled={!!loadingAction}
                   aria-label={t.moreActions(user.email)}
                   aria-haspopup="menu"
@@ -382,8 +381,17 @@
   <!-- Row menu (REQ-UI-077). Fixed position, so the scrolling .table-wrapper cannot clip it. -->
   {#if rowMenu}
     <div class="row-menu" role="menu" bind:this={rowMenuEl} aria-label={t.moreActions(rowMenu.user.email)} style="top: {rowMenu.top}px; left: {rowMenu.left}px;">
-      <button role="menuitem" onclick={() => runMenuAction(handleReset)}>{t.btnReset}</button>
       <button role="menuitem" onclick={() => runMenuAction(requestSignOutEverywhere)}>{t.btnSignOutEverywhere}</button>
+      <!-- Delete: last, styled as danger; for the initial admin disabled but focusable, with the
+           reason visible in the item (REQ-UI-054, INV-UI-005). -->
+      {#if rowMenu.user.isInitialAdmin}
+        <button role="menuitem" class="danger" aria-disabled="true">
+          {t.btnDelete}
+          <span class="menu-reason">{t.adminDeleteTooltip}</span>
+        </button>
+      {:else}
+        <button role="menuitem" class="danger" onclick={() => runMenuAction(requestDelete)}>{t.btnDelete}</button>
+      {/if}
     </div>
   {/if}
 </section>
@@ -449,7 +457,7 @@
   .row-menu {
     position: fixed;
     z-index: 300;
-    width: 200px;
+    width: 240px;
     padding: var(--space-1) 0;
     background: var(--color-surface-raised);
     border: 1px solid var(--color-border);
@@ -471,6 +479,17 @@
   .row-menu button:hover,
   .row-menu button:focus-visible {
     background: var(--color-surface);
+  }
+  .row-menu button.danger {
+    color: var(--color-error-text);
+  }
+  .row-menu button[aria-disabled='true'] {
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+  .menu-reason {
+    display: block;
+    font-size: var(--font-size-xs);
   }
 
   .row-actions {
