@@ -80,3 +80,77 @@ describe("bootstrap ADMIN_RESET (INV-AUTH-006)", () => {
     ]);
   });
 });
+
+/**
+ * auth.md § Admin Reset — the two cases where ADMIN_RESET must not delete anyone:
+ * no account with that email, and a reset invite that is still pending.
+ */
+describe("bootstrap ADMIN_RESET guards (auth.md § Admin Reset)", () => {
+  const env = { ...process.env };
+  afterEach(() => {
+    process.env = { ...env };
+  });
+
+  async function quietBootstrap(): Promise<string[]> {
+    const out: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((m = "") => void out.push(String(m)));
+    const warn = vi.spyOn(console, "warn").mockImplementation((m = "") => void out.push(String(m)));
+    try {
+      await bootstrap();
+    } finally {
+      log.mockRestore();
+      warn.mockRestore();
+    }
+    return out;
+  }
+
+  async function insertAdmin(email: string) {
+    const id = randomBytes(16).toString("hex");
+    await db.insert(users).values({
+      id,
+      email,
+      passwordHash: "x",
+      role: "admin",
+      status: "active",
+      failedLoginAttempts: 0,
+      isInitialAdmin: false,
+      createdAt: new Date().toISOString(),
+    });
+    return id;
+  }
+
+  it("deletes nobody and creates no reset invite when no account has that email", async () => {
+    const email = `nobody-${randomBytes(4).toString("hex")}@test.local`;
+    const otherId = await insertAdmin(`other-${randomBytes(4).toString("hex")}@test.local`);
+    process.env.ADMIN_EMAIL = email;
+    process.env.ADMIN_RESET = "true";
+
+    const out = await quietBootstrap();
+
+    expect(await db.select().from(users).where(eq(users.id, otherId))).toHaveLength(1);
+    expect(await db.select().from(invites).where(eq(invites.email, email))).toHaveLength(0);
+    expect(out.join("\n")).not.toContain("ADMIN RESET");
+  });
+
+  it("skips the reset while a reset invite is pending and asks to remove ADMIN_RESET", async () => {
+    const email = `pending-${randomBytes(4).toString("hex")}@test.local`;
+    const userId = await insertAdmin(email);
+    const now = new Date();
+    await db.insert(invites).values({
+      id: randomUUID(),
+      email,
+      tokenHash: randomBytes(32).toString("hex"),
+      createdBy: "system",
+      expiresAt: new Date(now.getTime() + 60 * 60 * 1000).toISOString(),
+      createdAt: now.toISOString(),
+    });
+    process.env.ADMIN_EMAIL = email;
+    process.env.ADMIN_RESET = "true";
+
+    const out = await quietBootstrap();
+
+    expect(await db.select().from(users).where(eq(users.id, userId))).toHaveLength(1);
+    expect(await db.select().from(invites).where(eq(invites.email, email))).toHaveLength(1);
+    expect(out.join("\n")).toMatch(/remove ADMIN_RESET/);
+  });
+});

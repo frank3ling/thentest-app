@@ -5,7 +5,7 @@ import base from "./vitest.config";
 // - a fresh database per test file (stryker/setup.ts), see stryker/global-setup.ts for why;
 // - excludes tests that read files outside the code/api/ sandbox copy (../../prompts/,
 //   ../../openapi.json) — the modules they cover (prompts.ts, openapi.ts) are not mutated;
-//   protocol-reporting.test.ts checks prompt content only (PR-126).
+//   protocol-reporting.test.ts (PR-126) and project-label.test.ts check prompt content only.
 export default defineConfig({
   ...base,
   test: {
@@ -16,6 +16,7 @@ export default defineConfig({
       ...configDefaults.exclude,
       "src/routes/prompts.test.ts",
       "src/prompts/protocol-reporting.test.ts",
+      "src/prompts/project-label.test.ts",
       "src/openapi.test.ts",
     ],
     coverage: { enabled: false },
