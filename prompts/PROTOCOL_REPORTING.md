@@ -51,7 +51,9 @@ For `not-testable` results (meaning a blocking issue, network error, or missing 
 ### 4. Exploratory Sessions
 In an exploratory session you do not run a fixed test: you try to break the invariant along paths you choose. Not finding a violation is not proof that the invariant holds on every path.
 
-*   **`passed`**: the `summary` is **mandatory**. Name the paths you actually covered (e.g. "list, search and CSV export as tenant A user; direct links to 12 tenant B case IDs"). A `passed` only covers these paths.
+**Scope.** Explore only the system and environment named by the person who gave you the task. Do not change or delete data other than test data you created yourself. Use only the credentials you were given. Before exploring a production environment, ask that person and wait for a yes.
+
+*   **`passed`**: the `summary` is **mandatory**. Name the paths you actually covered (e.g. "invoice view, PDF export and API response for three invoices with discounts"). A `passed` only covers these paths.
 *   **`failed`**: use the structure from section 2. The execution path is the one that broke the invariant.
 *   **No path found**: if the session found no way to reach what the invariant talks about, report `not-testable` with the reason, not `passed`.
 *   Add the label `method=exploratory` to every entry from the session, and group the entries with a session identifier (see Recommended Labels).

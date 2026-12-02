@@ -36,6 +36,14 @@ describe("PROTOCOL_REPORTING.md — exploratory sessions (PR-126)", () => {
     expect(exploratory()).toMatch(/no path[^\n]*`not-testable`/i);
   });
 
+  it("limits an exploratory session to the named system, test data and given credentials (PR-126)", () => {
+    const text = exploratory();
+    expect(text).toMatch(/only the system and environment/i);
+    expect(text).toMatch(/test data you created/i);
+    expect(text).toMatch(/credentials you were given/i);
+    expect(text).toMatch(/production[^\n]*ask/i);
+  });
+
   it("names the exploratory exception in the passed results section", () => {
     const passed = section(/^### \d+\. Passed Results$/m);
     expect(passed).toMatch(/optional/i);
