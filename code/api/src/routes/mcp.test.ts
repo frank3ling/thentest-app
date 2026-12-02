@@ -160,5 +160,27 @@ describe("MCP Endpoint Integration Tests", () => {
         "Session does not belong to this token",
       );
     });
+
+    it("an aborted request with another token's session id does not end that session (F-API-106)", async () => {
+      const sessionId = await initialize(validToken);
+      const controller = new AbortController();
+      const res = await app.request("/mcp", {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${otherToken}`,
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          "MCP-Protocol-Version": "2025-06-18",
+          "Mcp-Session-Id": sessionId,
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+      });
+      expect(res.status).toBe(403);
+      controller.abort();
+
+      const own = await rpc(validToken, { jsonrpc: "2.0", id: 3, method: "tools/list" }, sessionId);
+      expect(own.status).toBe(200);
+    });
   });
 });

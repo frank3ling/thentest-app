@@ -407,22 +407,30 @@ describe("Admin & Auth Flows", () => {
       expect(res.status).toBe(404);
     });
 
-    it("rejects locking initial admin", async () => {
+    // Both checks need their own test: if the initial admin locks themselves, the own-account check
+    // answers first, so the initial-admin check is only reached from another admin.
+    it("rejects locking the initial admin by another admin (INV-AUTH-007)", async () => {
+      const otherAdminEmail = "lock-initial-dave@test.local";
+      await createUser(otherAdminEmail, "admin");
+      const daveCookie = await login(otherAdminEmail);
       const res = await app.request(`/api/v1/admin/users/${adminId}/lock`, {
         method: "PATCH",
-        headers: h(adminCookie),
+        headers: h(daveCookie),
       });
       expect(res.status).toBe(409);
+      expect(((await res.json()) as { error: string }).error).toBe("Cannot lock initial admin");
     });
 
-    it("rejects locking own account", async () => {
-      // Admin trying to lock themselves — adminId is the logged in user
-      const res = await app.request(`/api/v1/admin/users/${adminId}/lock`, {
+    it("rejects locking own account, also for an admin who is not the initial admin (INV-AUTH-010)", async () => {
+      const otherAdminEmail = "lock-self-erin@test.local";
+      const erinId = await createUser(otherAdminEmail, "admin");
+      const erinCookie = await login(otherAdminEmail);
+      const res = await app.request(`/api/v1/admin/users/${erinId}/lock`, {
         method: "PATCH",
-        headers: h(adminCookie),
+        headers: h(erinCookie),
       });
-      // Will be 409 for "initial admin" or "own account"
       expect(res.status).toBe(409);
+      expect(((await res.json()) as { error: string }).error).toBe("Cannot lock own account");
     });
 
     it("generates password reset token", async () => {
@@ -1126,12 +1134,13 @@ describe("Admin & Auth Flows", () => {
       // An unexpected (non-auth) error is a 500 now, not a masked 401 (F-API-113).
       expect(resAuth1.status).toBe(500);
       loginSpy.mockRestore();
+      // Unexpected errors (no statusCode) are a generic 500 on every auth route, not only on login.
 
       const getInviteSpy = vi.spyOn(authService, "getInvite").mockImplementation(() => {
         throw mockEmptyErr;
       });
       const resAuth2 = await app.request("/api/v1/auth/invite/some-token", { method: "GET" });
-      expect(resAuth2.status).toBe(410);
+      expect(resAuth2.status).toBe(500);
       getInviteSpy.mockRestore();
 
       const redeemInviteSpy = vi.spyOn(authService, "redeemInvite").mockImplementation(() => {
@@ -1142,7 +1151,7 @@ describe("Admin & Auth Flows", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password: PASSWORD }),
       });
-      expect(resAuth3.status).toBe(410);
+      expect(resAuth3.status).toBe(500);
       redeemInviteSpy.mockRestore();
 
       const userCookie = await login(USER_EMAIL);
@@ -1155,7 +1164,7 @@ describe("Admin & Auth Flows", () => {
         headers: h(userCookie),
         body: JSON.stringify({ currentPassword: PASSWORD, newPassword: "NewPassword456!" }),
       });
-      expect(resAuth4.status).toBe(400);
+      expect(resAuth4.status).toBe(500);
       changePasswordSpy.mockRestore();
 
       const changePassword404Err = new Error("404");
@@ -1196,7 +1205,7 @@ describe("Admin & Auth Flows", () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password: PASSWORD }),
       });
-      expect(resAuth5.status).toBe(410);
+      expect(resAuth5.status).toBe(500);
       redeemResetSpy.mockRestore();
 
       // 3. invariants.ts error routes

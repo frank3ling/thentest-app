@@ -2,6 +2,7 @@ import { Hono, type Context } from "hono";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { createMcpServer } from "../mcp/server.js";
 import { verifySystemToken } from "../services/auth.utils.js";
+import { handleRouteError, isKnownError } from "./error-handler.js";
 
 const app = new Hono();
 
@@ -31,8 +32,10 @@ async function authenticate(c: Context): Promise<{ id: string; name: string } | 
   }
   try {
     return await verifySystemToken(authHeader.slice(7));
-  } catch (err: any) {
-    return c.json({ error: err.message || "Invalid token" }, err.statusCode || 401);
+  } catch (err) {
+    // Known token errors keep their status and message; anything else stays generic (500).
+    if (!isKnownError(err)) return handleRouteError(c, err, "Token check failed");
+    return c.json({ error: err.message }, err.statusCode as 401);
   }
 }
 
@@ -51,6 +54,11 @@ function resumeSession(c: Context, sessionId: string, tokenId: string, now: numb
     return c.json({ error: "Session does not belong to this token" }, 403);
   }
   session.lastAccess = now;
+  // Clean up the session if its owner aborts the request — registered only after the owner
+  // check, so a request with another token cannot end the session (F-API-106).
+  c.req.raw.signal.addEventListener("abort", () => {
+    transports.delete(sessionId);
+  });
   return session.transport.handleRequest(c.req.raw);
 }
 
@@ -94,10 +102,6 @@ app.all("/", async (c) => {
 
   const sessionId = c.req.header("mcp-session-id");
   if (sessionId) {
-    // Clean up session if client aborts the request
-    c.req.raw.signal.addEventListener("abort", () => {
-      transports.delete(sessionId);
-    });
     return resumeSession(c, sessionId, verifiedToken.id, now);
   }
 

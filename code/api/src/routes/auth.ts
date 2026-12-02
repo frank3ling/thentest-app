@@ -4,7 +4,7 @@ import { setCookie, deleteCookie } from "hono/cookie";
 import { authMiddleware, getClientIp } from "../middleware/auth.middleware.js";
 import { rateLimit } from "../middleware/rate-limit.middleware.js";
 import { authService } from "../services/auth.service.js";
-import { handleRouteError } from "./error-handler.js";
+import { handleRouteError, isKnownError } from "./error-handler.js";
 import { registry, ErrorResponse, cookieAuth } from "../openapi/registry.js";
 
 const app = new Hono();
@@ -79,7 +79,8 @@ app.get("/invite/:token", async (c) => {
     const invite = await authService.getInvite(token);
     return c.json(invite);
   } catch (e: any) {
-    return c.json({ error: e.message || "Invalid invite" }, 410);
+    if (!isKnownError(e)) return handleRouteError(c, e, "Invalid invite");
+    return c.json({ error: e.message }, 410);
   }
 });
 
@@ -96,10 +97,11 @@ app.post("/invite/:token", rateLimit({ windowMs: 15 * 60 * 1000, max: 15 }), asy
     const user = await authService.redeemInvite(token, parsed.data.password, parsed.data.email);
     return c.json(user, 201);
   } catch (e: any) {
+    if (!isKnownError(e)) return handleRouteError(c, e, "Invite redemption failed");
     if (e.statusCode === 409) {
       return c.json({ error: e.message }, 409);
     }
-    return c.json({ error: e.message || "Invite redemption failed" }, 410);
+    return c.json({ error: e.message }, 410);
   }
 });
 
@@ -125,13 +127,14 @@ app.patch("/password", authMiddleware, async (c) => {
     );
     return c.json({ ok: true });
   } catch (e: any) {
+    if (!isKnownError(e)) return handleRouteError(c, e, "Failed to change password");
     if (e.statusCode === 404) {
       return c.json({ error: e.message }, 404);
     }
     if (e.statusCode === 401) {
       return c.json({ error: e.message }, 401);
     }
-    return c.json({ error: e.message || "Failed to change password" }, 400);
+    return c.json({ error: e.message }, 400);
   }
 });
 
@@ -142,7 +145,8 @@ app.get("/reset/:token", async (c) => {
     const reset = await authService.getReset(token);
     return c.json(reset);
   } catch (e: any) {
-    return c.json({ error: e.message || "Invalid or expired reset token" }, 410);
+    if (!isKnownError(e)) return handleRouteError(c, e, "Invalid or expired reset token");
+    return c.json({ error: e.message }, 410);
   }
 });
 
@@ -160,7 +164,8 @@ app.post("/reset/:token", rateLimit({ windowMs: 15 * 60 * 1000, max: 15 }), asyn
     await authService.redeemReset(token, parsed.data.password, ipAddress);
     return c.json({ ok: true });
   } catch (e: any) {
-    return c.json({ error: e.message || "Reset token redemption failed" }, 410);
+    if (!isKnownError(e)) return handleRouteError(c, e, "Reset token redemption failed");
+    return c.json({ error: e.message }, 410);
   }
 });
 
