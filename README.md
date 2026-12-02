@@ -6,7 +6,7 @@ assistants, CI pipelines or people verify the invariants and report the result.
 
 ## Why invariants
 
-In **Given → When → Then**, the *Then* is the outcome that must hold. Most *Thens* do not depend
+In **Given → When → Then**, the *Then* is the outcome that must hold. Many *Thens* do not depend
 on the path that led there:
 
 ```gherkin
@@ -19,14 +19,14 @@ Generalised, this becomes an invariant:
 
 > A user never sees data of another tenant — not in the list, search, direct link, export or API.
 
-The acceptance criterion checks one path. The invariant holds for all of them, and points to the
+The acceptance criterion checks one path. The invariant applies to all of them, and points to the
 tests the story never asked for.
 
-| | Test case | Invariant |
+| | UI test case | Invariant |
 |---|---|---|
 | Describes | steps on one path | a state that must hold |
 | Survives a UI redesign | rarely | yes |
-| Readable for product owners | partly | yes |
+| Readable for product owners | one at a time, not hundreds | yes, all of them |
 | Grows | with every story | slowly |
 
 Test cases do not go away, they move one level down. ThenTest keeps the top level:
@@ -34,17 +34,23 @@ Test cases do not go away, they move one level down. ThenTest keeps the top leve
 | Level | Question | Changes when |
 |---|---|---|
 | **Invariant** | What must always hold? | the domain changes |
-| Scenarios | Which paths do we check? | features are added |
-| Execution | Unit test, Playwright, exploratory session | UI or tooling changes |
+| Scenarios (outside ThenTest) | Which paths do we check? | features are added |
+| Execution (outside ThenTest) | Unit test, Playwright, exploratory session | UI or tooling changes |
 
 ### An oracle for exploratory testing
 
-In the agile testing quadrants, automated checks of a *Then* live in Q2 and already have an
-artefact: the test. **Q3** (exploratory testing, critiquing the product) usually leaves nothing
-behind but session notes. An AI agent can explore an application, but without an oracle it only
-finds technical errors. Given an invariant, it has a statement to try to break, and its finding
-reads `failed` against a known ID instead of prose someone has to triage. Fifteen invariants fit
-into a context window. Hundreds of step-by-step test cases do not.
+The agile testing quadrants (Marick; Crispin/Gregory) sort tests by whether they face the business
+or the technology, and whether they support the team or critique the product. Business-facing
+checks of a *Then* sit in **Q2** and are usually automated: the test itself is the artefact. **Q3**,
+for example exploratory testing, leaves session notes and bug reports, but nothing that is checked
+again next time.
+
+An invariant gives such a session an **oracle**, a way to tell right from wrong. Without a stated
+oracle, an AI agent exploring an application falls back to generic heuristics and mostly finds
+crashes and console errors. With an invariant it has a statement to try to break, and its finding
+is a `failed` result against a known ID with a summary, not a free-form note someone has to map
+first. A handful of invariants gives an agent a clear target; hundreds of step-by-step test cases
+bury it in paths.
 
 ## How it works
 
