@@ -286,12 +286,15 @@ describe("OWASP Auth Security Tests", () => {
   });
 
   describe("Session Management", () => {
-    it("session cookie has HttpOnly and SameSite attributes", async () => {
+    // auth.md § Login (F-DOC-015): outside production no Secure, so plain-HTTP local use works.
+    it("session cookie has HttpOnly and SameSite, and no Secure outside production", async () => {
+      expect(process.env.NODE_ENV).not.toBe("production");
       const res = await login(TEST_EMAIL, TEST_PASSWORD);
       const setCookieHeader = res.headers.get("set-cookie") ?? "";
 
       expect(setCookieHeader).toContain("HttpOnly");
       expect(setCookieHeader).toMatch(/SameSite=Strict/i);
+      expect(setCookieHeader).not.toMatch(/;\s*Secure/i);
     });
 
     // INV-COMPL-007 (F-API-180): in production the session cookie is Secure as well.
