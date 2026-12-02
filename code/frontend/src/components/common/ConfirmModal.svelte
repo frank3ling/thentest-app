@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Button from './Button.svelte'
   import Modal from './Modal.svelte'
 
   interface Props {
@@ -29,34 +30,8 @@
     {message}
   </p>
   {#snippet actions()}
-    <button class="secondary" onclick={oncancel} disabled={loading}>
-      {cancelText}
-    </button>
-    <button class="danger" onclick={onconfirm} disabled={loading}>
-      {#if loading}
-        <span class="spinner" aria-hidden="true" style="margin-right: var(--space-2);"></span>
-        Loading...
-      {:else}
-        {confirmText}
-      {/if}
-    </button>
+    <Button variant="secondary" onclick={oncancel} disabled={loading}>{cancelText}</Button>
+    <!-- Danger variant from the shared Button (design-system.md § Button, F-FE-093). -->
+    <Button variant="danger" onclick={onconfirm} {loading}>{confirmText}</Button>
   {/snippet}
 </Modal>
-
-<style>
-  .spinner {
-    display: inline-block;
-    width: 12px;
-    height: 12px;
-    border: 2px solid currentColor;
-    border-top-color: transparent;
-    border-radius: 50%;
-    animation: spin 0.6s linear infinite;
-  }
-
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-</style>

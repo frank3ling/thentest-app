@@ -8,9 +8,21 @@
     minlength?: number
     autocomplete?: HTMLInputAttributes['autocomplete']
     disabled?: boolean
+    /** Ids of hint and error texts for this field (REQ-A11Y-012). */
+    describedby?: string
+    invalid?: boolean
   }
 
-  let { id, value = $bindable(), required = false, minlength, autocomplete, disabled = false }: Props = $props()
+  let {
+    id,
+    value = $bindable(),
+    required = false,
+    minlength,
+    autocomplete,
+    disabled = false,
+    describedby,
+    invalid = false,
+  }: Props = $props()
   let showPassword = $state(false)
 </script>
 
@@ -23,6 +35,8 @@
     {minlength}
     {autocomplete}
     {disabled}
+    aria-describedby={describedby || undefined}
+    aria-invalid={invalid ? 'true' : undefined}
   />
   <button
     type="button"

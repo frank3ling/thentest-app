@@ -137,6 +137,10 @@ test('640px: navigation entries reachable by name', async ({ page }) => {
 test('1280px: the 200px sidebar stays as before', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   await login(page)
+  // REQ-A11Y-016 (F-FE-090): the document title follows the route.
+  await expect(page).toHaveTitle('Dashboard — ThenTest')
   expect(await sidebarWidth(page)).toBe(200)
+  await page.goto('/settings/tokens')
+  await expect(page).toHaveTitle('API keys — Settings — ThenTest')
   await expect(page.locator('.sidebar .brand')).toHaveText('ThenTest')
 })

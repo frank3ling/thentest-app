@@ -1,6 +1,7 @@
 <script lang="ts">
   import { checkSession, getAuthState } from './lib/auth.svelte'
   import { parseRoute, navigate } from './lib/router.svelte'
+  import { pageTitle } from './lib/page-title'
   import { fetchInvariants } from './lib/invariants'
   import { getLastSeenAt } from './lib/activity'
   import Login from './components/Login.svelte'
@@ -51,6 +52,12 @@
 
   $effect(() => {
     checkSession()
+  })
+
+  // REQ-A11Y-016 (F-FE-090): one descriptive title per page; while the session check runs the
+  // static title from index.html stays.
+  $effect(() => {
+    if (authState !== 'loading') document.title = pageTitle(parsed, authState)
   })
 
   // Clear dot when navigating to the tab

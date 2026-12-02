@@ -8,6 +8,10 @@
   let currentPassword = $state('')
   let newPassword = $state('')
   let confirmPassword = $state('')
+  // Errors that belong to one field sit under that field (REQ-A11Y-012, F-FE-089);
+  // only errors without a field (server/network) use the banner above the button.
+  type Field = 'current' | 'new' | 'confirm'
+  let fieldError = $state<{ field: Field; message: string } | null>(null)
   let error = $state('')
   let success = $state(false)
   let loading = $state(false)
@@ -15,15 +19,16 @@
   async function handleSubmit(e: Event) {
     e.preventDefault()
     error = ''
+    fieldError = null
     success = false
 
     if (newPassword.length < 10) {
-      error = 'New password must be at least 10 characters.'
+      fieldError = { field: 'new', message: 'New password must be at least 10 characters.' }
       return
     }
 
     if (newPassword !== confirmPassword) {
-      error = 'Passwords do not match.'
+      fieldError = { field: 'confirm', message: 'Passwords do not match.' }
       return
     }
 
@@ -36,7 +41,7 @@
       confirmPassword = ''
     } catch (err: any) {
       if (err.status === 401) {
-        error = 'Current password is incorrect.'
+        fieldError = { field: 'current', message: 'Current password is incorrect.' }
       } else {
         error = err.message || 'Failed to change password.'
       }
@@ -71,7 +76,12 @@
             required
             autocomplete="current-password"
             disabled={loading}
+            describedby={fieldError?.field === 'current' ? 'current-password-error' : undefined}
+            invalid={fieldError?.field === 'current'}
           />
+          {#if fieldError?.field === 'current'}
+            <span id="current-password-error" class="field-error" role="alert">{fieldError.message}</span>
+          {/if}
         </div>
 
         <div class="field">
@@ -83,8 +93,13 @@
             minlength={10}
             autocomplete="new-password"
             disabled={loading}
+            describedby={fieldError?.field === 'new' ? 'new-password-hint new-password-error' : 'new-password-hint'}
+            invalid={fieldError?.field === 'new'}
           />
-          <span class="hint">Minimum 10 characters</span>
+          <span id="new-password-hint" class="hint">Minimum 10 characters</span>
+          {#if fieldError?.field === 'new'}
+            <span id="new-password-error" class="field-error" role="alert">{fieldError.message}</span>
+          {/if}
         </div>
 
         <div class="field">
@@ -96,7 +111,12 @@
             minlength={10}
             autocomplete="new-password"
             disabled={loading}
+            describedby={fieldError?.field === 'confirm' ? 'confirm-password-error' : undefined}
+            invalid={fieldError?.field === 'confirm'}
           />
+          {#if fieldError?.field === 'confirm'}
+            <span id="confirm-password-error" class="field-error" role="alert">{fieldError.message}</span>
+          {/if}
         </div>
 
         {#if error}
@@ -168,5 +188,10 @@
     font-size: var(--font-size-xs);
     color: var(--color-text-muted);
     margin-top: var(--space-1);
+  }
+
+  .field-error {
+    font-size: var(--font-size-sm);
+    color: var(--color-error-text);
   }
 </style>
