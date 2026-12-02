@@ -97,7 +97,7 @@ docker run -d \
   -v thentest-data:/app/data \
   -e JWT_SECRET="$(openssl rand -hex 32)" \
   -e ADMIN_EMAIL=admin@example.com \
-  ghcr.io/frank3ling/thentest-app
+  ghcr.io/frank3ling/thentest-app:v0.1.0
 ```
 
 On first start the container log (`docker logs thentest-app`) shows a one-time admin invite, valid
@@ -148,7 +148,7 @@ All settings are environment variables of the container.
 | Variable | Default | Purpose |
 |---|---|---|
 | `JWT_SECRET` | — (required) | Signs session cookies. At least 32 characters; the server refuses to start without it. |
-| `ADMIN_EMAIL` | `setup@thentest.local` (Compose: `admin@example.com`) | Account that receives the one-time admin invite on first start. |
+| `ADMIN_EMAIL` | `setup@thentest.local` (Compose: `admin@example.com`) | Email the one-time admin invite is bound to. The invite is printed to the container log, no email is sent. |
 | `DATABASE_PATH` | `/app/data/invariants.db` | SQLite file (inside the `thentest-data` volume). |
 | `API_PORT` | `3000` | HTTP port inside the container. |
 | `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
@@ -178,7 +178,7 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
   docker rm -f thentest-app
   docker run -d --name thentest-app -p 3000:3000 -v thentest-data:/app/data \
     -e JWT_SECRET="<same secret as before>" -e ADMIN_EMAIL=<admin email> -e ADMIN_RESET=true \
-    ghcr.io/frank3ling/thentest-app
+    ghcr.io/frank3ling/thentest-app:v0.1.0
   ```
 
   This removes that account (its past actions stay in the history, attributed to a deleted user)
