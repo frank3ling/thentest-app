@@ -495,6 +495,9 @@
      table columns; at 1024px they come out at about the former 130/140/190px. */
   table {
     table-layout: fixed;
+    /* Below this the wrapper scrolls instead of the invariant column breaking after every
+       character (REQ-A11Y-004/-017, PR-129); under the 552px wrapper at 640 CSS-px. */
+    min-width: 540px;
   }
 
   .col-result {

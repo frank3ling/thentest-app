@@ -391,8 +391,12 @@
     overflow-x: auto;
   }
 
+  /* Minimum width (REQ-A11Y-004/-017, PR-129): below it the wrapper scrolls instead of the
+     fixed side columns squeezing the title column to 0px. 540px stays under the 552px wrapper at
+     640 CSS-px, so nothing changes there; the title column keeps about 155px. */
   table {
     table-layout: fixed;
+    min-width: 540px;
   }
 
   td {

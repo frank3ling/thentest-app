@@ -430,7 +430,9 @@
     margin: 0;
     line-height: 1.2;
     flex: 1;
-    min-width: 300px;
+    /* No fixed minimum (F-FE-086): at 320 CSS-px a 300px heading pushed the page sideways. */
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .meta-chips {
@@ -467,7 +469,8 @@
   /* Grid Layout */
   .detail-grid {
     display: grid;
-    grid-template-columns: 1fr;
+    /* minmax(0, …) instead of 1fr: content must not widen the column past the page (F-FE-086) */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
     margin-top: var(--space-4);
   }

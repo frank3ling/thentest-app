@@ -365,10 +365,13 @@
     border-top: 1px solid var(--color-border-subtle);
   }
 
+  /* flex-wrap + an 8rem basis for the title (REQ-A11Y-017, PR-129): when space runs out, badge and
+     time move below the title instead of squeezing it to 0px. At full width nothing wraps. */
   .row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-3);
+    gap: var(--space-1) var(--space-3);
     padding: var(--space-2) var(--space-3);
     color: var(--color-text);
   }
@@ -378,7 +381,7 @@
   }
 
   .row-main {
-    flex: 1;
+    flex: 1 1 8rem;
     min-width: 0;
     display: flex;
     flex-direction: column;
