@@ -48,18 +48,31 @@ function me(cookie: string) {
   });
 }
 
-describe("Session invalidation (F-API-098)", () => {
+describe("Session invalidation (F-API-098, INV-AUTH-017)", () => {
+  let adminCookie: string;
+
   beforeAll(async () => {
     await seedUser("sesuser@invalidation.test");
     await seedUser("sesadmin@invalidation.test", "admin");
+    adminCookie = await login("sesadmin@invalidation.test");
   });
+
+  /** A user who is not involved: their session must survive every trigger (INV-AUTH-017). */
+  async function bystander(tag: string) {
+    const email = `bystander-${tag}@invalidation.test`;
+    await seedUser(email);
+    const cookie = await login(email);
+    expect((await me(cookie)).status).toBe(200);
+    return cookie;
+  }
 
   it("keeps a fresh session valid", async () => {
     const cookie = await login("sesuser@invalidation.test");
     expect((await me(cookie)).status).toBe(200);
   });
 
-  it("rejects an old session after the user changes their password (REQ-AUTH-022)", async () => {
+  it("INV-AUTH-017 (b): a password change rejects old sessions of that user only (REQ-AUTH-022)", async () => {
+    const other = await bystander("password");
     const cookie = await login("sesuser@invalidation.test");
     expect((await me(cookie)).status).toBe(200);
 
@@ -71,16 +84,16 @@ describe("Session invalidation (F-API-098)", () => {
     expect(change.status).toBe(200);
 
     // The cookie captured before the change must no longer authenticate.
-    const after = await me(cookie);
-    expect(after.status).toBe(401);
+    expect((await me(cookie)).status).toBe(401);
+    expect((await me(other)).status).toBe(200);
   });
 
-  it("revokes all sessions via the admin logout-all endpoint", async () => {
+  it("INV-AUTH-017 (a): sign out everywhere rejects old sessions of that user only", async () => {
+    const other = await bystander("logout-all");
     const victimId = await seedUser("sesvictim@invalidation.test");
     const victimCookie = await login("sesvictim@invalidation.test");
     expect((await me(victimCookie)).status).toBe(200);
 
-    const adminCookie = await login("sesadmin@invalidation.test");
     const revoke = await app.request(`/api/v1/admin/users/${victimId}/sessions`, {
       method: "DELETE",
       headers: { Cookie: `session=${adminCookie}` },
@@ -89,7 +102,35 @@ describe("Session invalidation (F-API-098)", () => {
 
     // Victim's previously issued cookie is now rejected.
     expect((await me(victimCookie)).status).toBe(401);
-    // Admin's own session is unaffected.
+    // The admin's and a bystander's sessions are unaffected.
+    expect((await me(adminCookie)).status).toBe(200);
+    expect((await me(other)).status).toBe(200);
+  });
+
+  it("INV-AUTH-017 (c): redeeming a reset link rejects old sessions of that user only (REQ-AUTH-023)", async () => {
+    const other = await bystander("reset");
+    const userId = await seedUser("sesreset@invalidation.test");
+    const cookie = await login("sesreset@invalidation.test");
+    expect((await me(cookie)).status).toBe(200);
+
+    const created = await app.request(`/api/v1/admin/users/${userId}/reset`, {
+      method: "POST",
+      headers: { Cookie: `session=${adminCookie}` },
+    });
+    expect(created.status).toBe(201);
+    const { token } = (await created.json()) as { token: string };
+    // Creating the link alone ends nothing.
+    expect((await me(cookie)).status).toBe(200);
+
+    const redeem = await app.request(`/api/v1/auth/reset/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "ResetNewPass789!" }),
+    });
+    expect(redeem.status).toBe(200);
+
+    expect((await me(cookie)).status).toBe(401);
+    expect((await me(other)).status).toBe(200);
     expect((await me(adminCookie)).status).toBe(200);
   });
 });
