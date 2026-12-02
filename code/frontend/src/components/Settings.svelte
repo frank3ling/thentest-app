@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { parseRoute, navigate } from '../lib/router.svelte'
+  import { parseRoute } from '../lib/router.svelte'
   import SettingsProfile from './SettingsProfile.svelte'
   import SettingsUsers from './SettingsUsers.svelte'
   import SettingsTokens from './SettingsTokens.svelte'
@@ -7,11 +7,6 @@
   const parsed = $derived(parseRoute())
   const activePage = $derived(parsed.param || 'profile')
 
-  const navItems = [
-    { id: 'profile', label: 'Profile', href: '/settings/profile', icon: 'profile' },
-    { id: 'users', label: 'Users', href: '/settings/users', icon: 'users' },
-    { id: 'tokens', label: 'API keys', href: '/settings/tokens', icon: 'tokens' },
-  ]
 </script>
 
 <div class="settings-container">

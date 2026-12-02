@@ -1,7 +1,10 @@
 import { render, screen, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 
 const fetchUsers = vi.hoisted(() => vi.fn().mockResolvedValue([]))
+const revokeUserSessions = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
+const logout = vi.hoisted(() => vi.fn().mockResolvedValue(undefined))
 vi.mock('../lib/admin', () => ({
   fetchUsers,
   createInvite: vi.fn(),
@@ -9,6 +12,11 @@ vi.mock('../lib/admin', () => ({
   unlockUser: vi.fn(),
   deleteUser: vi.fn(),
   resetUserPassword: vi.fn(),
+  revokeUserSessions,
+}))
+vi.mock('../lib/auth.svelte', () => ({
+  getCurrentUser: () => ({ id: 'me', email: 'me@test.local', role: 'admin' }),
+  logout,
 }))
 
 import SettingsUsers from './SettingsUsers.svelte'
@@ -60,4 +68,45 @@ test('INV-UI-005: initial admin cannot be locked or deleted, other users can', a
   const other = await row('second@test.local')
   expect(other.getByRole('button', { name: 'Lock' })).toBeEnabled()
   expect(other.getByRole('button', { name: 'Delete' })).toBeEnabled()
+})
+
+const plainUser = (id: string, email: string) => ({
+  id,
+  email,
+  role: 'admin',
+  status: 'active',
+  createdAt: '2026-12-01T00:00:00.000Z',
+  lastLoginAt: null,
+  isInitialAdmin: false,
+})
+
+// REQ-UI-074 (PR-130): "Sign out everywhere" asks first, then ends the user's sessions.
+test('REQ-UI-074: sign out everywhere confirms, then revokes the sessions of that user', async () => {
+  revokeUserSessions.mockClear()
+  logout.mockClear()
+  fetchUsers.mockResolvedValue([plainUser('u2', 'other@test.local')])
+  render(SettingsUsers)
+
+  const row = within((await screen.findByText('other@test.local')).closest('tr') as HTMLElement)
+  await userEvent.click(row.getByRole('button', { name: 'Sign out everywhere' }))
+  expect(revokeUserSessions).not.toHaveBeenCalled()
+
+  const dialog = await screen.findByRole('dialog')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Confirm' }))
+  expect(revokeUserSessions).toHaveBeenCalledWith('u2')
+  expect(logout).not.toHaveBeenCalled()
+})
+
+// REQ-UI-074: on the own account the UI ends on the login screen.
+test('REQ-UI-074: sign out everywhere on the own account leads to the login screen', async () => {
+  revokeUserSessions.mockClear()
+  logout.mockClear()
+  fetchUsers.mockResolvedValue([plainUser('me', 'me@test.local')])
+  render(SettingsUsers)
+
+  const row = within((await screen.findByText('me@test.local')).closest('tr') as HTMLElement)
+  await userEvent.click(row.getByRole('button', { name: 'Sign out everywhere' }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+  expect(revokeUserSessions).toHaveBeenCalledWith('me')
+  expect(logout).toHaveBeenCalled()
 })

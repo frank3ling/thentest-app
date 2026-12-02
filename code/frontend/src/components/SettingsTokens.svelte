@@ -10,6 +10,8 @@
   import Button from './common/Button.svelte'
   import ConfirmModal from './common/ConfirmModal.svelte'
   import CopyTextModal from './common/CopyTextModal.svelte'
+  import Modal from './common/Modal.svelte'
+  import TokenConnectHelp from './TokenConnectHelp.svelte'
   import StatusBadge from './common/StatusBadge.svelte'
   import InlineBanner from './common/InlineBanner.svelte'
   import { formatDate } from '../lib/date'
@@ -203,15 +205,33 @@
     </Panel>
   </div>
 
+  <!-- Rotate: new value once, no connection help (REQ-UI-075, REQ-UI-076). -->
   <CopyTextModal
-    isOpen={!!tokenModal}
-    title={tokenModal?.kind === 'rotated' ? t.rotateModalTitle : t.modalTitle}
-    warningText={tokenModal?.kind === 'rotated'
-      ? `${t.rotateModalWarning} (${tokenModal.previousExpiresAt ? formatDate(tokenModal.previousExpiresAt) : ''})`
-      : t.modalWarning}
+    isOpen={tokenModal?.kind === 'rotated'}
+    title={t.rotateModalTitle}
+    warningText={`${t.rotateModalWarning} (${tokenModal?.previousExpiresAt ? formatDate(tokenModal.previousExpiresAt) : ''})`}
     value={tokenModal?.token || ''}
     onclose={() => (tokenModal = null)}
   />
+
+  <!-- Create: value once plus connection help (REQ-UI-059, REQ-UI-076). Copying does not close the
+       dialog here, so the connection blocks stay reachable after copying the key. -->
+  <Modal isOpen={tokenModal?.kind === 'created'} title={t.modalTitle} onclose={() => (tokenModal = null)}>
+    {#if tokenModal?.kind === 'created'}
+      <p id="token-created-hint" class="warning-text">{t.modalWarning}</p>
+      <div class="key-row">
+        <input
+          type="text"
+          readonly
+          value={tokenModal.token}
+          aria-label="Text to copy"
+          aria-describedby="token-created-hint"
+        />
+        <button class="primary" onclick={() => navigator.clipboard?.writeText(tokenModal?.token ?? '')}>{t.btnCopy}</button>
+      </div>
+      <TokenConnectHelp token={tokenModal.token} origin={window.location.origin} />
+    {/if}
+  </Modal>
 
   <div class="table-header">
     <h3>{t.activeKeysTitle}</h3>
@@ -260,6 +280,22 @@
 </section>
 
 <style>
+  .warning-text {
+    margin: 0 0 var(--space-4) 0;
+    color: var(--color-warning);
+    font-size: var(--font-size-sm);
+    line-height: 1.5;
+  }
+  .key-row {
+    display: flex;
+    gap: var(--space-2);
+    width: 100%;
+  }
+  .key-row input {
+    flex: 1;
+    min-width: 0;
+  }
+
   h2 {
     font-size: var(--font-size-2xl);
     font-weight: 600;

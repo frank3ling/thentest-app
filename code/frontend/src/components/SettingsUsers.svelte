@@ -6,8 +6,10 @@
     unlockUser,
     deleteUser,
     resetUserPassword,
+    revokeUserSessions,
     type User,
   } from '../lib/admin'
+  import { getCurrentUser, logout } from '../lib/auth.svelte'
   import Panel from './common/Panel.svelte'
   import Button from './common/Button.svelte'
   import ConfirmModal from './common/ConfirmModal.svelte'
@@ -45,6 +47,7 @@
     btnUnlock: 'Unlock',
     btnDelete: 'Delete',
     btnReset: 'Reset PW',
+    btnSignOutEverywhere: 'Sign out everywhere',
     badgeLocked: 'Locked',
     badgeActive: 'Active',
     adminLockTooltip: 'Initial admin cannot be locked',
@@ -121,6 +124,27 @@
   }
 
 
+
+  // REQ-UI-074 (PR-130): ends all sessions of the user; on the own account that includes this one,
+  // so the UI goes straight to the login screen instead of failing on the next request.
+  function requestSignOutEverywhere(user: User) {
+    confirmMessage = `Sign out "${user.email}" on all devices? Every session of this user ends now.`
+    confirmAction = async () => {
+      loadingAction = `${user.id}:sessions`
+      try {
+        await revokeUserSessions(user.id)
+        if (user.id === getCurrentUser()?.id) {
+          await logout()
+          return
+        }
+        showSuccess('User signed out everywhere')
+      } catch (e: any) {
+        error = e.message || 'Failed to sign out user'
+      } finally {
+        loadingAction = null
+      }
+    }
+  }
 
   async function handleReset(user: User) {
     if (loadingAction) return
@@ -267,6 +291,15 @@
                 disabled={!!loadingAction}
               >
                 {t.btnReset}
+              </Button>
+              <Button
+                size="small"
+                variant="secondary"
+                onclick={() => requestSignOutEverywhere(user)}
+                loading={loadingAction === `${user.id}:sessions`}
+                disabled={!!loadingAction}
+              >
+                {t.btnSignOutEverywhere}
               </Button>
             </td>
           </tr>

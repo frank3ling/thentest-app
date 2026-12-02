@@ -2,17 +2,15 @@
   import { version } from '../../package.json'
   import { getCurrentUser, logout } from '../lib/auth.svelte'
   import { navigate } from '../lib/router.svelte'
-  import Modal from './common/Modal.svelte'
 
-  // Build identity shown in the About modal (F-FE-042, licensing.md), taken from
-  // package.json so it cannot drift from the released version (F-FE-073).
+  // Build identity shown in the menu footer (licensing.md "UI About & Support Options", PR-130),
+  // taken from package.json so it cannot drift from the released version (F-FE-073).
   const APP_VERSION = `v${version}`
   // Single repo link (was two separate, both pointing at the wrong repo name —
   // "thentest" instead of "thentest-app", a 404 for real users).
   const REPO_URL = 'https://github.com/frank3ling/thentest-app'
 
   let open = $state(false)
-  let aboutOpen = $state(false)
   let avatarBtn = $state<HTMLButtonElement | null>(null)
 
   const user = $derived(getCurrentUser())
@@ -62,11 +60,6 @@
     }
   })
 
-  function openAbout() {
-    close()
-    aboutOpen = true
-  }
-
   async function handleLogout() {
     close()
     await logout()
@@ -93,7 +86,8 @@
   {#if open}
     <div class="dropdown">
       {#if user}
-        <div class="identity">
+        <!-- Only on the icon rail (<1024px); above it the email sits next to the avatar (PR-130). -->
+        <div class="identity narrow-only">
           <span class="email">{user.email}</span>
         </div>
       {/if}
@@ -108,38 +102,21 @@
             <span>OpenAPI Spec</span>
           </a>
         {/if}
-        <a href={REPO_URL} target="_blank" rel="noreferrer" onclick={close}>
-          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
-          <span>GitHub</span>
-        </a>
-        <button onclick={openAbout}>
-          <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-          <span>About</span>
-        </button>
         <button onclick={handleLogout}>
           <svg class="menu-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Sign out</span>
         </button>
       </div>
+      <footer class="menu-footer">
+        <span>ThenTest {APP_VERSION}</span>
+        <span aria-hidden="true">·</span>
+        <span>FSL-1.1-Apache-2.0</span>
+        <span aria-hidden="true">·</span>
+        <a href={REPO_URL} target="_blank" rel="noreferrer" onclick={close}>GitHub</a>
+      </footer>
     </div>
   {/if}
 </div>
-
-<Modal
-  isOpen={aboutOpen}
-  title="About ThenTest"
-  onclose={() => (aboutOpen = false)}
-  returnFocusTo={avatarBtn}
->
-  <div class="about-body">
-    <p><strong>ThenTest Core</strong> <span class="muted">{APP_VERSION}</span></p>
-    <p class="muted">Invariant-based test management. Built by Frank Dreiling.</p>
-    <p class="muted">Licensed under FSL-1.1-Apache-2.0 (converts to Apache 2.0 two years after each release).</p>
-    <div class="about-links">
-      <a href={REPO_URL} target="_blank" rel="noreferrer">GitHub</a>
-    </div>
-  </div>
-</Modal>
 
 <style>
   .dropdown-wrapper {
@@ -282,25 +259,25 @@
     color: var(--color-text);
   }
 
-  .about-body {
+  .menu-footer {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    font-size: var(--font-size-sm);
-  }
-  .about-body p {
-    margin: 0;
-  }
-  .about-body .muted {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--color-border-subtle);
     color: var(--color-text-muted);
+    font-size: var(--font-size-xs);
   }
-  .about-links {
-    display: flex;
-    gap: var(--space-4);
-    margin-top: var(--space-2);
-  }
-  .about-links a {
+  .menu-footer a {
     color: var(--color-primary-text);
+  }
+
+  /* The identity block only helps on the icon rail, where the email is not visible (PR-130). */
+  @media (min-width: 1024px) {
+    .identity.narrow-only {
+      display: none;
+    }
   }
 
   .menu-icon {

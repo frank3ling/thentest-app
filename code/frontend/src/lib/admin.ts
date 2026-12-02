@@ -86,6 +86,12 @@ export function deleteUser(id: string): Promise<void> {
 }
 
 
+/** Ends all sessions of a user — "log out everywhere" (REQ-UI-074, F-API-098). */
+export function revokeUserSessions(id: string): Promise<void> {
+  return api('/api/v1/admin/users/' + encodeURIComponent(id) + '/sessions', {
+    method: 'DELETE',
+  })
+}
 
 export function resetUserPassword(id: string): Promise<ResetResult> {
   return api<ResetResult>('/api/v1/admin/users/' + encodeURIComponent(id) + '/reset', {

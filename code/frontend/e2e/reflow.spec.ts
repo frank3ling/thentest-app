@@ -104,6 +104,16 @@ test('640px: navigation entries reachable by name', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Create', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'ThenTest', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'User menu', exact: true })).toBeVisible()
+
+  // Settings variant (REQ-UI-047, PR-130): groups keep their names, entries reachable by name.
+  // Same test as above on purpose: login is rate-limited to 20 per 15 minutes (auth.ts).
+  await open(page, '/settings/users')
+  await expect(page.getByRole('list', { name: 'Account' })).toBeAttached()
+  await expect(page.getByRole('list', { name: 'Administration' })).toBeAttached()
+  for (const name of ['Password', 'Users', 'API keys']) {
+    await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
+  }
+  await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveAttribute('aria-current', 'page')
 })
 
 test('1280px: the 200px sidebar stays as before', async ({ page }) => {

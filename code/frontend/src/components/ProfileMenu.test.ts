@@ -1,0 +1,49 @@
+import { render, screen, within } from '@testing-library/svelte'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { version } from '../../package.json'
+
+vi.mock('../lib/auth.svelte', () => ({
+  getCurrentUser: () => ({ id: 'u1', email: 'ada.lovelace@test.local', role: 'admin' }),
+  logout: vi.fn(),
+}))
+vi.mock('../lib/router.svelte', () => ({ navigate: vi.fn() }))
+
+import ProfileMenu from './ProfileMenu.svelte'
+
+// REQ-UI-044 (PR-130): the menu offers exactly Settings and Sign out, plus a footer;
+// licensing.md "UI About & Support Options": version, license and one repo link, no About modal.
+test('REQ-UI-044: profile menu has Settings, Sign out and a footer, no GitHub/About entries', async () => {
+  render(ProfileMenu)
+  await userEvent.click(screen.getByRole('button', { name: 'User menu' }))
+
+  const menu = document.querySelector('.dropdown') as HTMLElement
+  const items = within(menu.querySelector('.menu-items') as HTMLElement)
+  const labels = [...menu.querySelectorAll('.menu-items > a, .menu-items > button')]
+    .map((el) => el.textContent?.trim())
+    .filter((l) => l !== 'OpenAPI Spec') // dev-only entry, no spec promise
+  expect(labels).toEqual(['Settings', 'Sign out'])
+  expect(items.queryByText('About')).toBeNull()
+  expect(items.queryByText('GitHub')).toBeNull()
+
+  const footer = menu.querySelector('footer') as HTMLElement
+  expect(footer).not.toBeNull()
+  expect(footer.textContent).toContain('ThenTest')
+  expect(footer.textContent).toContain(`v${version}`)
+  expect(footer.textContent).toContain('FSL-1.1-Apache-2.0')
+  const repoLinks = within(menu).getAllByRole('link').filter((a) => a.getAttribute('href')?.includes('github.com'))
+  expect(repoLinks).toHaveLength(1)
+  expect(repoLinks[0]).toHaveAttribute('href', 'https://github.com/frank3ling/thentest-app')
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+// REQ-UI-044 (PR-130): the identity block only exists for the icon rail (<1024px); above that the
+// email already sits next to the avatar. Visibility is a media query, so the block is marked for it.
+test('REQ-UI-044: identity block is marked as narrow-only', async () => {
+  render(ProfileMenu)
+  await userEvent.click(screen.getByRole('button', { name: 'User menu' }))
+  const identity = document.querySelector('.dropdown .identity')
+  expect(identity).not.toBeNull()
+  expect(identity).toHaveClass('narrow-only')
+})

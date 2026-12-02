@@ -29,6 +29,18 @@
     { route: 'archived', label: 'Archived', href: '/archived', dot: () => false, icon: 'archived' },
   ];
 
+  const settingsGroups = [
+    { id: 'account', title: 'Account', items: [{ id: 'profile', label: 'Password', icon: 'profile' }] },
+    {
+      id: 'administration',
+      title: 'Administration',
+      items: [
+        { id: 'users', label: 'Users', icon: 'users' },
+        { id: 'tokens', label: 'API keys', icon: 'key' },
+      ],
+    },
+  ];
+
   function handleNavigate(e: MouseEvent, href: string) {
     e.preventDefault();
     navigate(href);
@@ -40,7 +52,7 @@
   <a href="/dashboard" class="brand" onclick={(e) => handleNavigate(e, '/dashboard')}>ThenTest</a>
   <div class="nav-body">
   {#if route === 'settings'}
-    <div class="nav-links" role="tablist" aria-label="Settings pages">
+    <div class="nav-links">
       <a
         href="/dashboard"
         class="nav-action-back"
@@ -50,37 +62,27 @@
         <span class="nav-label">Back to App</span>
       </a>
       <hr class="nav-divider" />
-      
-      <a
-        href="/settings/profile"
-        class:active={param === 'profile' || !param}
-        role="tab"
-        aria-selected={param === 'profile' || !param ? 'true' : 'false'}
-        onclick={(e) => handleNavigate(e, '/settings/profile')}
-      >
-        <NavIcon name="profile" />
-        <span class="nav-label">Profile</span>
-      </a>
-      <a
-        href="/settings/users"
-        class:active={param === 'users'}
-        role="tab"
-        aria-selected={param === 'users' ? 'true' : 'false'}
-        onclick={(e) => handleNavigate(e, '/settings/users')}
-      >
-        <NavIcon name="users" />
-        <span class="nav-label">Users</span>
-      </a>
-      <a
-        href="/settings/tokens"
-        class:active={param === 'tokens'}
-        role="tab"
-        aria-selected={param === 'tokens' ? 'true' : 'false'}
-        onclick={(e) => handleNavigate(e, '/settings/tokens')}
-      >
-        <NavIcon name="key" />
-        <span class="nav-label">API keys</span>
-      </a>
+
+      <!-- Two labelled groups of page links (REQ-UI-047, PR-130); links, not tabs. -->
+      {#each settingsGroups as group}
+        <h2 class="nav-group-title" id="settings-group-{group.id}">{group.title}</h2>
+        <ul class="nav-group" aria-labelledby="settings-group-{group.id}">
+          {#each group.items as item}
+            {@const isActive = (param || 'profile') === item.id}
+            <li>
+              <a
+                href="/settings/{item.id}"
+                class:active={isActive}
+                aria-current={isActive ? 'page' : undefined}
+                onclick={(e) => handleNavigate(e, `/settings/${item.id}`)}
+              >
+                <NavIcon name={item.icon} />
+                <span class="nav-label">{item.label}</span>
+              </a>
+            </li>
+          {/each}
+        </ul>
+      {/each}
     </div>
   {:else if route === 'playground'}
     <div class="nav-links" role="tablist" aria-label="Playground sections">
@@ -248,6 +250,24 @@
     font-weight: 600;
   }
 
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0 0 var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+  .nav-group-title {
+    margin: var(--space-2) 0 var(--space-1);
+    padding: 0 var(--space-3);
+    color: var(--color-text-disabled);
+    font-size: var(--font-size-xs);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
   .nav-divider {
     border: none;
     border-top: 1px solid var(--color-border);
@@ -335,7 +355,8 @@
       margin: var(--space-3) var(--space-1);
     }
 
-    .nav-label {
+    .nav-label,
+    .nav-group-title {
       position: absolute;
       width: 1px;
       height: 1px;
