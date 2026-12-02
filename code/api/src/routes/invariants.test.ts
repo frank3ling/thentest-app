@@ -85,6 +85,94 @@ describe("Invariant Verification Tests", () => {
     await setupAdmin();
   });
 
+  // Scenarios of invariant-management.md § Create Invariant over REST.
+  describe("Create (INV-MGMT-001, INV-MGMT-002, INV-MGMT-007)", () => {
+    const validBody = {
+      title: "API responds < 200ms",
+      statement: "Every API call answers within 200 ms",
+      severity: "high",
+      assertion: "p95 latency < 200 ms",
+      failureIndicator: "p95 latency >= 200 ms",
+      referenceUrl: "https://jira.example.com/browse/REQ-42",
+    };
+    const post = (body: Record<string, unknown>) =>
+      app.request("/api/v1/invariants", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify(body),
+      });
+    const issuePaths = async (res: Response) =>
+      ((await res.json()) as { details: { path: (string | number)[] }[] }).details.map((d) =>
+        d.path.join("."),
+      );
+
+    it("creates with all required fields: 201, server UUID, pending, creator from the session (INV-MGMT-001)", async () => {
+      const res = await post(validBody);
+      expect(res.status).toBe(201);
+      const data = (await res.json()) as Record<string, unknown>;
+      expect(data.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+      expect(data.status).toBe("pending");
+      expect(data.createdBy).toEqual(expect.any(String));
+      expect(data.createdBy).not.toBe("");
+      expect(data.referenceUrl).toBe(validBody.referenceUrl);
+    });
+
+    it.each(["title", "statement", "severity", "assertion", "failureIndicator"])(
+      "rejects a missing %s with 400 and names the field (INV-MGMT-001)",
+      async (field) => {
+        const body = Object.fromEntries(Object.entries(validBody).filter(([key]) => key !== field));
+        const res = await post(body);
+        expect(res.status).toBe(400);
+        expect(await issuePaths(res)).toContain(field);
+      },
+    );
+
+    it("ignores a client-provided id and uses a server UUID (INV-MGMT-001)", async () => {
+      const res = await post({ ...validBody, id: "client-chosen-id" });
+      expect(res.status).toBe(201);
+      const data = (await res.json()) as { id: string };
+      expect(data.id).not.toBe("client-chosen-id");
+      const getRes = await app.request("/api/v1/invariants/client-chosen-id", {
+        headers: authHeaders(),
+      });
+      expect(getRes.status).toBe(404);
+    });
+
+    it("ignores a client-provided status: a new invariant is pending (INV-MGMT-002)", async () => {
+      const res = await post({ ...validBody, status: "active" });
+      expect(res.status).toBe(201);
+      expect(((await res.json()) as { status: string }).status).toBe("pending");
+    });
+
+    it("rejects a missing referenceUrl with 400 and names the field (INV-MGMT-007)", async () => {
+      const { referenceUrl: _omit, ...body } = validBody;
+      void _omit;
+      const res = await post(body);
+      expect(res.status).toBe(400);
+      expect(await issuePaths(res)).toContain("referenceUrl");
+    });
+
+    it('rejects referenceUrl "not-a-url" with 400 at create and at update (INV-MGMT-007)', async () => {
+      const res = await post({ ...validBody, referenceUrl: "not-a-url" });
+      expect(res.status).toBe(400);
+      expect(await issuePaths(res)).toContain("referenceUrl");
+
+      const inv = await createInvariant();
+      const patch = await app.request(`/api/v1/invariants/${inv.id}`, {
+        method: "PATCH",
+        headers: authHeaders(),
+        body: JSON.stringify({ referenceUrl: "not-a-url" }),
+      });
+      expect(patch.status).toBe(400);
+      expect(await issuePaths(patch)).toContain("referenceUrl");
+    });
+
+    it("accepts an unreachable but well-formed referenceUrl (INV-MGMT-007: no reachability check)", async () => {
+      const res = await post({ ...validBody, referenceUrl: "https://does-not-exist.invalid/req" });
+      expect(res.status).toBe(201);
+    });
+  });
+
   describe("INV: State Machine", () => {
     it("new invariants start in status 'pending'", async () => {
       const inv = await createInvariant();
@@ -125,7 +213,7 @@ describe("Invariant Verification Tests", () => {
     });
   });
 
-  describe("INV: Immutable Fields", () => {
+  describe("INV: Immutable Fields (INV-MGMT-004)", () => {
     it("cannot change id, createdAt, createdBy via PATCH", async () => {
       const inv = await createInvariant();
 
@@ -136,6 +224,7 @@ describe("Invariant Verification Tests", () => {
           id: "INV-MGMT-999",
           createdAt: "2000-01-01T00:00:00.000Z",
           createdBy: "hacker",
+          source: "ai",
         }),
       });
 
@@ -148,28 +237,36 @@ describe("Invariant Verification Tests", () => {
       const data = (await getRes.json()) as {
         id: string;
         createdBy: string;
+        createdAt: string;
+        source: string;
       };
       expect(data.id).toBe(inv.id); // not changed
       expect(data.createdBy).not.toBe("hacker");
+      expect(data.createdAt).toBe((inv as unknown as { createdAt: string }).createdAt);
+      expect(data.source).toBe((inv as unknown as { source: string }).source);
+      expect(data.source).not.toBe("ai");
     });
 
     it("cannot update status via field PATCH (only via /status endpoint)", async () => {
       const inv = await createInvariant();
 
-      await app.request(`/api/v1/invariants/${inv.id}`, {
+      // status in the body is rejected (400) and nothing else is applied either.
+      const res = await app.request(`/api/v1/invariants/${inv.id}`, {
         method: "PATCH",
         headers: authHeaders(),
-        body: JSON.stringify({ status: "active" }),
+        body: JSON.stringify({ title: "Renamed by PATCH", status: "active" }),
       });
+      expect(res.status).toBe(400);
 
       const getRes = await app.request(`/api/v1/invariants/${inv.id}`, {
         headers: authHeaders(),
       });
-      const data = (await getRes.json()) as { status: string };
+      const data = (await getRes.json()) as { status: string; title: string };
+      expect(data.title).toBe("Test Invariant");
       expect(data.status).toBe("pending"); // unchanged
     });
 
-    it("cannot update archived invariants", async () => {
+    it("cannot update archived invariants (INV-MGMT-004)", async () => {
       const inv = await createInvariant();
       await transitionTo(inv.id, "archived");
 
