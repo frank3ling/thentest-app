@@ -17,17 +17,22 @@ test("OpenAPI spec is in sync with committed openapi.json", () => {
 });
 
 // PR-128: a client that only reads the schema learns the data rule and the exploratory passed.
-test("request body summary of POST /api/v1/protocol names the data rule and exploratory passed", () => {
+test("summary/notes descriptions (request and response) name the data rule and exploratory passed", () => {
   const doc = JSON.parse(JSON.stringify(getOpenApiDocument()));
-  const props =
+  const request =
     doc.paths["/api/v1/protocol"].post.requestBody.content["application/json"].schema.properties;
-  for (const field of ["summary", "notes"]) {
-    const description: string = props[field].description ?? "";
-    expect(description).toMatch(/credentials/i);
-    expect(description).toMatch(/personal data/i);
-    expect(description).toMatch(/exploratory/i);
+  const descriptions: string[] = [
+    request.summary.description ?? "",
+    request.notes.description ?? "",
+    doc.components.schemas.ProtocolEntry.properties.summary.description ?? "",
+  ];
+  for (const description of descriptions) {
+    expect(description).toMatch(/exploratory[^.]*MUST[^.]*paths/i);
+    for (const term of [/passwords/i, /tokens/i, /cookies/i, /session IDs/i, /API keys/i]) {
+      expect(description).toMatch(term);
+    }
+    expect(description).toMatch(/personal data of real users or customers/i);
+    expect(description).toMatch(/keep the field name/i);
+    expect(description).toMatch(/not enforced by the server/i);
   }
-  const response: string = doc.components.schemas.ProtocolEntry.properties.summary.description;
-  expect(response).toMatch(/credentials/i);
-  expect(response).toMatch(/exploratory/i);
 });

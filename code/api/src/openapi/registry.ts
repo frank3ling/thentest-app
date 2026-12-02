@@ -88,7 +88,8 @@ export function makePaginatedSchema<T extends z.ZodTypeAny>(itemSchema: T) {
 const SUMMARY_RULES =
   "For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template). " +
   "A passed result from an exploratory session MUST name the paths that were covered. " +
-  "Never include credentials (passwords, tokens, cookies, API keys) or personal data of real users: entries cannot be deleted. Replace such values with [REDACTED].";
+  "Never include credentials of any account (passwords, tokens, cookies, session IDs, API keys) or personal data of real users or customers: entries cannot be deleted. Replace such values with [REDACTED] and keep the field name. " +
+  "These rules are not enforced by the server.";
 export const SUMMARY_DESCRIPTION = `Markdown summary of verification. ${SUMMARY_RULES}`;
 export const NOTES_DESCRIPTION = `Observation (legacy, maps to summary). ${SUMMARY_RULES}`;
 
