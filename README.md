@@ -93,7 +93,7 @@ Agents are instructed to use the same key.
 ```bash
 docker run -d \
   --name thentest-app \
-  -p 3000:3000 \
+  -p 127.0.0.1:3000:3000 \
   -v thentest-data:/app/data \
   -e JWT_SECRET="$(openssl rand -hex 32)" \
   -e ADMIN_EMAIL=admin@example.com \
@@ -158,11 +158,18 @@ All settings are environment variables of the container.
 
 ### HTTPS
 
-ThenTest itself speaks plain HTTP. Outside `localhost`, put it behind a reverse proxy that
-terminates TLS (Caddy, nginx, Traefik) and set `TRUST_PROXY=true`. The image runs with
-`NODE_ENV=production`, so the session cookie carries the **`Secure`** flag: browsers send it only
-over HTTPS or to `localhost`, and logging in over plain HTTP from another host does not work.
-API keys travel as Bearer tokens, so the same applies to MCP clients and the CLI.
+ThenTest itself speaks plain HTTP, and the examples above publish port 3000 on **`127.0.0.1`
+only**. To reach it from other machines, put a reverse proxy that terminates TLS in front (Caddy,
+nginx, Traefik) and set `TRUST_PROXY=true`:
+
+- **Proxy on the same host:** keep `127.0.0.1:3000:3000` and point the proxy at `localhost:3000`.
+- **Proxy in its own container:** put both containers in one Docker network, point the proxy at
+  `thentest-app:3000` and drop the `ports` mapping.
+
+The session cookie carries the **`Secure`** flag unless `NODE_ENV` is `development` or `test` (the
+image sets `production`): browsers send it only over HTTPS or to `localhost`, so logging in over
+plain HTTP from another host does not work. API keys travel as Bearer tokens; the CLI warns when it
+sends one over plain HTTP to a remote host.
 
 ### Backup
 
@@ -184,7 +191,7 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
 
   ```bash
   docker rm -f thentest-app
-  docker run -d --name thentest-app -p 3000:3000 -v thentest-data:/app/data \
+  docker run -d --name thentest-app -p 127.0.0.1:3000:3000 -v thentest-data:/app/data \
     -e JWT_SECRET="<same secret as before>" -e ADMIN_EMAIL=<admin email> -e ADMIN_RESET=true \
     ghcr.io/frank3ling/thentest-app:v0.1.0
   ```

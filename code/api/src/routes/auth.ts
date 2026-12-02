@@ -4,6 +4,7 @@ import { setCookie, deleteCookie } from "hono/cookie";
 import { authMiddleware, getClientIp } from "../middleware/auth.middleware.js";
 import { rateLimit } from "../middleware/rate-limit.middleware.js";
 import { authService } from "../services/auth.service.js";
+import { isDevelopmentOrTest } from "../services/jwt.service.js";
 import { handleRouteError, isKnownError } from "./error-handler.js";
 import { registry, ErrorResponse, cookieAuth } from "../openapi/registry.js";
 
@@ -41,7 +42,7 @@ app.post("/login", rateLimit({ windowMs: 15 * 60 * 1000, max: 20 }), async (c) =
 
     setCookie(c, "session", token, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: !isDevelopmentOrTest(), // INV-COMPL-007, PR-134
       sameSite: "Strict",
       maxAge: 7 * 24 * 60 * 60,
       path: "/",

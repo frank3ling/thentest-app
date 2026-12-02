@@ -5,6 +5,14 @@ import path from "node:path";
 let jwtSecret: Uint8Array | undefined;
 
 /**
+ * Relaxed defaults (no Secure cookie, self-generated JWT key) only when NODE_ENV says so
+ * explicitly. A missing NODE_ENV counts as operation (PR-134, INV-COMPL-007, INV-COMPL-011).
+ */
+export function isDevelopmentOrTest(): boolean {
+  return process.env.NODE_ENV === "development" || process.env.NODE_ENV === "test";
+}
+
+/**
  * Resolves the JWT signing secret. If JWT_SECRET is set, uses that.
  * Otherwise, generates a random secret and persists it to data/jwt.key
  * so it survives restarts (but not container rebuilds without a volume).
@@ -12,20 +20,22 @@ let jwtSecret: Uint8Array | undefined;
 export function getJwtSecret(): Uint8Array {
   if (!jwtSecret) {
     const envSecret = process.env.JWT_SECRET;
-    const isProduction = process.env.NODE_ENV === "production";
+    const strict = !isDevelopmentOrTest();
     if (envSecret) {
-      // Reject a weak secret in production rather than signing sessions with it
-      // (F-API-105). 32 chars ≈ the 256-bit strength HS256 assumes.
-      if (isProduction && envSecret.length < 32) {
-        throw new Error("JWT_SECRET is too short: production requires at least 32 characters.");
+      // Reject a weak secret rather than signing sessions with it (F-API-105).
+      // 32 chars ≈ the 256-bit strength HS256 assumes.
+      if (strict && envSecret.length < 32) {
+        throw new Error(
+          "JWT_SECRET is too short: at least 32 characters are required unless NODE_ENV is development or test.",
+        );
       }
       jwtSecret = new TextEncoder().encode(envSecret);
-    } else if (isProduction) {
-      // Never silently self-generate a signing key in production — an operator
-      // who did not set JWT_SECRET must fail loudly, not run on an ephemeral key.
+    } else if (strict) {
+      // Never silently self-generate a signing key outside development/test — an operator
+      // who did not set JWT_SECRET must fail loudly, not run on an ephemeral key (INV-COMPL-011).
       throw new Error(
-        "JWT_SECRET environment variable is required in production. Set it to a " +
-          "random value of at least 32 characters.",
+        "JWT_SECRET environment variable is required unless NODE_ENV is development or test. " +
+          "Set it to a random value of at least 32 characters.",
       );
     } else {
       const dbPath = process.env.DATABASE_PATH || "./data/invariants.db";
@@ -44,7 +54,7 @@ export function getJwtSecret(): Uint8Array {
           console.warn(
             `[auth] WARNING: JWT_SECRET environment variable not set. Generated a random secret and saved it to ${keyPath}. ` +
               `If running in a stateless container (e.g. Cloud Run, Kubernetes) without persistent volume storage, ` +
-              `restarts will invalid all active user sessions. Set JWT_SECRET in production to prevent this.`,
+              `restarts will invalidate all active user sessions. Set JWT_SECRET to prevent this.`,
           );
           jwtSecret = new TextEncoder().encode(generated);
         }

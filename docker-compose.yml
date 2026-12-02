@@ -4,8 +4,13 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: thentest-app
+    # Reachable from this machine only. For other machines, put a reverse proxy with HTTPS in
+    # front (the session cookie is Secure): a proxy on this host keeps 127.0.0.1; a proxy in its
+    # own container joins a shared Docker network and talks to thentest-app:3000 (then this
+    # ports block can go). "3000:3000" exposes plain HTTP on every interface — logins from
+    # other machines still fail without HTTPS.
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - thentest-data:/app/data
     restart: unless-stopped

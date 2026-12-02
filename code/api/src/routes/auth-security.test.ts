@@ -286,32 +286,33 @@ describe("OWASP Auth Security Tests", () => {
   });
 
   describe("Session Management", () => {
-    // auth.md § Login (F-DOC-015): outside production no Secure, so plain-HTTP local use works.
-    it("session cookie has HttpOnly and SameSite, and no Secure outside production", async () => {
-      expect(process.env.NODE_ENV).not.toBe("production");
-      const res = await login(TEST_EMAIL, TEST_PASSWORD);
-      const setCookieHeader = res.headers.get("set-cookie") ?? "";
-
-      expect(setCookieHeader).toContain("HttpOnly");
-      expect(setCookieHeader).toMatch(/SameSite=Strict/i);
-      expect(setCookieHeader).not.toMatch(/;\s*Secure/i);
-    });
-
-    // INV-COMPL-007 (F-API-180): in production the session cookie is Secure as well.
-    it("session cookie is Secure when NODE_ENV=production (INV-COMPL-007)", async () => {
-      const previous = process.env.NODE_ENV;
-      process.env.NODE_ENV = "production";
-      try {
-        const res = await login(TEST_EMAIL, TEST_PASSWORD);
-        expect(res.status).toBe(200);
-        const setCookieHeader = res.headers.get("set-cookie") ?? "";
-        expect(setCookieHeader).toMatch(/;\s*Secure/i);
-        expect(setCookieHeader).toContain("HttpOnly");
-        expect(setCookieHeader).toMatch(/SameSite=Strict/i);
-      } finally {
-        process.env.NODE_ENV = previous;
-      }
-    });
+    // INV-COMPL-007 (PR-134): Secure unless NODE_ENV is explicitly development or test — a
+    // missing NODE_ENV counts as operation (F-API-184).
+    it.each([
+      [undefined, true],
+      ["production", true],
+      ["staging", true],
+      ["development", false],
+      ["test", false],
+    ] as const)(
+      "NODE_ENV=%s: session cookie Secure=%s, always HttpOnly and SameSite=Strict (INV-COMPL-007)",
+      async (env, secure) => {
+        const previous = process.env.NODE_ENV;
+        if (env === undefined) delete process.env.NODE_ENV;
+        else process.env.NODE_ENV = env;
+        try {
+          const res = await login(TEST_EMAIL, TEST_PASSWORD);
+          expect(res.status).toBe(200);
+          const setCookieHeader = res.headers.get("set-cookie") ?? "";
+          expect(setCookieHeader).toContain("HttpOnly");
+          expect(setCookieHeader).toMatch(/SameSite=Strict/i);
+          if (secure) expect(setCookieHeader).toMatch(/;\s*Secure/i);
+          else expect(setCookieHeader).not.toMatch(/;\s*Secure/i);
+        } finally {
+          process.env.NODE_ENV = previous;
+        }
+      },
+    );
 
     it("logout clears the session cookie in the browser (REQ-AUTH-021)", async () => {
       const loginRes = await login(TEST_EMAIL, TEST_PASSWORD);

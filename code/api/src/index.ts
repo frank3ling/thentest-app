@@ -148,7 +148,8 @@ async function start(): Promise<void> {
     process.exit(1);
   }
 
-  // Fail-fast on a missing/too-short JWT_SECRET in production (F-API-105, F-API-152):
+  // Fail-fast on a missing/too-short JWT_SECRET unless NODE_ENV is development or test
+  // (F-API-105, F-API-152, INV-COMPL-011):
   // getJwtSecret() is otherwise first called on login, so the server would start and
   // report healthy while every login and invite redemption fails with a 500.
   try {
