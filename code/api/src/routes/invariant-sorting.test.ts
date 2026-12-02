@@ -78,19 +78,28 @@ async function transitionTo(id: string, status: string) {
   return res;
 }
 
+type ListItem = {
+  id: string;
+  severity: string;
+  createdAt: string;
+  updatedAt: string;
+  lastTestedAt: string | null;
+};
+
+// Reads every page: all test files share one database, so the fixtures of this file (some
+// dated back to 2026-01) can land beyond the first page of 50 (flaky since PR-136).
 async function fetchList(status: string) {
-  const res = await app.request(`/api/v1/invariants?status=${status}`, {
-    headers: authHeaders(),
-  });
-  expect(res.status).toBe(200);
-  const body = (await res.json()) as Record<string, unknown>;
-  return body.data as Array<{
-    id: string;
-    severity: string;
-    createdAt: string;
-    updatedAt: string;
-    lastTestedAt: string | null;
-  }>;
+  const all: ListItem[] = [];
+  for (let offset = 0; ; offset += 200) {
+    const res = await app.request(
+      `/api/v1/invariants?status=${status}&limit=200&offset=${offset}`,
+      { headers: authHeaders() },
+    );
+    expect(res.status).toBe(200);
+    const page = ((await res.json()) as { data: ListItem[] }).data;
+    all.push(...page);
+    if (page.length < 200) return all;
+  }
 }
 
 describe("Invariant List Sorting (REQ-UI-067)", () => {

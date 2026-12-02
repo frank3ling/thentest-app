@@ -132,7 +132,7 @@ describe("bootstrap ADMIN_RESET guards (auth.md § Admin Reset)", () => {
     expect(out.join("\n")).not.toContain("ADMIN RESET");
   });
 
-  it("skips the reset while a reset invite is pending and asks to remove ADMIN_RESET", async () => {
+  it("INV-AUTH-024: skips the reset while a reset invite is pending and asks to remove ADMIN_RESET", async () => {
     const email = `pending-${randomBytes(4).toString("hex")}@test.local`;
     const userId = await insertAdmin(email);
     const now = new Date();
@@ -146,9 +146,14 @@ describe("bootstrap ADMIN_RESET guards (auth.md § Admin Reset)", () => {
     });
     process.env.ADMIN_EMAIL = email;
     process.env.ADMIN_RESET = "true";
+    const usersBefore = await db.select({ id: users.id, status: users.status }).from(users);
 
     const out = await quietBootstrap();
 
+    // INV-AUTH-024: no account is deleted or changed, no further invite is created.
+    expect(await db.select({ id: users.id, status: users.status }).from(users)).toEqual(
+      usersBefore,
+    );
     expect(await db.select().from(users).where(eq(users.id, userId))).toHaveLength(1);
     expect(await db.select().from(invites).where(eq(invites.email, email))).toHaveLength(1);
     expect(out.join("\n")).toMatch(/remove ADMIN_RESET/);

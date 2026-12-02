@@ -773,4 +773,67 @@ describe("Invariant Verification Tests", () => {
       expect(res.status).toBe(400);
     });
   });
+
+  // PR-136 (F-API-188, F-API-190): server-set fields on create, required fields on update.
+  describe("Server-set fields on create (INV-MGMT-008, INV-PROT-008)", () => {
+    const FORGED = { createdBy: "forged-user", createdAt: "2000-01-01T00:00:00.000Z" };
+
+    it("INV-MGMT-008: createdAt, createdBy and source in the body do not change the stored values", async () => {
+      const before = Date.now();
+      const { id } = await createInvariant({ ...FORGED, source: "ai" });
+      const res = await app.request(`/api/v1/invariants/${id}`, { headers: authHeaders() });
+      const inv = (await res.json()) as { createdBy: string; createdAt: string; source: string };
+      expect(inv.createdBy).not.toBe(FORGED.createdBy);
+      expect(Date.parse(inv.createdAt)).toBeGreaterThanOrEqual(before - 1000);
+      expect(inv.source).toBe("human");
+    });
+
+    it("INV-PROT-008: createdAt, createdBy, testedAt and source in the body do not change the stored values", async () => {
+      const { id: invariantId } = await createInvariant();
+      const before = Date.now();
+      const res = await app.request("/api/v1/protocol", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({
+          invariantId,
+          result: "passed",
+          ...FORGED,
+          testedAt: "2000-01-01T00:00:00.000Z",
+          source: "ai",
+        }),
+      });
+      expect(res.status).toBe(201);
+      const entry = (await res.json()) as {
+        createdBy: string;
+        createdAt: string;
+        testedAt: string;
+        source: string;
+      };
+      expect(entry.createdBy).not.toBe(FORGED.createdBy);
+      expect(Date.parse(entry.createdAt)).toBeGreaterThanOrEqual(before - 1000);
+      expect(Date.parse(entry.testedAt)).toBeGreaterThanOrEqual(before - 1000);
+      expect(entry.source).toBe("human");
+    });
+  });
+
+  describe("Required fields on update (INV-MGMT-009)", () => {
+    for (const field of ["title", "statement", "assertion", "failureIndicator", "referenceUrl"]) {
+      it(`INV-MGMT-009: PATCH with an empty ${field} is 400 and leaves the invariant unchanged`, async () => {
+        const { id } = await createInvariant();
+        const before = await (
+          await app.request(`/api/v1/invariants/${id}`, { headers: authHeaders() })
+        ).json();
+        const res = await app.request(`/api/v1/invariants/${id}`, {
+          method: "PATCH",
+          headers: authHeaders(),
+          body: JSON.stringify({ [field]: "" }),
+        });
+        expect(res.status).toBe(400);
+        const after = await (
+          await app.request(`/api/v1/invariants/${id}`, { headers: authHeaders() })
+        ).json();
+        expect(after).toEqual(before);
+      });
+    }
+  });
 });

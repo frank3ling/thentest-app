@@ -5,7 +5,7 @@ import { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { eq } from "drizzle-orm";
 import { createMcpServer } from "./server.js";
 import { db } from "../persistence/db.js";
-import { users, invariants } from "../persistence/tables.js";
+import { users, invariants, protocolEntries } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes } from "crypto";
 
@@ -169,4 +169,65 @@ describe("MCP AI-edit guardrails (F-API-135)", () => {
     expect(fresh[0].source).toBe("human");
     expect(fresh[0].updatedBy).toBe("token:tok-mcp-003");
   });
+
+  // PR-136 (F-API-188, F-API-190): the same promises over MCP.
+  it("INV-MGMT-008: create_invariant ignores createdAt, createdBy and source in the arguments", async () => {
+    const before = Date.now();
+    const res: any = await client.callTool({
+      name: "create_invariant",
+      arguments: {
+        title: "Forged authorship",
+        statement: "The system must hold.",
+        severity: "high",
+        assertion: "ok",
+        failureIndicator: "not ok",
+        referenceUrl: "https://example.com/req",
+        createdBy: "forged-user",
+        createdAt: "2000-01-01T00:00:00.000Z",
+        source: "human",
+      },
+    });
+    const { id } = JSON.parse(res.content[0].text);
+    const [row] = await db.select().from(invariants).where(eq(invariants.id, id));
+    expect(row.createdBy).not.toBe("forged-user");
+    expect(Date.parse(row.createdAt)).toBeGreaterThanOrEqual(before - 1000);
+    expect(row.source).toBe("ai");
+  });
+
+  it("INV-PROT-008: create_protocol_entry ignores createdAt, createdBy, testedAt and source", async () => {
+    const inv = await createInvariant(client, "Protocol authorship");
+    const before = Date.now();
+    const res: any = await client.callTool({
+      name: "create_protocol_entry",
+      arguments: {
+        invariantId: inv.id,
+        result: "passed",
+        createdBy: "forged-user",
+        createdAt: "2000-01-01T00:00:00.000Z",
+        testedAt: "2000-01-01T00:00:00.000Z",
+        source: "human",
+      },
+    });
+    expect(res.isError).toBeFalsy();
+    const { id } = JSON.parse(res.content[0].text);
+    const [row] = await db.select().from(protocolEntries).where(eq(protocolEntries.id, id));
+    expect(row.createdBy).not.toBe("forged-user");
+    expect(Date.parse(row.createdAt)).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(row.testedAt)).toBeGreaterThanOrEqual(before - 1000);
+    expect(row.source).toBe("ai");
+  });
+
+  for (const field of ["title", "statement", "assertion", "failureIndicator", "referenceUrl"]) {
+    it(`INV-MGMT-009: update_invariant with an empty ${field} fails and changes nothing`, async () => {
+      const inv = await createInvariant(client, `Blank ${field}`);
+      const [before] = await db.select().from(invariants).where(eq(invariants.id, inv.id));
+      const res: any = await client.callTool({
+        name: "update_invariant",
+        arguments: { id: inv.id, [field]: "" },
+      });
+      expect(res.isError).toBe(true);
+      const [after] = await db.select().from(invariants).where(eq(invariants.id, inv.id));
+      expect(after).toEqual(before);
+    });
+  }
 });

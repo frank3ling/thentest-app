@@ -274,3 +274,120 @@ describe("F-API-158: role of invited users (ROLES_ENABLED, INV-AUTH-020)", () =>
     expect(await redeemNewInvite()).toBe("user");
   });
 });
+
+// PR-136: the remaining promises of the 2026-12-02 review (F-API-187, -189, -192).
+async function adminSession() {
+  const admin = await createUser();
+  const res = await login(admin.email, PASSWORD);
+  const cookie = (res.headers.get("set-cookie") ?? "").match(/session=([^;]+)/)?.[1] ?? "";
+  return { Cookie: `session=${cookie}`, "Content-Type": "application/json" };
+}
+
+describe("PR-136: revoking a rotated system token (INV-AUTH-022)", () => {
+  it("INV-AUTH-022: after revoke, neither the current nor the grace-period secret authenticates", async () => {
+    const headers = await adminSession();
+    const created = await app.request("/api/v1/admin/tokens", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ name: "revoke-during-grace" }),
+    });
+    const { id, token: oldToken } = (await created.json()) as { id: string; token: string };
+    const rotated = await app.request(`/api/v1/admin/tokens/${id}/rotate`, {
+      method: "POST",
+      headers,
+    });
+    const { token: newToken } = (await rotated.json()) as { token: string };
+    const use = (t: string) =>
+      app.request("/api/v1/invariants", { headers: { Authorization: `Bearer ${t}` } });
+    // Control: both secrets work during the grace period (INV-AUTH-014).
+    expect((await use(oldToken)).status).toBe(200);
+    expect((await use(newToken)).status).toBe(200);
+
+    const revoked = await app.request(`/api/v1/admin/tokens/${id}`, { method: "DELETE", headers });
+    expect(revoked.status).toBe(200);
+    expect((await use(oldToken)).status).toBe(401);
+    expect((await use(newToken)).status).toBe(401);
+  });
+});
+
+describe("PR-136: a regular invite keeps its email (INV-AUTH-023)", () => {
+  it("INV-AUTH-023: an email in the request does not change the address of a regular invite", async () => {
+    const token = randomBytes(24).toString("hex");
+    const invited = `invited-${token.slice(0, 8)}@test.local`;
+    const other = `other-${token.slice(0, 8)}@test.local`;
+    await db.insert(invites).values({
+      id: randomUUID(),
+      email: invited,
+      tokenHash: sha256(token),
+      createdBy: adminId,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    const res = await app.request(`/api/v1/auth/invite/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "InvitedPassword123!", email: other }),
+    });
+    expect(res.status).toBe(201);
+    expect(((await res.json()) as { email: string }).email).toBe(invited);
+    expect(await db.select().from(users).where(eq(users.email, other))).toHaveLength(0);
+    expect(await db.select().from(users).where(eq(users.email, invited))).toHaveLength(1);
+  });
+});
+
+describe("PR-136: minimum password length (INV-AUTH-025)", () => {
+  const SHORT = "123456789"; // 9 characters
+
+  it("INV-AUTH-025: redeeming an invite with 9 characters is 400 and creates no user", async () => {
+    const token = randomBytes(24).toString("hex");
+    const email = `short-${token.slice(0, 8)}@test.local`;
+    await db.insert(invites).values({
+      id: randomUUID(),
+      email,
+      tokenHash: sha256(token),
+      createdBy: adminId,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    const res = await app.request(`/api/v1/auth/invite/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: SHORT }),
+    });
+    expect(res.status).toBe(400);
+    expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(0);
+  });
+
+  it("INV-AUTH-025: changing the password to 9 characters is 400 and keeps the password", async () => {
+    const { id, email } = await createUser();
+    const res0 = await login(email, PASSWORD);
+    const cookie = (res0.headers.get("set-cookie") ?? "").match(/session=([^;]+)/)?.[1] ?? "";
+    const res = await app.request("/api/v1/auth/password", {
+      method: "PATCH",
+      headers: { Cookie: `session=${cookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword: PASSWORD, newPassword: SHORT }),
+    });
+    expect(res.status).toBe(400);
+    expect((await fetchUser(id)).passwordHash).toBe(passwordHash);
+  });
+
+  it("INV-AUTH-025: redeeming a reset link with 9 characters is 400 and keeps the password", async () => {
+    const { id } = await createUser();
+    const token = randomBytes(24).toString("hex");
+    await db.insert(passwordResets).values({
+      id: randomUUID(),
+      userId: id,
+      tokenHash: sha256(token),
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      usedAt: null,
+      createdAt: new Date().toISOString(),
+    });
+    const res = await app.request(`/api/v1/auth/reset/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: SHORT }),
+    });
+    expect(res.status).toBe(400);
+    expect((await fetchUser(id)).passwordHash).toBe(passwordHash);
+  });
+});
