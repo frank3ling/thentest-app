@@ -157,9 +157,11 @@ describe("F-API-158: invite lookup GET /auth/invite/:token (INV-AUTH-002)", () =
   });
 });
 
-describe("F-API-158: reset redemption POST /auth/reset/:token", () => {
+describe("F-API-158: reset redemption POST /auth/reset/:token (INV-AUTH-021)", () => {
+  let lastUserId = "";
   async function insertReset(fields: { usedAt?: string; expiresAt?: string } = {}) {
     const { id: userId } = await createUser();
+    lastUserId = userId;
     const token = randomBytes(24).toString("hex");
     await db.insert(passwordResets).values({
       id: randomUUID(),
@@ -188,21 +190,55 @@ describe("F-API-158: reset redemption POST /auth/reset/:token", () => {
     });
   });
 
-  it("rejects a used token", async () => {
+  it("INV-AUTH-021: rejects a used token and leaves the password unchanged", async () => {
     const token = await insertReset({ usedAt: new Date().toISOString() });
     expect(await redeem(token)).toEqual({
       status: 410,
       body: { error: "Reset token already used" },
     });
+    expect((await fetchUser(lastUserId)).passwordHash).toBe(passwordHash);
   });
 
-  it("rejects an expired token", async () => {
+  it("INV-AUTH-021: rejects an expired token and leaves the password unchanged", async () => {
     const token = await insertReset({ expiresAt: new Date(Date.now() - 60_000).toISOString() });
     expect(await redeem(token)).toEqual({ status: 410, body: { error: "Reset token expired" } });
+    expect((await fetchUser(lastUserId)).passwordHash).toBe(passwordHash);
+  });
+
+  it("INV-AUTH-021: a redeemed link cannot change the password a second time", async () => {
+    const token = await insertReset();
+    expect((await redeem(token)).status).toBe(200);
+    const changed = (await fetchUser(lastUserId)).passwordHash;
+    expect(changed).not.toBe(passwordHash);
+    expect(await redeem(token)).toEqual({
+      status: 410,
+      body: { error: "Reset token already used" },
+    });
+    expect((await fetchUser(lastUserId)).passwordHash).toBe(changed);
+  });
+
+  it("INV-AUTH-021: a reset link created by an admin expires 15 minutes after creation", async () => {
+    const admin = await createUser();
+    const loginRes = await login(admin.email, PASSWORD);
+    const cookie = (loginRes.headers.get("set-cookie") ?? "").match(/session=([^;]+)/)?.[1];
+    const target = await createUser();
+    const res = await app.request(`/api/v1/admin/users/${target.id}/reset`, {
+      method: "POST",
+      headers: { Cookie: `session=${cookie}` },
+    });
+    expect(res.status).toBe(201);
+    const [row] = await db
+      .select()
+      .from(passwordResets)
+      .where(eq(passwordResets.userId, target.id));
+    // createdAt and expiresAt come from two clock reads, so allow a second of drift.
+    expect(
+      Math.abs(Date.parse(row.expiresAt) - Date.parse(row.createdAt) - FIFTEEN_MIN),
+    ).toBeLessThan(1000);
   });
 });
 
-describe("F-API-158: role of invited users (ROLES_ENABLED)", () => {
+describe("F-API-158: role of invited users (ROLES_ENABLED, INV-AUTH-020)", () => {
   const original = process.env.ROLES_ENABLED;
   afterEach(() => {
     if (original === undefined) delete process.env.ROLES_ENABLED;
@@ -233,7 +269,7 @@ describe("F-API-158: role of invited users (ROLES_ENABLED)", () => {
     expect(await redeemNewInvite()).toBe("admin");
   });
 
-  it("makes invited users regular users when ROLES_ENABLED=true", async () => {
+  it("INV-AUTH-020: makes invited users regular users when ROLES_ENABLED=true", async () => {
     process.env.ROLES_ENABLED = "true";
     expect(await redeemNewInvite()).toBe("user");
   });

@@ -51,3 +51,36 @@ test('markdown rendering utility', () => {
   parseSpyNonString.mockRestore()
 })
 
+
+// INV-UI-014 (PR-135): markdown from invariant fields and protocol summaries never executes script.
+// The rendered HTML is parsed into a DOM and searched, so the check does not depend on how the
+// sanitizer formats its output.
+test('INV-UI-014: rendered markdown contains no script, embedding element, event handler or javascript: link', () => {
+  const payloads = [
+    '<script>window.__xss=1</script>',
+    '<img src="x" onerror="window.__xss=1">',
+    '[click](javascript:window.__xss=1)',
+    '<a href="JaVaScRiPt:window.__xss=1">click</a>',
+    '<a href="java\tscript:window.__xss=1">tab</a>',
+    '<iframe srcdoc="<script>window.__xss=1</script>"></iframe>',
+    '<object data="javascript:window.__xss=1"></object>',
+    '<embed src="javascript:window.__xss=1">',
+    '<svg onload="window.__xss=1"><circle r="1"/></svg>',
+    '| a | b |\n|---|---|\n| <span onmouseover="window.__xss=1">x</span> | y |',
+    '<details open ontoggle="window.__xss=1"><summary>s</summary></details>',
+  ]
+  for (const payload of payloads) {
+    const host = document.createElement('div')
+    host.innerHTML = renderMarkdown(`Text before\n\n${payload}\n\nText after`)
+    const found: string[] = []
+    if (host.querySelector('script, iframe, object, embed')) found.push('element')
+    for (const el of Array.from(host.querySelectorAll('*'))) {
+      for (const attr of Array.from(el.attributes)) {
+        if (/^on/i.test(attr.name)) found.push(`${el.tagName}[${attr.name}]`)
+        if (/^\s*javascript:/i.test(attr.value.replace(/[\s\u0000-\u001f]/g, ''))) found.push(`${el.tagName}[${attr.name}=javascript:]`)
+      }
+    }
+    expect({ payload, found }).toEqual({ payload, found: [] })
+    expect(host.textContent).toContain('Text before')
+  }
+})
