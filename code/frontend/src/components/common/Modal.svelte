@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { tick } from 'svelte'
   import type { Snippet } from 'svelte'
 
   interface Props {
@@ -29,10 +28,15 @@
   const titleId = `modal-title-${crypto.randomUUID()}`
 
   // The dialog lives on <body> and the app behind it is inert while open (REQ-A11Y-009, F-FE-083).
+  // Initial focus is set here, after the move: moving a node out of #app drops the focus of any
+  // element inside it, so focusing before the move left the dialog without focus (F-FE-085).
   function backdropAction(node: HTMLElement) {
     const app = document.getElementById('app')
+    previouslyFocusedEl = document.activeElement as HTMLElement
     document.body.appendChild(node)
     app?.setAttribute('inert', '')
+    const card = node.querySelector<HTMLElement>('.modal-card')
+    if (card) focusInitial(card)
     return {
       destroy() {
         app?.removeAttribute('inert')
@@ -45,28 +49,27 @@
 
   function modalAction(node: HTMLElement) {
     modalEl = node
-    previouslyFocusedEl = document.activeElement as HTMLElement
-
-    // Prioritize focusing the first element in the modal body (e.g. form fields) for better UX,
-    // falling back to the close button or card itself.
-    const body = node.querySelector('.modal-body') as HTMLElement
-    const bodyFocusable = body ? getFocusableElements(body) : []
-    
-    if (bodyFocusable.length > 0) {
-      bodyFocusable[0].focus()
-    } else {
-      const focusable = getFocusableElements(node)
-      if (focusable.length > 0) {
-        focusable[0].focus()
-      } else {
-        node.focus()
-      }
-    }
-
     return {
       destroy() {
         modalEl = null
       }
+    }
+  }
+
+  // Prioritize the first element in the modal body (e.g. form fields), falling back to the close
+  // button or the card itself.
+  function focusInitial(card: HTMLElement) {
+    const body = card.querySelector('.modal-body') as HTMLElement | null
+    const bodyFocusable = body ? getFocusableElements(body) : []
+    if (bodyFocusable.length > 0) {
+      bodyFocusable[0].focus()
+      return
+    }
+    const focusable = getFocusableElements(card)
+    if (focusable.length > 0) {
+      focusable[0].focus()
+    } else {
+      card.focus()
     }
   }
 

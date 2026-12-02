@@ -47,3 +47,14 @@ test('closing returns focus to returnFocusTo even if focus moved before opening'
   await rerender({ isOpen: false, title: 'About', onclose: () => {}, returnFocusTo: trigger })
   expect(document.activeElement).toBe(trigger)
 })
+
+test('opening moves focus into the dialog, after the dialog has moved to <body> (F-FE-085)', async () => {
+  trigger.focus()
+  render(Modal, {
+    target: app,
+    props: { isOpen: true, title: 'About', onclose: () => {} },
+  })
+  const dialog = document.querySelector('[role="dialog"]') as HTMLElement
+  expect(dialog.parentElement?.parentElement).toBe(document.body)
+  expect(dialog.contains(document.activeElement)).toBe(true)
+})
