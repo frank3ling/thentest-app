@@ -67,6 +67,10 @@ covered in its summary, and a session that found no path to the invariant report
 4. **Track** — the dashboard shows which invariants hold. Results are **append-only**, invariants
    are archived instead of deleted.
 
+Invariants carry free **labels** (key-value pairs) for filtering. There is no separate project
+field: if one instance covers several systems, use the label key `project` (e.g. `project=webshop`).
+Agents are instructed to use the same key.
+
 ![Dashboard: latest result of all active invariants, violated invariants, pending review](docs/images/dashboard.png)
 
 ![Invariant detail: statement, assertion, failure indicator and recent verification runs](docs/images/invariant.png)

@@ -22,6 +22,7 @@ Draft the invariants in the following JSON format:
     "precondition": "Optional system state required before checking",
     "verificationHint": "Optional tip on how an agent can verify this",
     "labels": {
+      "project": "e.g., webshop (the system the invariant belongs to)",
       "story-id": "e.g., JIRA-1024",
       "domain": "e.g., checkout"
     }
