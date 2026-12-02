@@ -114,6 +114,24 @@ test('640px: navigation entries reachable by name', async ({ page }) => {
     await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
   }
   await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveAttribute('aria-current', 'page')
+
+  // Narrow window: the user table scrolls inside its wrapper instead of squeezing cells, so every
+  // row keeps one line and every cell — the action buttons included — fills its row (PR-130).
+  await expect(page.locator('tbody tr').first()).toBeVisible()
+  const rows = await page.locator('tbody tr').evaluateAll((trs) =>
+    trs.map((tr) => {
+      const rowH = tr.getBoundingClientRect().height
+      return {
+        rowH,
+        cellsFillRow: [...tr.querySelectorAll('td')].every(
+          (td) => getComputedStyle(td).display === 'table-cell' && Math.abs(td.getBoundingClientRect().height - rowH) < 1,
+        ),
+      }
+    }),
+  )
+  expect(rows.every((r) => r.cellsFillRow)).toBe(true)
+  expect(new Set(rows.map((r) => Math.round(r.rowH))).size).toBe(1)
+  expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
 })
 
 test('1280px: the 200px sidebar stays as before', async ({ page }) => {

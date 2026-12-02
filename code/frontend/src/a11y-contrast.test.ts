@@ -58,6 +58,12 @@ describe('text contrast ≥ 4.5:1 (INV-A11Y-003)', () => {
     expect(contrast(r.color, r.background)).toBeGreaterThanOrEqual(4.5)
   })
 
+  // PR-130: the settings group titles sit on the sidebar surface.
+  it('settings group title in the sidebar', () => {
+    const r = rule(sidebar, '.nav-group-title')
+    expect(contrast(r.color, rule(sidebar, '.sidebar').background)).toBeGreaterThanOrEqual(4.5)
+  })
+
   it('placeholder text on input surface', () => {
     const r = rule(globalCss, '::placeholder')
     expect(contrast(r.color, 'var(--color-surface)')).toBeGreaterThanOrEqual(4.5)

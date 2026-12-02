@@ -109,9 +109,7 @@
       </div>
       <footer class="menu-footer">
         <span>ThenTest {APP_VERSION}</span>
-        <span aria-hidden="true">·</span>
         <span>FSL-1.1-Apache-2.0</span>
-        <span aria-hidden="true">·</span>
         <a href={REPO_URL} target="_blank" rel="noreferrer" onclick={close}>GitHub</a>
       </footer>
     </div>
@@ -259,11 +257,12 @@
     color: var(--color-text);
   }
 
+  /* One item per line: a dot-separated line wrapped mid-way in the narrow menu (PR-130). */
   .menu-footer {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1);
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     padding: var(--space-2) var(--space-4);
     border-top: 1px solid var(--color-border-subtle);
     color: var(--color-text-muted);

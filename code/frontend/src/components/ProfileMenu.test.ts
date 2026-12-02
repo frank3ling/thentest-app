@@ -31,6 +31,12 @@ test('REQ-UI-044: profile menu has Settings, Sign out and a footer, no GitHub/Ab
   expect(footer.textContent).toContain('ThenTest')
   expect(footer.textContent).toContain(`v${version}`)
   expect(footer.textContent).toContain('FSL-1.1-Apache-2.0')
+  // One item per line instead of a dot-separated line that wraps mid-way (PR-130).
+  expect([...footer.children].map((el) => el.textContent?.trim())).toEqual([
+    `ThenTest v${version}`,
+    'FSL-1.1-Apache-2.0',
+    'GitHub',
+  ])
   const repoLinks = within(menu).getAllByRole('link').filter((a) => a.getAttribute('href')?.includes('github.com'))
   expect(repoLinks).toHaveLength(1)
   expect(repoLinks[0]).toHaveAttribute('href', 'https://github.com/frank3ling/thentest-app')

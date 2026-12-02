@@ -265,12 +265,14 @@
             <td>{formatDate(token.createdAt)}</td>
             <td>{token.expiresAt ? formatDate(token.expiresAt) : 'Never'}</td>
             <td class="actions">
-              {#if !token.revokedAt}
-                <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)}>{t.rotateKey}</Button>
-                <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)}>{t.revokeKey}</Button>
-              {:else}
-                <StatusBadge status="archived" label={t.revokedLabel} />
-              {/if}
+              <div class="row-actions">
+                {#if !token.revokedAt}
+                  <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)}>{t.rotateKey}</Button>
+                  <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)}>{t.revokeKey}</Button>
+                {:else}
+                  <StatusBadge status="archived" label={t.revokedLabel} />
+                {/if}
+              </div>
             </td>
           </tr>
         {/each}
@@ -377,7 +379,12 @@
 
 
   /* Table styles are global */
-  .actions {
+  /* The cell stays a table cell (display: flex on a <td> detaches it from the row height, PR-130);
+     the flex layout lives in an inner div. Cells don't wrap — the table scrolls in .table-wrapper. */
+  td {
+    white-space: nowrap;
+  }
+  .row-actions {
     display: flex;
     gap: var(--space-1);
     align-items: center;

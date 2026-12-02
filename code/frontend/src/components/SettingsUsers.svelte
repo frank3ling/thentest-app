@@ -263,44 +263,46 @@
             <td>{formatDate(user.createdAt)}</td>
             <td>{user.lastLoginAt ? formatDate(user.lastLoginAt) : '—'}</td>
             <td class="actions">
-              <Button
-                size="small"
-                variant="secondary"
-                onclick={() => handleToggleLock(user)}
-                loading={loadingAction === `${user.id}:lock`}
-                disabled={user.isInitialAdmin || !!loadingAction}
-                title={user.isInitialAdmin ? t.adminLockTooltip : undefined}
-              >
-                {user.status === 'locked' ? t.btnUnlock : t.btnLock}
-              </Button>
-              <Button
-                size="small"
-                variant="danger"
-                onclick={() => requestDelete(user)}
-                loading={loadingAction === `${user.id}:delete`}
-                disabled={user.isInitialAdmin || !!loadingAction}
-                title={user.isInitialAdmin ? t.adminDeleteTooltip : undefined}
-              >
-                {t.btnDelete}
-              </Button>
-              <Button
-                size="small"
-                variant="secondary"
-                onclick={() => handleReset(user)}
-                loading={loadingAction === `${user.id}:reset`}
-                disabled={!!loadingAction}
-              >
-                {t.btnReset}
-              </Button>
-              <Button
-                size="small"
-                variant="secondary"
-                onclick={() => requestSignOutEverywhere(user)}
-                loading={loadingAction === `${user.id}:sessions`}
-                disabled={!!loadingAction}
-              >
-                {t.btnSignOutEverywhere}
-              </Button>
+              <div class="row-actions">
+                <Button
+                  size="small"
+                  variant="secondary"
+                  onclick={() => handleToggleLock(user)}
+                  loading={loadingAction === `${user.id}:lock`}
+                  disabled={user.isInitialAdmin || !!loadingAction}
+                  title={user.isInitialAdmin ? t.adminLockTooltip : undefined}
+                >
+                  {user.status === 'locked' ? t.btnUnlock : t.btnLock}
+                </Button>
+                <Button
+                  size="small"
+                  variant="danger"
+                  onclick={() => requestDelete(user)}
+                  loading={loadingAction === `${user.id}:delete`}
+                  disabled={user.isInitialAdmin || !!loadingAction}
+                  title={user.isInitialAdmin ? t.adminDeleteTooltip : undefined}
+                >
+                  {t.btnDelete}
+                </Button>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  onclick={() => handleReset(user)}
+                  loading={loadingAction === `${user.id}:reset`}
+                  disabled={!!loadingAction}
+                >
+                  {t.btnReset}
+                </Button>
+                <Button
+                  size="small"
+                  variant="secondary"
+                  onclick={() => requestSignOutEverywhere(user)}
+                  loading={loadingAction === `${user.id}:sessions`}
+                  disabled={!!loadingAction}
+                >
+                  {t.btnSignOutEverywhere}
+                </Button>
+              </div>
             </td>
           </tr>
         {/each}
@@ -362,10 +364,14 @@
 
 
   /* Table styles are global */
-  .actions {
+  /* The cell stays a table cell (display: flex on a <td> detaches it from the row height, PR-130);
+     the flex layout lives in an inner div. Cells don't wrap — the table scrolls in .table-wrapper. */
+  td {
+    white-space: nowrap;
+  }
+  .row-actions {
     display: flex;
     gap: var(--space-2);
-    flex-wrap: nowrap;
     align-items: center;
   }
 

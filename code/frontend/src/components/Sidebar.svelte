@@ -258,10 +258,11 @@
     padding: 0;
     list-style: none;
   }
+  /* Group title in text-muted, not text-disabled — it is real text and needs 4.5 to 1 (INV-A11Y-003). */
   .nav-group-title {
     margin: var(--space-2) 0 var(--space-1);
     padding: 0 var(--space-3);
-    color: var(--color-text-disabled);
+    color: var(--color-text-muted);
     font-size: var(--font-size-xs);
     font-weight: 600;
     letter-spacing: 0.04em;
