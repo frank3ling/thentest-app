@@ -34,8 +34,15 @@ function contrast(a: string, b: string): number {
 }
 
 function rule(css: string, selector: string): Record<string, string> {
-  const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-  const body = css.match(new RegExp(`${esc}\\s*\\{([^}]*)\\}`))?.[1]
+  // Plain string search instead of a RegExp built from `selector` (Semgrep detect-non-literal-regexp).
+  let body: string | undefined
+  for (let i = css.indexOf(selector); i !== -1 && body === undefined; i = css.indexOf(selector, i + 1)) {
+    const rest = css.slice(i + selector.length)
+    const open = rest.length - rest.trimStart().length
+    if (rest[open] !== '{') continue
+    const close = rest.indexOf('}', open)
+    if (close !== -1) body = rest.slice(open + 1, close)
+  }
   if (!body) throw new Error(`No rule for ${selector}`)
   return Object.fromEntries(
     body
