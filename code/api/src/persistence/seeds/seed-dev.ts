@@ -1,6 +1,6 @@
 /**
  * Dev seed script — creates test users with known passwords.
- * Run: cd code/api && npx tsx src/seed-dev.ts
+ * Run: cd code/api && npm run seed:dev
  *
  * NOT for production. All passwords are "testtesttest".
  */

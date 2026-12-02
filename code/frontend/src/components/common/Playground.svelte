@@ -78,7 +78,7 @@
       <h1>Developer Playground</h1>
       <span class="badge">Storybook Light</span>
     </div>
-    <p class="subtitle">Visuelle Verifikation und E2E-Testziel für die ThenTest UI-Komponentenbibliothek.</p>
+    <p class="subtitle">Visual check and E2E test target for the ThenTest UI component library.</p>
   </header>
 
   <div class="playground-grid">
@@ -87,15 +87,15 @@
       <h2>1. Panels (<code class="code-ref">&lt;Panel&gt;</code>)</h2>
       <div class="demo-box">
         <Panel>
-          <p>Standard Panel (Default). Kapselt Hintergrund und Ränder.</p>
+          <p>Standard panel (default). Wraps background and borders.</p>
         </Panel>
         
         <Panel raised={true}>
-          <p>Raised Panel. Für erhöhte Kontraste und Schattierungen.</p>
+          <p>Raised panel. For stronger contrast and shadows.</p>
         </Panel>
 
         <Panel interactive={true}>
-          <p>Interactive Panel. Hat einen Hover- und Klick-Zustand (translatiert dezent).</p>
+          <p>Interactive panel. Has a hover and click state (moves slightly).</p>
         </Panel>
       </div>
 
@@ -104,7 +104,7 @@
           {#snippet header()}
             <h3>Panel Header</h3>
           {/snippet}
-          <p>Panel mit Edge-to-Edge Header und Footer. Perfekt für Cards.</p>
+          <p>Panel with edge-to-edge header and footer. Good for cards.</p>
           {#snippet footer()}
             <p class="muted">Panel Footer Info</p>
           {/snippet}
@@ -146,7 +146,7 @@
             Reset Filter
           </Button>
         </FilterBar>
-        <p>Aktiver Filter-Wert: <strong class="code-ref" id="filter-value-display">{filterVal || '—'}</strong></p>
+        <p>Active filter value: <strong class="code-ref" id="filter-value-display">{filterVal || '—'}</strong></p>
       </div>
     </section>
 
@@ -160,10 +160,10 @@
       </div>
       {#if showBanners}
         <div class="demo-box">
-          <InlineBanner type="success" message="Success Banner: Aktion erfolgreich ausgeführt. (Auto-dismiss in 4s)" />
-          <InlineBanner type="error" message="Error Banner: Ein kritischer Fehler ist aufgetreten." />
-          <InlineBanner type="warning" message="Warning Banner: Diese Aktion kann nicht rückgängig gemacht werden." />
-          <InlineBanner type="info" message="Info Banner: Es gibt neue Updates in der Warteschlange." />
+          <InlineBanner type="success" message="Success banner: action completed. (Auto-dismiss in 4s)" />
+          <InlineBanner type="error" message="Error banner: a critical error occurred." />
+          <InlineBanner type="warning" message="Warning banner: this action cannot be undone." />
+          <InlineBanner type="info" message="Info banner: new updates are queued." />
         </div>
       {/if}
     </section>
@@ -182,12 +182,12 @@
         title="Visual Test Modal"
         onclose={() => isModalOpen = false}
       >
-        <p>Dieses Modal wurde für A11y- und Funktionstests entworfen. Drücke <kbd>Esc</kbd> zum Schließen.</p>
+        <p>This modal is for accessibility and function tests. Press <kbd>Esc</kbd> to close.</p>
         <div style="margin-top: var(--space-4);">
-          <input type="text" placeholder="Fokus-Eingabefeld 1" class="playground-input" />
+          <input type="text" placeholder="Focus input 1" class="playground-input" />
         </div>
         <div style="margin-top: var(--space-2);">
-          <input type="text" placeholder="Fokus-Eingabefeld 2" class="playground-input" />
+          <input type="text" placeholder="Focus input 2" class="playground-input" />
         </div>
 
         {#snippet actions()}
@@ -232,7 +232,7 @@
     <section class="playground-section" id="section-kpis">
       <h2>7. KPI Cards (<code class="code-ref">&lt;KpiCard&gt;</code>)</h2>
       <p class="subtitle" style="margin-bottom: var(--space-4);">
-        KPI Info-Blöcke zur Visualisierung wichtiger Metriken mit optionalen Icons und Farb-Varianten.
+        KPI blocks for key metrics, with optional icons and color variants.
       </p>
       <div class="demo-box row" style="max-width: 100%;">
         <div style="flex: 1; min-width: 200px;">
@@ -278,7 +278,7 @@
     <section class="playground-section" id="section-tables">
       <h2>9. Tables & Hover Effects (Standard Table)</h2>
       <p class="subtitle" style="margin-bottom: var(--space-4);">
-        Standardisiertes Tabellenlayout mit getrennten, abgerundeten Zeilen und Kupfer/Terracotta Hover-Glow-Effekt.
+        Standard table layout with separate, rounded rows and a copper/terracotta hover glow.
       </p>
       <div class="table-wrapper">
         <table aria-label="Demo table">
@@ -324,7 +324,7 @@
     <section class="playground-section" id="section-copy-inputs">
       <h2>10. Accessible Copy-Inputs (<code class="code-ref">F-FE-018</code>)</h2>
       <p class="subtitle" style="margin-bottom: var(--space-4);">
-        Barrierefreie, schreibgeschützte Eingabefelder zur sicheren Anzeige und einfachen Kopie von API-Keys, Links oder Tokens.
+        Accessible read-only inputs for safely showing and copying API keys, links or tokens.
       </p>
       <div class="demo-box" style="max-width: 100%;">
         <div class="copy-input-container">
@@ -356,7 +356,7 @@
     <section class="playground-section" id="section-pagination">
       <h2>11. Pagination (<code class="code-ref">global.css</code>)</h2>
       <p class="subtitle" style="margin-bottom: var(--space-4);">
-        Standardisiertes, zentriertes Paginations-Layout unter Verwendung der standardmäßigen Button-Komponenten und stabiler Text-Breite.
+        Standard centered pagination layout using the default button components and a stable text width.
       </p>
       <div class="demo-box" style="max-width: 100%;">
         <Pagination

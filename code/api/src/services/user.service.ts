@@ -9,7 +9,7 @@ import { AppError } from "../errors.js";
 import type { TxClient } from "../persistence/db.js";
 import type { AuthContext } from "../middleware/auth.middleware.js";
 
-// PR-104 (Offene Frage 2, entschieden 2026-09-17): fest, nicht pro Rotation konfigurierbar.
+// PR-104 (open question 2, decided 2026-09-17): fixed, not configurable per rotation.
 const TOKEN_ROTATION_GRACE_PERIOD_DAYS = 7;
 
 /**

@@ -22,7 +22,7 @@ vi.mock('../lib/auth.svelte', () => ({
 import SettingsUsers from './SettingsUsers.svelte'
 import { resetUserPassword } from '../lib/admin'
 
-// REQ-UI-056 (veraltet): Free kennt keinen Rollenwechsel — die Seite darf keinen versprechen.
+// REQ-UI-056 (obsolete): Free has no role change — the page must not promise one.
 test('REQ-UI-056: user page intro does not promise role management', () => {
   render(SettingsUsers)
 

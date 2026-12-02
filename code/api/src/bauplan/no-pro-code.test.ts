@@ -3,10 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * INV-GATE-006 (licensing.md, PR-106) — `main` (Free) enthält keinen Lizenz-, Gate- oder
- * Pro-Upsell-Code. Pro wird separat gebaut (Trennmodell B); seine Spec lebt nur in `*.ee.md`.
- * Bidirektional geprüft (INV-TEST-001): ein Fund ohne Eintrag ist rot, ein Listeneintrag
- * ohne passenden Fund ebenfalls (tote Ausnahme).
+ * INV-GATE-006 (licensing.md, PR-106) — `main` (Free) contains no license, gate or
+ * Pro upsell code. Pro is built separately (separation model B); its spec lives only in `*.ee.md`.
+ * Checked in both directions (INV-TEST-001): a hit without an entry is red, and so is a list
+ * entry without a matching hit (dead exception).
  */
 
 const API_ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -19,8 +19,8 @@ interface ProCodeRule {
 
 const RULES: ProCodeRule[] = [
   {
-    // Lizenzprüfung: Public-Key-Import und die Bausteine eines Lizenz-Services. Session-JWTs
-    // (HS256 mit JWT_SECRET) nutzen nichts davon.
+    // License check: public key import and the building blocks of a license service. Session JWTs
+    // (HS256 with JWT_SECRET) use none of these.
     id: "license-validation",
     pattern:
       /\b(importSPKI|importPKCS8|EMBEDDED_PUBLIC_KEY\w*|LICENSE_FILE_PATH|getLicenseStatus|verifyLicenseJwt)\b/,
@@ -73,51 +73,49 @@ function findProCode(root: string, prefix: string, exclude: RegExp[]): string[] 
   return hits;
 }
 
-describe("Bauplan: kein Pro-Code auf main (INV-GATE-006, INV-TEST-001)", () => {
-  // Tests zählen mit: ein Lizenz-Test ist ebenso Pro-Code wie der Service, den er prüft.
+describe("Blueprint: no Pro code on main (INV-GATE-006, INV-TEST-001)", () => {
+  // Tests count too: a license test is Pro code just like the service it tests.
   const allHits = [
     ...findProCode(path.join(API_ROOT, "src"), "code/api/", [
-      /\/src\/bauplan\//, // dieser Testordner enthält die Suchmuster selbst
+      /\/src\/bauplan\//, // this test folder contains the search patterns themselves
     ]),
     ...findProCode(path.join(FRONTEND_ROOT, "src"), "code/frontend/", []),
     ...findProCode(path.join(FRONTEND_ROOT, "e2e"), "code/frontend/", []),
   ];
 
-  it("jeder Fund von Lizenz-/Gate-/Upsell-Code steht auf der Ausnahmeliste", () => {
+  it("every hit of license/gate/upsell code is on the exception list", () => {
     const allowed = new Set(ALLOWED_PRO_CODE.map((a) => `${a.path}#${a.rule}`));
     const unlisted = allHits.filter((h) => !allowed.has(h));
     expect(
       unlisted,
-      `Pro-Code auf main ohne Eintrag in ALLOWED_PRO_CODE (gehört in den Pro-Build): ${unlisted.join(", ")}`,
+      `Pro code on main without an entry in ALLOWED_PRO_CODE (belongs in the Pro build): ${unlisted.join(", ")}`,
     ).toEqual([]);
   });
 
-  it("jeder Ausnahmelisten-Eintrag hat einen passenden Fund (keine toten Einträge)", () => {
+  it("every exception list entry has a matching hit (no dead entries)", () => {
     const found = new Set(allHits);
     const dead = ALLOWED_PRO_CODE.filter((a) => !found.has(`${a.path}#${a.rule}`));
     expect(
       dead.map((a) => `${a.path}#${a.rule}`),
-      "Ausnahmelisten-Einträge ohne Fund (vermutlich entfernt, Eintrag aufräumen)",
+      "Exception list entries without a hit (probably removed; clean up the entry)",
     ).toEqual([]);
   });
 
-  it("jeder Ausnahmelisten-Eintrag hat eine nicht-leere Begründung und ein Datum", () => {
+  it("every exception list entry has a non-empty reason and a date", () => {
     for (const a of ALLOWED_PRO_CODE) {
-      expect(a.reason.length, `${a.path} hat keine Begründung`).toBeGreaterThan(10);
-      expect(a.since, `${a.path} hat kein Datum`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(a.reason.length, `${a.path} has no reason`).toBeGreaterThan(10);
+      expect(a.since, `${a.path} has no date`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
 
-  it("die Suchmuster greifen (Selbsttest gegen bekannten Pro-Code)", () => {
+  it("the search patterns match (self-test against known Pro code)", () => {
     const sample = [
       'const { payload } = await jwtVerify(token, await importSPKI(pem, "EdDSA"));',
       'app.route("/api/v1/license", licenseRoutes);',
       "Upgrade to Pro (4,800 € / year)",
     ];
     for (const [i, rule] of RULES.entries()) {
-      expect(rule.pattern.test(sample[i]), `Regel ${rule.id} erkennt ihr Beispiel nicht`).toBe(
-        true,
-      );
+      expect(rule.pattern.test(sample[i]), `Rule ${rule.id} does not match its example`).toBe(true);
     }
   });
 });

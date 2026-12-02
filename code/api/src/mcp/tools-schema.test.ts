@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "./server.js";
 
-// PR-124 (Vorschläge 3 und 5): the schemas move to shared modules, but what agents see in
+// PR-124 (proposals 3 and 5): the schemas move to shared modules, but what agents see in
 // tools/list — names, descriptions, input schemas — must not change. The snapshot was
 // recorded before the refactoring.
 describe("MCP tools/list output (PR-124)", () => {

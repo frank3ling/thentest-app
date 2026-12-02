@@ -93,7 +93,7 @@ test.describe('UI Component Library (Storybook Light)', () => {
     await expect(modalTitle).toBeVisible()
 
     // Verify focus is trapped inside modal (first input should be focused)
-    const firstInput = page.locator('input[placeholder="Fokus-Eingabefeld 1"]')
+    const firstInput = page.locator('input[placeholder="Focus input 1"]')
     await expect(firstInput).toBeFocused()
 
     // Close using cancel button

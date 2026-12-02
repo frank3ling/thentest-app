@@ -21,7 +21,6 @@
     "seed:dev": "tsx src/persistence/seeds/seed-dev.ts",
     "seed:invariants": "tsx src/persistence/seeds/seed-invariants.ts",
     "seed:normal": "tsx src/persistence/seeds/seed-normal.ts",
-    "seed:mature": "tsx src/persistence/seeds/seed-mature.ts",
     "db:reset": "mkdir -p data && drizzle-kit push && tsx src/persistence/seeds/seed-dev.ts && tsx src/persistence/seeds/seed-normal.ts",
     "db:migrate": "mkdir -p data && tsx -e \"import('./src/persistence/db.js').then(m => m.runMigrations())\"",
     "e2e:serve": "rm -f ${DATABASE_PATH:-./data/e2e.db} && npm run db:migrate && npm run seed:dev && npm run seed:invariants && NODE_ENV=development tsx src/index.ts",

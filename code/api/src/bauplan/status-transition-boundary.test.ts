@@ -4,21 +4,21 @@ import path from "node:path";
 import { extractBlock, topLevelKeys } from "./_helpers.js";
 
 /**
- * INV-TEST-004 (teststrategie.md) — Statusübergänge entstehen ausschließlich im
- * dafür vorgesehenen Transition-Pfad (PATCH /:id/status → invariantService.changeStatus);
- * kein Feld-Update-Typ (Zod-Schema, Service-Input-Interface) trägt `status`.
+ * INV-TEST-004 (teststrategie.md) — status transitions happen only in the dedicated
+ * transition path (PATCH /:id/status → invariantService.changeStatus);
+ * no field update type (Zod schema, service input interface) carries `status`.
  *
- * Das Laufzeitverhalten (PATCH /:id mit status im Body → 400) ist bereits durch
- * routes/invariants.test.ts ("cannot update status via field PATCH") integrationsgetestet.
- * Dieser Bauplan-Test sichert stattdessen die strukturelle Seite ab: ein künftiger
- * Refactor kann `status` nicht wieder in einen Feld-Update-Typ einschleusen, ohne dass
- * hier etwas rot wird — unabhängig davon, ob dabei auch der Laufzeit-Guard entfernt würde.
+ * The runtime behavior (PATCH /:id with status in the body → 400) is already covered by
+ * integration tests in routes/invariants.test.ts ("cannot update status via field PATCH").
+ * This blueprint test guards the structural side instead: a future refactor cannot sneak
+ * `status` back into a field update type without something turning red here — regardless
+ * of whether the runtime guard is removed at the same time.
  */
 
 const API_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
-describe("Bauplan: Statustrennung — kein Feld-Update-Typ trägt status (INV-TEST-004)", () => {
-  it("invariantFields (schemas/invariant.ts, Basis des REST-Updates) enthält kein status-Feld", () => {
+describe("Blueprint: status separation — no field update type carries status (INV-TEST-004)", () => {
+  it("invariantFields (schemas/invariant.ts, basis of the REST update) has no status field", () => {
     const block = extractBlock(
       path.join(API_ROOT, "src/schemas/invariant.ts"),
       /export const invariantFields = \{/,
@@ -26,7 +26,7 @@ describe("Bauplan: Statustrennung — kein Feld-Update-Typ trägt status (INV-TE
     expect(topLevelKeys(block)).not.toContain("status");
   });
 
-  it("UpdateInvariantInput-Interface (invariant.service.ts) enthält kein status-Feld", () => {
+  it("UpdateInvariantInput interface (invariant.service.ts) has no status field", () => {
     const block = extractBlock(
       path.join(API_ROOT, "src/services/invariant.service.ts"),
       /export interface UpdateInvariantInput \{/,
@@ -34,21 +34,21 @@ describe("Bauplan: Statustrennung — kein Feld-Update-Typ trägt status (INV-TE
     expect(topLevelKeys(block)).not.toContain("status");
   });
 
-  it("PATCH /:id (Feld-Update) hat einen expliziten Laufzeit-Guard gegen status im Body", () => {
+  it("PATCH /:id (field update) has an explicit runtime guard against status in the body", () => {
     const patchIdBlock = extractBlock(
       path.join(API_ROOT, "src/routes/invariants.ts"),
       /app\.patch\("\/:id",\s*async/,
     );
     expect(patchIdBlock).toMatch(/"status" in body/);
-    // Sanity: der Guard muss vor dem Schema-Parse stehen, sonst würde ein
-    // status-Feld erst validiert statt sofort abgelehnt.
+    // Sanity: the guard must come before the schema parse, otherwise a
+    // status field would be validated first instead of rejected right away.
     const guardIdx = patchIdBlock.indexOf('"status" in body');
     const parseIdx = patchIdBlock.indexOf("updateInvariantSchema.safeParse");
     expect(guardIdx).toBeGreaterThan(-1);
     expect(guardIdx).toBeLessThan(parseIdx);
   });
 
-  it("PATCH /:id/status ist eine eigene Route mit eigenem Schema (transitionSchema)", () => {
+  it("PATCH /:id/status is a separate route with its own schema (transitionSchema)", () => {
     const filePath = path.join(API_ROOT, "src/routes/invariants.ts");
     const content = fs.readFileSync(filePath, "utf-8");
     expect(content).toMatch(/app\.patch\("\/:id\/status",\s*requireSession/);

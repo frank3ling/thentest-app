@@ -1,7 +1,7 @@
 /**
  * Seed: Normal operation (2-4 weeks active, 5 users, 25 agents).
  * ~60 invariants, ~250 protocol entries.
- * Run: cd code/api && npx tsx src/seed-normal.ts
+ * Run: cd code/api && npm run seed:normal
  */
 import { randomUUID } from "crypto";
 import { db } from "../db.js";
@@ -59,6 +59,7 @@ function getSeedProtocolDetails(result: "passed" | "failed" | "not-testable", ti
         sizeBytes: 154020,
       },
       {
+        // Placeholder, not shipped (like in the Playground): shows the video attachment type.
         url: "/playground-sample.webm",
         type: "video" as const,
         name: "failure_recording.mp4",

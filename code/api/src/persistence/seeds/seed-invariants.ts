@@ -1,6 +1,6 @@
 /**
  * Dev seed script — creates sample invariants across all statuses.
- * Run: cd code/api && npx tsx src/seed-invariants.ts
+ * Run: cd code/api && npm run seed:invariants (after seed:dev)
  */
 import { db } from "../db.js";
 import { invariants, protocolEntries, protocolLabels, invariantLabels, users } from "../schema.js";
