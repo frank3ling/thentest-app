@@ -7,7 +7,8 @@ vi.mock('../lib/auth.svelte', () => ({
   getCurrentUser: () => ({ id: 'u1', email: 'ada.lovelace@test.local', role: 'admin' }),
   logout: vi.fn(),
 }))
-vi.mock('../lib/router.svelte', () => ({ navigate: vi.fn() }))
+const navigate = vi.hoisted(() => vi.fn())
+vi.mock('../lib/router.svelte', () => ({ navigate }))
 
 import ProfileMenu from './ProfileMenu.svelte'
 
@@ -26,7 +27,9 @@ test('REQ-UI-044: profile menu has Settings, Sign out and a footer, no GitHub/Ab
   expect(items.queryByText('About')).toBeNull()
   expect(items.queryByText('GitHub')).toBeNull()
 
-  const footer = menu.querySelector('footer') as HTMLElement
+  // A <footer> inside the dropdown would be a second contentinfo landmark (a11y self-test).
+  expect(menu.querySelector('footer')).toBeNull()
+  const footer = menu.querySelector('.menu-footer') as HTMLElement
   expect(footer).not.toBeNull()
   expect(footer.textContent).toContain('ThenTest')
   expect(footer.textContent).toContain(`v${version}`)
@@ -52,4 +55,13 @@ test('REQ-UI-044: identity block is marked as narrow-only', async () => {
   const identity = document.querySelector('.dropdown .identity')
   expect(identity).not.toBeNull()
   expect(identity).toHaveClass('narrow-only')
+})
+
+// REQ-UI-044: "Settings" goes straight to /settings/profile.
+test('REQ-UI-044: Settings entry navigates to /settings/profile', async () => {
+  navigate.mockClear()
+  render(ProfileMenu)
+  await userEvent.click(screen.getByRole('button', { name: 'User menu' }))
+  await userEvent.click(screen.getByRole('link', { name: 'Settings' }))
+  expect(navigate).toHaveBeenCalledWith('/settings/profile')
 })

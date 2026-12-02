@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import {
     fetchTokens,
     createToken,
@@ -41,7 +42,9 @@
     rotateKey: 'Rotate',
     revokedLabel: 'Revoked',
     rotateModalTitle: 'System token rotated',
-    rotateModalWarning: 'This is the new token value, shown only once. Copy it now — the old value keeps working until the grace period shown below ends.',
+    rotateModalWarning: 'This is the new token value, shown only once. Copy it now — the old value keeps working until',
+    copied: 'Copied to clipboard',
+    copyFailed: 'Copy failed — select the text and copy it manually.',
   }
 
   const filteredTokens = $derived(
@@ -61,6 +64,30 @@
   let confirmAction = $state<(() => Promise<void>) | null>(null)
   let confirmMessage = $state('')
   let rotatingId = $state<string | null>(null)
+  let lastRotatedId: string | null = null
+  let tokenNameInput = $state<HTMLInputElement | null>(null)
+  let copyStatus = $state('')
+
+  // REQ-A11Y-014: copying is announced in the dialog's status region, a failure too.
+  async function copyText(text: string) {
+    copyStatus = ''
+    try {
+      await navigator.clipboard.writeText(text)
+      copyStatus = t.copied
+    } catch {
+      copyStatus = t.copyFailed
+    }
+  }
+
+  // The Rotate button is disabled while the request runs, so the dialog can't remember it as
+  // the element to return to — put focus back on it explicitly (REQ-A11Y-009).
+  async function closeRotateModal() {
+    tokenModal = null
+    await tick()
+    if (lastRotatedId) {
+      document.querySelector<HTMLElement>(`[data-rotate="${CSS.escape(lastRotatedId)}"]`)?.focus()
+    }
+  }
 
   // PR-104: a token still in its grace period shows a short-lived reminder that the old
   // secret is about to stop working, since that's the moment someone might need to act.
@@ -107,6 +134,7 @@
     if (rotatingId) return
     error = ''
     rotatingId = token.id
+    lastRotatedId = token.id
     try {
       const result = await rotateToken(token.id)
       tokenModal = { token: result.token, kind: 'rotated', previousExpiresAt: result.previousExpiresAt }
@@ -186,6 +214,7 @@
       {/snippet}
       <form class="inline-form" onsubmit={(e) => { e.preventDefault(); handleCreateToken() }}>
         <input
+          bind:this={tokenNameInput}
           class="token-name"
           type="text"
           placeholder={t.placeholderName}
@@ -209,14 +238,19 @@
   <CopyTextModal
     isOpen={tokenModal?.kind === 'rotated'}
     title={t.rotateModalTitle}
-    warningText={`${t.rotateModalWarning} (${tokenModal?.previousExpiresAt ? formatDate(tokenModal.previousExpiresAt) : ''})`}
+    warningText={`${t.rotateModalWarning} ${tokenModal?.previousExpiresAt ? formatDate(tokenModal.previousExpiresAt) : ''}.`}
     value={tokenModal?.token || ''}
-    onclose={() => (tokenModal = null)}
+    onclose={closeRotateModal}
   />
 
   <!-- Create: value once plus connection help (REQ-UI-059, REQ-UI-076). Copying does not close the
        dialog here, so the connection blocks stay reachable after copying the key. -->
-  <Modal isOpen={tokenModal?.kind === 'created'} title={t.modalTitle} onclose={() => (tokenModal = null)}>
+  <Modal
+    isOpen={tokenModal?.kind === 'created'}
+    title={t.modalTitle}
+    onclose={() => { tokenModal = null; copyStatus = '' }}
+    returnFocusTo={tokenNameInput}
+  >
     {#if tokenModal?.kind === 'created'}
       <p id="token-created-hint" class="warning-text">{t.modalWarning}</p>
       <div class="key-row">
@@ -224,12 +258,13 @@
           type="text"
           readonly
           value={tokenModal.token}
-          aria-label="Text to copy"
+          aria-label="API key"
           aria-describedby="token-created-hint"
         />
-        <button class="primary" onclick={() => navigator.clipboard?.writeText(tokenModal?.token ?? '')}>{t.btnCopy}</button>
+        <Button variant="primary" onclick={() => copyText(tokenModal?.token ?? '')}>{t.btnCopy}</Button>
       </div>
-      <TokenConnectHelp token={tokenModal.token} origin={window.location.origin} />
+      <TokenConnectHelp token={tokenModal.token} origin={window.location.origin} copy={copyText} />
+      <p class="copy-status" role="status">{copyStatus}</p>
     {/if}
   </Modal>
 
@@ -267,7 +302,7 @@
             <td class="actions">
               <div class="row-actions">
                 {#if !token.revokedAt}
-                  <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)}>{t.rotateKey}</Button>
+                  <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)} data-rotate={token.id}>{t.rotateKey}</Button>
                   <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)}>{t.revokeKey}</Button>
                 {:else}
                   <StatusBadge status="archived" label={t.revokedLabel} />
@@ -292,6 +327,12 @@
     display: flex;
     gap: var(--space-2);
     width: 100%;
+  }
+  .copy-status {
+    min-height: 1.5em;
+    margin: var(--space-2) 0 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-sm);
   }
   .key-row input {
     flex: 1;

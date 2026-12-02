@@ -69,10 +69,15 @@ test('REQ-UI-076: create modal shows CLI and MCP connection blocks', async () =>
   const dialog = within(await screen.findByRole('dialog', { name: 'API key created' }))
 
   const origin = window.location.origin
-  const cli = dialog.getByLabelText('CLI environment').textContent ?? ''
+  // Scrollable code blocks are named, focusable regions (a11y self-test 2026-12-02).
+  const cliRegion = dialog.getByRole('region', { name: 'CLI and agent skill' })
+  const mcpRegion = dialog.getByRole('region', { name: 'MCP client (mcp.json)' })
+  expect(cliRegion).toHaveAttribute('tabindex', '0')
+  expect(mcpRegion).toHaveAttribute('tabindex', '0')
+  const cli = cliRegion.textContent ?? ''
   expect(cli).toContain(`THENTEST_URL=${origin}`)
   expect(cli).toContain('THENTEST_TOKEN=tt_secret_value')
-  const mcp = dialog.getByLabelText('MCP client configuration').textContent ?? ''
+  const mcp = mcpRegion.textContent ?? ''
   expect(mcp).toContain(`"url": "${origin}/mcp"`)
   expect(mcp).toContain('"Authorization": "Bearer tt_secret_value"')
   expect(dialog.getAllByRole('button', { name: /^Copy/ }).length).toBeGreaterThanOrEqual(3)
@@ -88,6 +93,34 @@ test('REQ-UI-075: rotate shows the new value without connection help', async () 
   await userEvent.click(row.getByRole('button', { name: 'Rotate' }))
   const dialog = within(await screen.findByRole('dialog'))
   expect((dialog.getByLabelText('Text to copy') as HTMLInputElement).value).toBe('tt_rotated')
-  expect(dialog.queryByLabelText('CLI environment')).toBeNull()
-  expect(dialog.queryByLabelText('MCP client configuration')).toBeNull()
+  expect(dialog.queryByRole('region', { name: 'CLI and agent skill' })).toBeNull()
+
+  // Closing returns focus to the Rotate button of that row (REQ-A11Y-009).
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect(row.getByRole('button', { name: 'Rotate' })).toHaveFocus())
+})
+
+// REQ-UI-059 / REQ-A11Y-009 / REQ-A11Y-014: the key field is named "API key", copying is announced,
+// a failed copy says so, and closing the dialog returns focus to the name field.
+test('REQ-A11Y-014: copying in the create modal is announced, failures too; focus returns on close', async () => {
+  fetchTokens.mockResolvedValue([])
+  createToken.mockResolvedValue({ token: 'tt_secret_value', id: 't2' })
+  const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+  render(SettingsTokens)
+
+  await userEvent.type(screen.getByLabelText('Token name'), 'agent')
+  await userEvent.click(screen.getByRole('button', { name: 'Create API key' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'API key created' }))
+  expect((dialog.getByLabelText('API key') as HTMLInputElement).value).toBe('tt_secret_value')
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Copy' }))
+  expect(writeText).toHaveBeenCalledWith('tt_secret_value')
+  expect(await dialog.findByRole('status')).toHaveTextContent('Copied to clipboard')
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Copy MCP config' }))
+  expect(await dialog.findByRole('status')).toHaveTextContent(/Copy failed/)
+
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect(screen.getByLabelText('Token name')).toHaveFocus())
 })

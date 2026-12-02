@@ -25,16 +25,16 @@ test.describe('Admin Token Flow', () => {
 
     // The secret is shown exactly once in the copy field (REQ-UI-059).
     const created = page.getByRole('dialog', { name: 'API key created' })
-    const tokenInput = created.getByLabel('Text to copy')
+    const tokenInput = created.getByLabel('API key', { exact: true })
     await expect(tokenInput).toBeVisible()
     const secret = await tokenInput.inputValue()
     expect(secret.length).toBeGreaterThan(20)
 
     // Connection help with origin and the new value (REQ-UI-076, PR-130).
     const origin = new URL(page.url()).origin
-    await expect(created.getByLabel('CLI environment')).toContainText(`THENTEST_URL=${origin}`)
-    await expect(created.getByLabel('CLI environment')).toContainText(`THENTEST_TOKEN=${secret}`)
-    await expect(created.getByLabel('MCP client configuration')).toContainText(`"url": "${origin}/mcp"`)
+    await expect(created.getByRole('region', { name: 'CLI and agent skill' })).toContainText(`THENTEST_URL=${origin}`)
+    await expect(created.getByRole('region', { name: 'CLI and agent skill' })).toContainText(`THENTEST_TOKEN=${secret}`)
+    await expect(created.getByRole('region', { name: 'MCP client (mcp.json)' })).toContainText(`"url": "${origin}/mcp"`)
 
     // Close the modal and confirm the token is listed by name.
     await page.keyboard.press('Escape')
@@ -53,7 +53,7 @@ test.describe('Admin Token Flow', () => {
     // Wait for the copy-secret modal to actually mount before closing it —
     // otherwise Escape can fire before its keydown listener attaches and the
     // modal silently stays open, blocking every later click (F-FE-059).
-    await expect(page.getByRole('dialog', { name: 'API key created' }).getByLabel('Text to copy')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'API key created' }).getByLabel('API key', { exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.modal-backdrop')).not.toBeVisible()
 
@@ -77,7 +77,7 @@ test.describe('Admin Token Flow', () => {
     await page.fill('input[aria-label="Token name"]', name)
     await page.click('button:has-text("Create API key")')
 
-    await expect(page.getByRole('dialog', { name: 'API key created' }).getByLabel('Text to copy')).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'API key created' }).getByLabel('API key', { exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.locator('.modal-backdrop')).not.toBeVisible()
 

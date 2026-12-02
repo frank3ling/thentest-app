@@ -58,9 +58,11 @@ test('INV-UI-005: initial admin cannot be locked or deleted, other users can', a
     within((await screen.findByText(email)).closest('tr') as HTMLElement)
 
   const initial = await row('first@test.local')
+  // Lock: aria-disabled, still focusable, reason reachable as description (REQ-UI-053).
   const lock = initial.getByRole('button', { name: 'Lock' })
-  expect(lock).toBeDisabled()
-  expect(lock).toHaveAttribute('title', 'Initial admin cannot be locked')
+  expect(lock).toHaveAttribute('aria-disabled', 'true')
+  expect(lock).not.toBeDisabled()
+  expect(lock).toHaveAccessibleDescription('Initial admin cannot be locked')
 
   // Delete lives in the row menu (REQ-UI-054, REQ-UI-077): disabled, not hidden, reason visible.
   await userEvent.click(initial.getByRole('button', { name: /^More actions for / }))
@@ -73,6 +75,7 @@ test('INV-UI-005: initial admin cannot be locked or deleted, other users can', a
 
   const other = await row('second@test.local')
   expect(other.getByRole('button', { name: 'Lock' })).toBeEnabled()
+  expect(other.getByRole('button', { name: 'Lock' })).not.toHaveAttribute('aria-disabled', 'true')
   await userEvent.click(other.getByRole('button', { name: /^More actions for / }))
   const otherDel = within(screen.getByRole('menu')).getByRole('menuitem', { name: 'Delete' })
   expect(otherDel).not.toHaveAttribute('aria-disabled', 'true')
@@ -168,4 +171,40 @@ test('REQ-UI-077: opening the row menu focuses its first item, arrows move, Tab 
   expect(items[0]).toHaveFocus()
   await userEvent.keyboard('{Tab}')
   expect(screen.queryByRole('menu')).toBeNull()
+})
+
+// REQ-UI-077: after a dialog opened from the row menu, focus is back on that row's "⋯" button —
+// the menu item that opened it is gone by then (a11y self-test 2026-12-02, REQ-A11Y-009).
+test('REQ-UI-077: focus returns to "⋯" after cancelling and after confirming a menu dialog', async () => {
+  fetchUsers.mockResolvedValue([plainUser('u2', 'other@test.local')])
+  render(SettingsUsers)
+  const row = within((await screen.findByText('other@test.local')).closest('tr') as HTMLElement)
+  const more = row.getByRole('button', { name: /^More actions for / })
+
+  await userEvent.click(more)
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out everywhere' }))
+  await screen.findByRole('dialog')
+  await userEvent.keyboard('{Escape}')
+  await vi.waitFor(() => expect(more).toHaveFocus())
+
+  await userEvent.click(more)
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Sign out everywhere' }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }))
+  await vi.waitFor(() => expect(more).toHaveFocus())
+})
+
+// REQ-UI-077: the menu opens upwards when there is no room below (200 % zoom, last row).
+test('REQ-UI-077: row menu opens upwards when it would leave the viewport', async () => {
+  fetchUsers.mockResolvedValue([plainUser('u2', 'other@test.local')])
+  render(SettingsUsers)
+  const row = within((await screen.findByText('other@test.local')).closest('tr') as HTMLElement)
+  const more = row.getByRole('button', { name: /^More actions for / })
+  const height = window.innerHeight
+  vi.spyOn(more, 'getBoundingClientRect').mockReturnValue(
+    { top: height - 40, bottom: height - 10, left: 300, right: 330, width: 30, height: 30, x: 300, y: height - 40, toJSON: () => ({}) } as DOMRect,
+  )
+  await userEvent.click(more)
+  const menu = screen.getByRole('menu')
+  expect(menu.style.bottom).toBe('44px') // innerHeight - (top - 4)
+  expect(menu.style.top).toBe('')
 })

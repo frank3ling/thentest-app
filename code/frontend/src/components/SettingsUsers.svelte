@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import {
     fetchUsers,
     createInvite,
@@ -121,6 +122,10 @@
       } finally {
         loadingAction = null
       }
+      // The row may be gone; fall back to the table heading so focus doesn't drop to <body>.
+      await tick()
+      if (users.some((u) => u.id === user.id)) focusRowMenuButton(user.id)
+      else directoryHeading?.focus()
     }
   }
 
@@ -129,7 +134,10 @@
   // REQ-UI-077 (PR-130): rarely used actions live in a row menu, so a narrow window doesn't
   // scroll them out of sight. The menu is position: fixed, anchored to the "⋯" button.
   const MENU_WIDTH = 240
-  let rowMenu = $state<{ user: User; top: number; left: number } | null>(null)
+  let rowMenu = $state<{ user: User; top?: number; bottom?: number; left: number } | null>(null)
+  let directoryHeading = $state<HTMLElement | null>(null)
+  // Rough height of the menu (two items, one with a reason line) to decide up or down.
+  const MENU_HEIGHT = 120
   let rowMenuEl = $state<HTMLElement | null>(null)
 
   // Keyboard: focus lands on the first item, arrows cycle, Tab leaves and closes (REQ-UI-077).
@@ -147,25 +155,30 @@
       return
     }
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    rowMenu = {
-      user,
-      top: rect.bottom + 4,
-      left: Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)),
-    }
+    const left = Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8))
+    // Open upwards when there is no room below (last row at 200 % zoom, a11y self-test).
+    const openUp = rect.bottom + 4 + MENU_HEIGHT > window.innerHeight && rect.top - 4 - MENU_HEIGHT >= 0
+    rowMenu = openUp
+      ? { user, bottom: window.innerHeight - (rect.top - 4), left }
+      : { user, top: rect.bottom + 4, left }
+  }
+
+  function focusRowMenuButton(id: string) {
+    document.querySelector<HTMLElement>(`[data-row-menu="${CSS.escape(id)}"]`)?.focus()
   }
 
   function closeRowMenu(returnFocus = false) {
     const id = rowMenu?.user.id
     rowMenu = null
-    if (returnFocus && id) {
-      document.querySelector<HTMLElement>(`[data-row-menu="${CSS.escape(id)}"]`)?.focus()
-    }
+    if (returnFocus && id) focusRowMenuButton(id)
   }
 
   // Take the user before closing: the menu state is gone afterwards.
   function runMenuAction(action: (user: User) => unknown) {
     const user = rowMenu?.user
-    closeRowMenu()
+    // Focus "⋯" first: the dialog remembers the focused element and returns there on close,
+    // the menu item itself is gone by then (REQ-A11Y-009).
+    closeRowMenu(true)
     if (user) action(user)
   }
 
@@ -217,6 +230,9 @@
       } finally {
         loadingAction = null
       }
+      // "⋯" was disabled while the action ran, so the dialog's focus return was lost.
+      await tick()
+      focusRowMenuButton(user.id)
     }
   }
 
@@ -310,7 +326,7 @@
   </div>
 
   <div class="table-header">
-    <h3>{t.userDirectoryTitle}</h3>
+    <h3 bind:this={directoryHeading} tabindex="-1">{t.userDirectoryTitle}</h3>
   </div>
 
   <div class="table-wrapper">
@@ -338,16 +354,23 @@
             <td>{user.lastLoginAt ? formatDate(user.lastLoginAt) : '—'}</td>
             <td class="actions">
               <div class="row-actions">
+                <!-- Initial admin: aria-disabled, not disabled — stays focusable so the reason is
+                     reachable by keyboard (REQ-UI-053, INV-UI-005). -->
                 <Button
                   size="small"
                   variant="secondary"
-                  onclick={() => handleToggleLock(user)}
+                  onclick={() => { if (!user.isInitialAdmin) handleToggleLock(user) }}
                   loading={loadingAction === `${user.id}:lock`}
-                  disabled={user.isInitialAdmin || !!loadingAction}
+                  disabled={!!loadingAction}
+                  aria-disabled={user.isInitialAdmin ? 'true' : undefined}
+                  aria-describedby={user.isInitialAdmin ? `lock-reason-${user.id}` : undefined}
                   title={user.isInitialAdmin ? t.adminLockTooltip : undefined}
                 >
                   {user.status === 'locked' ? t.btnUnlock : t.btnLock}
                 </Button>
+                {#if user.isInitialAdmin}
+                  <span id="lock-reason-{user.id}" class="sr-only">{t.adminLockTooltip}</span>
+                {/if}
                 <Button
                   size="small"
                   variant="secondary"
@@ -380,7 +403,9 @@
 
   <!-- Row menu (REQ-UI-077). Fixed position, so the scrolling .table-wrapper cannot clip it. -->
   {#if rowMenu}
-    <div class="row-menu" role="menu" bind:this={rowMenuEl} aria-label={t.moreActions(rowMenu.user.email)} style="top: {rowMenu.top}px; left: {rowMenu.left}px;">
+    <div class="row-menu" role="menu" bind:this={rowMenuEl} aria-label={t.moreActions(rowMenu.user.email)} style:top={rowMenu.top !== undefined ? `${rowMenu.top}px` : undefined}
+      style:bottom={rowMenu.bottom !== undefined ? `${rowMenu.bottom}px` : undefined}
+      style:left="{rowMenu.left}px">
       <button role="menuitem" onclick={() => runMenuAction(requestSignOutEverywhere)}>{t.btnSignOutEverywhere}</button>
       <!-- Delete: last, styled as danger; for the initial admin disabled but focusable, with the
            reason visible in the item (REQ-UI-054, INV-UI-005). -->
@@ -480,6 +505,14 @@
   .row-menu button:focus-visible {
     background: var(--color-surface);
   }
+  :global(.btn[aria-disabled='true']) {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  h3[tabindex='-1']:focus {
+    outline: none;
+  }
+
   .row-menu button.danger {
     color: var(--color-error-text);
   }
@@ -492,7 +525,10 @@
     font-size: var(--font-size-xs);
   }
 
+  /* position: relative keeps the visually hidden lock reason inside the scrolling table
+     container; without it the absolute span widened the page at 320 px (REQ-A11Y-004). */
   .row-actions {
+    position: relative;
     display: flex;
     gap: var(--space-2);
     align-items: center;
