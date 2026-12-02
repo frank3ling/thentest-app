@@ -296,7 +296,8 @@
               "type": "object",
               "properties": {
                 "url": {
-                  "type": "string"
+                  "type": "string",
+                  "format": "uri"
                 },
                 "type": {
                   "type": "string",
@@ -899,7 +900,8 @@
                       "type": "object",
                       "properties": {
                         "url": {
-                          "type": "string"
+                          "type": "string",
+                          "format": "uri"
                         },
                         "type": {
                           "type": "string",
@@ -1925,6 +1927,16 @@
                     "expiresAt",
                     "email"
                   ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Cannot reset initial admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }

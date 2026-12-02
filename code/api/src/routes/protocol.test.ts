@@ -67,3 +67,54 @@ describe("GET /api/v1/protocol has no per-person filter (REQ-COMPL-006, F-API-17
     expect(body.meta.total).toBe(2);
   });
 });
+
+describe("POST /api/v1/protocol rejects non-http(s) attachment URLs (REQ-PROT-006, INV-PROT-007)", () => {
+  it.each([
+    "javascript:alert(1)",
+    "java\tscript:alert(1)",
+    "data:text/html,x",
+    "file:///etc/passwd",
+    "not a url",
+  ])("rejects %j with 400 and creates no entry", async (url) => {
+    const res = await app.request("/api/v1/protocol", {
+      method: "POST",
+      headers: { Cookie: `session=${cookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        invariantId,
+        result: "passed",
+        attachments: [{ url, type: "other" }],
+      }),
+    });
+    expect(res.status).toBe(400);
+    // Existing validation error format: zod issues, path as array (attachments.0.url).
+    const body = (await res.json()) as {
+      details: { path: (string | number)[]; message: string }[];
+    };
+    expect(body.details).toContainEqual(
+      expect.objectContaining({
+        path: ["attachments", 0, "url"],
+        message: "must be an http(s) URL",
+      }),
+    );
+
+    const list = await app.request(`/api/v1/protocol?invariantId=${invariantId}&result=passed`, {
+      headers: { Cookie: `session=${cookie}` },
+    });
+    const listBody = (await list.json()) as { meta: { total: number } };
+    expect(listBody.meta.total).toBe(0);
+  });
+
+  it("accepts an https attachment URL", async () => {
+    const res = await app.request("/api/v1/protocol", {
+      method: "POST",
+      headers: { Cookie: `session=${cookie}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        invariantId,
+        result: "not-testable",
+        summary: "s",
+        attachments: [{ url: "https://example.com/shot.png", type: "image" }],
+      }),
+    });
+    expect(res.status).toBe(201);
+  });
+});

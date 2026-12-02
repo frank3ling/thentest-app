@@ -340,6 +340,10 @@ registry.registerPath({
         },
       },
     },
+    409: {
+      description: "Cannot reset initial admin",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
   },
 });
 

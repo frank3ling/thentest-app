@@ -1,15 +1,6 @@
 import { z } from "zod";
 import { Severity } from "../openapi/registry.js";
-
-// referenceUrl is agent-writable and later rendered as <a href> in the admin UI.
-// Restrict it to http(s) so stored javascript:/data: schemes cannot become an
-// XSS-on-click vector (F-API-099). Defense-in-depth alongside the frontend guard.
-export const httpUrl = z
-  .string()
-  .url()
-  .refine((u) => /^https?:\/\//i.test(u), {
-    message: "referenceUrl must be an http(s) URL",
-  });
+import { httpUrl } from "./url.js";
 
 /**
  * The writable fields of an invariant — the single source for REST validation, the OpenAPI
@@ -22,7 +13,7 @@ export const invariantFields = {
   severity: Severity,
   assertion: z.string().min(1),
   failureIndicator: z.string().min(1),
-  referenceUrl: httpUrl,
+  referenceUrl: httpUrl("referenceUrl"),
   precondition: z.string().optional(),
   verificationHint: z.string().optional(),
   labels: z.record(z.string(), z.string()).optional(),

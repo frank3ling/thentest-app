@@ -1,5 +1,6 @@
 import { OpenAPIRegistry, extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
+import { httpUrl } from "../schemas/url.js";
 
 extendZodWithOpenApi(z);
 
@@ -20,7 +21,7 @@ export const ProtocolResult = z
 // Attachment of a protocol entry — shared by the response schema below, the request
 // schema (schemas/protocol.ts) and the MCP tool (PR-124).
 export const Attachment = z.object({
-  url: z.string(),
+  url: httpUrl(), // INV-PROT-007 (PR-133)
   type: z.enum(["image", "video", "log", "other"]),
   name: z.string().optional(),
   sizeBytes: z.number().optional(),

@@ -288,6 +288,7 @@ describe("MCP tools/list output (PR-124)", () => {
                       "type": "string",
                     },
                     "url": {
+                      "format": "uri",
                       "type": "string",
                     },
                   },

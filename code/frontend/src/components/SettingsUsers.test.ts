@@ -20,6 +20,7 @@ vi.mock('../lib/auth.svelte', () => ({
 }))
 
 import SettingsUsers from './SettingsUsers.svelte'
+import { resetUserPassword } from '../lib/admin'
 
 // REQ-UI-056 (veraltet): Free kennt keinen Rollenwechsel — die Seite darf keinen versprechen.
 test('REQ-UI-056: user page intro does not promise role management', () => {
@@ -81,6 +82,41 @@ test('INV-UI-005: initial admin cannot be locked or deleted, other users can', a
   expect(otherDel).not.toHaveAttribute('aria-disabled', 'true')
   await userEvent.click(otherDel)
   expect(await screen.findByRole('dialog')).toHaveTextContent('Delete user "second@test.local" permanently?')
+})
+
+// INV-UI-005 / REQ-UI-057 (PR-133): Reset PW is disabled for the initial admin like Lock.
+test('INV-UI-005: initial admin cannot get a reset link, other users can', async () => {
+  const u = (id: string, email: string, isInitialAdmin: boolean) => ({
+    id,
+    email,
+    role: 'admin',
+    status: 'active',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    lastLoginAt: null,
+    isInitialAdmin,
+  })
+  fetchUsers.mockResolvedValue([u('u1', 'first@test.local', true), u('u2', 'second@test.local', false)])
+  vi.mocked(resetUserPassword).mockResolvedValue({
+    token: 't',
+    expiresAt: '2026-12-01T00:15:00.000Z',
+    email: 'second@test.local',
+  } as never)
+  render(SettingsUsers)
+
+  const row = async (email: string) =>
+    within((await screen.findByText(email)).closest('tr') as HTMLElement)
+
+  const reset = (await row('first@test.local')).getByRole('button', { name: 'Reset PW' })
+  expect(reset).toHaveAttribute('aria-disabled', 'true')
+  expect(reset).not.toBeDisabled()
+  expect(reset).toHaveAccessibleDescription('Initial admin cannot be reset')
+  await userEvent.click(reset)
+  expect(resetUserPassword).not.toHaveBeenCalled()
+
+  const otherReset = (await row('second@test.local')).getByRole('button', { name: 'Reset PW' })
+  expect(otherReset).not.toHaveAttribute('aria-disabled', 'true')
+  await userEvent.click(otherReset)
+  expect(resetUserPassword).toHaveBeenCalledWith('u2')
 })
 
 const plainUser = (id: string, email: string) => ({

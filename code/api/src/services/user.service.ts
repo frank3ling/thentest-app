@@ -157,6 +157,12 @@ export const userService = {
     if (!user) {
       throw new AppError("User not found", 404);
     }
+    // INV-AUTH-007 / REQ-AUTH-025 (PR-133): a reset link would let any admin take over the
+    // initial admin's account. The initial admin changes their password in the profile;
+    // a forgotten password is recovered via ADMIN_RESET.
+    if (user.isInitialAdmin) {
+      throw new AppError("Cannot reset initial admin", 409);
+    }
 
     const { token: tokenValue, tokenHash } = generateToken();
     const now = new Date().toISOString();

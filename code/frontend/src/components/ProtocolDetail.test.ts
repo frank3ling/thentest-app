@@ -25,7 +25,7 @@ test('the image view takes focus, closes on Escape and returns focus', async () 
           testedAt: '2026-12-01T00:00:00.000Z',
           createdBy: 'u1',
           labels: {},
-          attachments: [{ type: 'image', url: '/shot.png', name: 'shot' }],
+          attachments: [{ type: 'image', url: 'https://example.com/shot.png', name: 'shot' }],
         }
       : Promise.reject(new Error('not needed')),
   )

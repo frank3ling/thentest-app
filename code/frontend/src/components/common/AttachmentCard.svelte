@@ -8,13 +8,16 @@
 
   const { attachments, onZoom }: Props = $props();
 
+  // INV-PROT-007 (PR-133): allowlist, not denylist. The URL parser strips tab/newline like the
+  // browser does, so obfuscated schemes ("java\tscript:") are caught; relative URLs are rejected.
   function isSafeUrl(url: string): boolean {
     if (!url) return false
-    const trimmed = url.trim().toLowerCase()
-    if (trimmed.startsWith('file:') || trimmed.startsWith('javascript:') || trimmed.startsWith('data:')) {
+    try {
+      const parsed = new URL(url.trim())
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+    } catch {
       return false
     }
-    return true
   }
 </script>
 

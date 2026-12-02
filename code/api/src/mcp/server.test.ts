@@ -247,4 +247,36 @@ describe("MCP Server Integration Tests", () => {
       expect(text).toContain(field);
     }
   });
+
+  it("rejects a non-http(s) attachment URL without creating an entry (REQ-PROT-006, INV-PROT-007)", async () => {
+    const created: any = await client.callTool({
+      name: "create_invariant",
+      arguments: {
+        title: "Attachment URL target",
+        statement: "s",
+        severity: "low",
+        assertion: "a",
+        failureIndicator: "f",
+        referenceUrl: "https://example.com/attachment-url",
+      },
+    });
+    const invariantId = JSON.parse((created.content[0] as any).text).id as string;
+
+    const result: any = await client.callTool({
+      name: "create_protocol_entry",
+      arguments: {
+        invariantId,
+        result: "passed",
+        attachments: [{ url: "data:text/html,x", type: "other" }],
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as any).text).toContain("must be an http(s) URL");
+
+    const list: any = await client.callTool({
+      name: "list_protocol_entries",
+      arguments: { invariantId },
+    });
+    expect(JSON.parse((list.content[0] as any).text).data).toHaveLength(0);
+  });
 });

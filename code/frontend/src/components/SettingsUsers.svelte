@@ -53,6 +53,7 @@
     badgeLocked: 'Locked',
     badgeActive: 'Active',
     adminLockTooltip: 'Initial admin cannot be locked',
+    adminResetTooltip: 'Initial admin cannot be reset',
     adminDeleteTooltip: 'Initial admin cannot be deleted',
   }
 
@@ -371,15 +372,22 @@
                 {#if user.isInitialAdmin}
                   <span id="lock-reason-{user.id}" class="sr-only">{t.adminLockTooltip}</span>
                 {/if}
+                <!-- Initial admin: same pattern as Lock (REQ-UI-057, INV-UI-005, PR-133). -->
                 <Button
                   size="small"
                   variant="secondary"
-                  onclick={() => handleReset(user)}
+                  onclick={() => { if (!user.isInitialAdmin) handleReset(user) }}
                   loading={loadingAction === `${user.id}:reset`}
                   disabled={!!loadingAction}
+                  aria-disabled={user.isInitialAdmin ? 'true' : undefined}
+                  aria-describedby={user.isInitialAdmin ? `reset-reason-${user.id}` : undefined}
+                  title={user.isInitialAdmin ? t.adminResetTooltip : undefined}
                 >
                   {t.btnReset}
                 </Button>
+                {#if user.isInitialAdmin}
+                  <span id="reset-reason-{user.id}" class="sr-only">{t.adminResetTooltip}</span>
+                {/if}
                 <Button
                   size="small"
                   variant="ghost"

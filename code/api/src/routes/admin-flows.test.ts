@@ -7,6 +7,7 @@ import {
   invariants,
   protocolEntries,
   invites,
+  passwordResets,
 } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes, createHash } from "crypto";
@@ -440,6 +441,32 @@ describe("Admin & Auth Flows", () => {
         headers: h(adminCookie),
       });
       expect(res.status).toBe(404);
+    });
+
+    it("rejects a reset link for the initial admin, even from another admin (REQ-AUTH-025, INV-AUTH-007)", async () => {
+      const otherAdminEmail = "reset-initial-carol@test.local";
+      await createUser(otherAdminEmail, "admin");
+      const carolCookie = await login(otherAdminEmail);
+
+      for (const cookie of [carolCookie, adminCookie]) {
+        const res = await app.request(`/api/v1/admin/users/${adminId}/reset`, {
+          method: "POST",
+          headers: h(cookie),
+        });
+        expect(res.status).toBe(409);
+        const body = (await res.json()) as { error: string };
+        expect(body.error).toBe("Cannot reset initial admin");
+      }
+
+      const rows = await db.select().from(passwordResets).where(eq(passwordResets.userId, adminId));
+      expect(rows).toHaveLength(0);
+    });
+
+    it("documents 409 for the reset of the initial admin in OpenAPI (REQ-AUTH-025)", async () => {
+      const doc = getOpenApiDocument() as unknown as {
+        paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
+      };
+      expect(doc.paths["/api/v1/admin/users/{id}/reset"].post.responses).toHaveProperty("409");
     });
 
     it("deletes user and anonymizes references", async () => {

@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { logger } from "hono/logger";
+import { requestLogger } from "./middleware/request-logger.middleware.js";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import invariantRoutes from "./routes/invariants.js";
@@ -20,7 +20,7 @@ import path from "node:path";
 
 export const app = new Hono();
 
-app.use("*", logger());
+app.use("*", requestLogger());
 
 app.use(
   "/api/*",
