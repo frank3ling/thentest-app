@@ -6,7 +6,7 @@ When submitting a protocol entry (test result) via the ThenTest API or MCP tools
 ## Protocol Submission Format
 
 ### 1. Passed Results
-For `passed` results, the `summary` is optional. If provided, keep it short and factual (e.g., "Verified that newly created users appear in the user list within 500ms via public API.").
+For `passed` results, the `summary` is optional, except after an exploratory session (see section 4). If provided, keep it short and factual (e.g., "Verified that newly created users appear in the user list within 500ms via public API.").
 
 ### 2. Failed Results
 For `failed` results (meaning the invariant was checkable but violated), the `summary` is **mandatory** and MUST use the following Markdown structure:
@@ -48,6 +48,14 @@ For `not-testable` results (meaning a blocking issue, network error, or missing 
 *   Provide URLs, status codes, or errors encountered during the setup phase.
 ```
 
+### 4. Exploratory Sessions
+In an exploratory session you do not run a fixed test: you try to break the invariant along paths you choose. Not finding a violation is not proof that the invariant holds on every path.
+
+*   **`passed`**: the `summary` is **mandatory**. Name the paths you actually covered (e.g. "list, search and CSV export as tenant A user; direct links to 12 tenant B case IDs"). A `passed` only covers these paths.
+*   **`failed`**: use the structure from section 2. The execution path is the one that broke the invariant.
+*   **No path found**: if the session found no way to reach what the invariant talks about, report `not-testable` with the reason, not `passed`.
+*   Add the label `method: exploratory` and a `session` label to every entry from the session.
+
 ## Configuration
 When you are connected through the ThenTest MCP server, no further configuration is needed. When you call the CLI or the REST API instead, read `THENTEST_URL` and `THENTEST_TOKEN` from the environment. Never ask the user to paste a token into the conversation, and do not search project files for tokens.
 
@@ -58,3 +66,4 @@ Always categorize your protocol entry with context-specific labels:
 -   `release`: Version of the software under test (e.g., `v1.2.3`).
 -   `environment`: Environment name (e.g., `staging`, `production`, `local-ci`).
 -   `session`: Grouping identifier (e.g., CI job run ID, or agent exploration session ID).
+-   `method`: How the invariant was checked. Use `exploratory` for exploratory sessions (section 4).

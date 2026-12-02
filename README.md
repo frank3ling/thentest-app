@@ -52,13 +52,17 @@ is a `failed` result against a known ID with a summary, not a free-form note som
 first. A handful of invariants gives an agent a clear target; hundreds of step-by-step test cases
 bury it in paths.
 
+Not finding a violation is not proof. A `passed` from an exploratory session names the paths it
+covered in its summary, and a session that found no path to the invariant reports `not-testable`
+([reporting rules](prompts/PROTOCOL_REPORTING.md)).
+
 ## How it works
 
 1. **Draft** — an agent (MCP, CLI, REST API) or a person proposes invariants. They start as `pending`.
 2. **Review** — a person activates them in the web UI. Agents cannot activate, deactivate or
    archive; everything an agent creates is marked as AI-generated.
 3. **Verify** — agents, CI jobs or testers report `passed`, `failed` or `not-testable`, with a
-   summary for anything that is not `passed`.
+   summary for anything that is not `passed`, and for a `passed` from an exploratory session.
 4. **Track** — the dashboard shows which invariants hold. Results are **append-only**, invariants
    are archived instead of deleted.
 
