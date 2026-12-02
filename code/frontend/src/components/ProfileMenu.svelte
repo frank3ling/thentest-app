@@ -60,19 +60,27 @@
     }
   })
 
+  // REQ-UI-078 (PR-132): tabbing out of button and menu closes the menu. Only when focus lands on a
+  // known element outside — a click on non-focusable menu text (relatedTarget null) keeps it open;
+  // clicks outside are handled by handleClickOutside.
+  function handleFocusOut(e: FocusEvent) {
+    const next = e.relatedTarget as Node | null
+    if (open && next && !(e.currentTarget as HTMLElement).contains(next)) close()
+  }
+
   async function handleLogout() {
     close()
     await logout()
   }
 </script>
 
-<div class="dropdown-wrapper">
+<div class="dropdown-wrapper" onfocusout={handleFocusOut}>
+  <!-- Name from content, email first (REQ-UI-079, WCAG 2.5.3 Label in Name, PR-132). -->
   <button
     class="profile-btn"
     class:open
     bind:this={avatarBtn}
     onclick={toggle}
-    aria-label="User menu"
     aria-expanded={open}
     aria-haspopup="true"
   >
@@ -80,6 +88,7 @@
     {#if user}
       <span class="profile-email" title={user.email}>{user.email}</span>
     {/if}
+    <span class="sr-only">User menu</span>
     <svg class="chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
   </button>
 

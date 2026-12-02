@@ -411,7 +411,7 @@
     flex: 0;
     min-width: 130px;
     padding: 6px 12px;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-control);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: var(--color-text);

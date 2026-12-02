@@ -58,3 +58,19 @@ test('opening moves focus into the dialog, after the dialog has moved to <body> 
   expect(dialog.parentElement?.parentElement).toBe(document.body)
   expect(dialog.contains(document.activeElement)).toBe(true)
 })
+
+// REQ-A11Y-018 (PR-132): when the route changed while the dialog was open, the page change wins —
+// the dialog does not pull focus back to its trigger; App.svelte puts it on <main>.
+test('REQ-A11Y-018: no focus return to the trigger after a route change', async () => {
+  window.history.pushState(null, '', '/settings/users')
+  trigger.focus()
+  const { rerender } = render(Modal, {
+    target: app,
+    props: { isOpen: true, title: 'Confirm', onclose: () => {} },
+  })
+  window.history.pushState(null, '', '/dashboard')
+
+  await rerender({ isOpen: false, title: 'Confirm', onclose: () => {} })
+  expect(document.activeElement).not.toBe(trigger)
+  window.history.pushState(null, '', '/')
+})

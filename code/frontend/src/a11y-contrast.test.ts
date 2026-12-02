@@ -1,11 +1,16 @@
 import { describe, it, expect } from 'vitest'
-const files = import.meta.glob(['./global.css', './components/Sidebar.svelte'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>
+const files = import.meta.glob(
+  ['./global.css', './components/Sidebar.svelte', './components/common/FilterSelect.svelte', './components/SettingsTokens.svelte'],
+  {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }
+) as Record<string, string>
 const globalCss = files['./global.css']
 const sidebar = files['./components/Sidebar.svelte']
+const filterSelect = files['./components/common/FilterSelect.svelte']
+const settingsTokens = files['./components/SettingsTokens.svelte']
 
 // INV-A11Y-003 (F-FE-082): text pairs found below 4.5:1 in the self-test of 2026-12-01.
 
@@ -67,5 +72,47 @@ describe('text contrast ≥ 4.5:1 (INV-A11Y-003)', () => {
   it('placeholder text on input surface', () => {
     const r = rule(globalCss, '::placeholder')
     expect(contrast(r.color, 'var(--color-surface)')).toBeGreaterThanOrEqual(4.5)
+  })
+})
+
+// REQ-A11Y-020 / INV-A11Y-003 (PR-132, F-FE-087): the border of every input field uses
+// --color-border-control, which reaches 3:1 on all three surfaces a field can stand on.
+const SURFACES = ['var(--color-bg)', 'var(--color-surface)', 'var(--color-surface-raised)']
+
+function borderToken(decl: string | undefined): string {
+  const m = decl?.match(/var\((--color-[\w-]+)\)/)
+  if (!m) throw new Error(`No colour token in border: ${decl}`)
+  return m[1]
+}
+
+describe('input field borders ≥ 3:1 (REQ-A11Y-020)', () => {
+  it('--color-border-control reaches 3:1 on bg, surface and surface-raised', () => {
+    for (const surface of SURFACES) {
+      expect(contrast('var(--color-border-control)', surface), surface).toBeGreaterThanOrEqual(3)
+    }
+  })
+
+  it('global input, textarea and select use --color-border-control', () => {
+    expect(borderToken(rule(globalCss, 'select').border)).toBe('--color-border-control')
+  })
+
+  it('FilterSelect uses --color-border-control, hover gets lighter (text-muted)', () => {
+    // Leading newline + indent: a bare 'select' would also match inside '.filter-select'.
+    expect(borderToken(rule(filterSelect, '\n  select').border)).toBe('--color-border-control')
+    expect(borderToken(rule(filterSelect, 'select:hover')['border-color'])).toBe('--color-text-muted')
+  })
+
+  it('expiry select in the API key form uses --color-border-control', () => {
+    expect(borderToken(rule(settingsTokens, '.inline-form .token-expires').border)).toBe('--color-border-control')
+  })
+})
+
+// INV-A11Y-003: the focus ring reaches 3:1 on every surface (coverage for the invariant's
+// focus-ring clause, which the self-test does not measure).
+describe('focus ring ≥ 3:1 (INV-A11Y-003)', () => {
+  it('--color-primary-200 on bg, surface and surface-raised', () => {
+    for (const surface of SURFACES) {
+      expect(contrast('var(--color-primary-200)', surface), surface).toBeGreaterThanOrEqual(3)
+    }
   })
 })

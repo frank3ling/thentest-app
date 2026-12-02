@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { pageTitle } from './page-title'
+import { pageTitle, pageTopic } from './page-title'
 
 // REQ-A11Y-016 (F-FE-090): every page has a <title> that names its topic; the product name
 // comes last so the topic is read first.
@@ -37,4 +37,14 @@ test('REQ-A11Y-016: no two signed-in routes share a title', () => {
   const routes = ['dashboard', 'review', 'active', 'inactive', 'archived', 'protocol', 'create', 'playground', 'not-found']
   const titles = routes.map((route) => pageTitle({ route }, 'authenticated'))
   expect(new Set(titles).size).toBe(titles.length)
+})
+
+// REQ-A11Y-019 (PR-132): <main> is named after the page topic — the title without the product name.
+test('REQ-A11Y-019: pageTopic is the title without " — ThenTest"', () => {
+  expect(pageTopic({ route: 'dashboard' })).toBe('Dashboard')
+  expect(pageTopic({ route: 'settings', param: 'users' })).toBe('Users — Settings')
+  expect(pageTopic({ route: 'detail', param: 'x' })).toBe('Invariant Details')
+  for (const route of ['dashboard', 'review', 'protocol', 'create', 'not-found']) {
+    expect(pageTitle({ route }, 'authenticated')).toBe(`${pageTopic({ route })} — ThenTest`)
+  }
 })

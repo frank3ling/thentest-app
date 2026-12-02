@@ -18,7 +18,7 @@ test.describe('Logout Flow', () => {
     await login(page)
 
     // Open the user dropdown (avatar button) and click Sign out.
-    await page.click('button[aria-label="User menu"]')
+    await page.getByRole('button', { name: /User menu$/ }).click()
     await page.click('button:has-text("Sign out")')
 
     // Back on the login page: the login form is visible again.
@@ -28,7 +28,7 @@ test.describe('Logout Flow', () => {
 
   test('a protected route redirects to login after logout', async ({ page }) => {
     await login(page)
-    await page.click('button[aria-label="User menu"]')
+    await page.getByRole('button', { name: /User menu$/ }).click()
     await page.click('button:has-text("Sign out")')
 
     // Attempting to reach the app again lands on the login form (session cleared).

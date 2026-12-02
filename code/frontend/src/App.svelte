@@ -1,7 +1,8 @@
 <script lang="ts">
   import { checkSession, getAuthState } from './lib/auth.svelte'
-  import { parseRoute, navigate } from './lib/router.svelte'
-  import { pageTitle } from './lib/page-title'
+  import { parseRoute, navigate, getPath } from './lib/router.svelte'
+  import { pageTitle, pageTopic } from './lib/page-title'
+  import { tick } from 'svelte'
   import { fetchInvariants } from './lib/invariants'
   import { getLastSeenAt } from './lib/activity'
   import Login from './components/Login.svelte'
@@ -60,6 +61,24 @@
     if (authState !== 'loading') document.title = pageTitle(parsed, authState)
   })
 
+  // REQ-A11Y-018 (PR-132): after a route change between signed-in pages (click, back/forward, or a
+  // change following a dialog) focus moves to <main>, which is named after the page (REQ-A11Y-019).
+  // Not on the first signed-in render (initial load, right after login). tick(): run after a closing
+  // dialog has removed `inert` from #app.
+  let mainEl = $state<HTMLElement | null>(null)
+  let lastSignedInPath: string | null = null
+  $effect(() => {
+    const path = getPath()
+    if (authState !== 'authenticated') {
+      lastSignedInPath = null
+      return
+    }
+    if (lastSignedInPath !== null && lastSignedInPath !== path) {
+      tick().then(() => mainEl?.focus())
+    }
+    lastSignedInPath = path
+  })
+
   // Clear dot when navigating to the tab
   let lastListRoute = $state('')
   $effect(() => {
@@ -99,7 +118,7 @@
       navigate={navigate}
     />
 
-    <main id="main">
+    <main id="main" tabindex="-1" aria-label={pageTopic(parsed)} bind:this={mainEl}>
       {#if parsed.route === 'settings'}
         <Settings />
       {:else if parsed.route === 'playground'}

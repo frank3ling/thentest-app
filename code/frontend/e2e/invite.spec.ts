@@ -15,7 +15,7 @@ async function loginAsAdmin(page: Page) {
 }
 
 async function logout(page: Page) {
-  await page.click('button[aria-label="User menu"]')
+  await page.getByRole('button', { name: /User menu$/ }).click()
   await page.click('button:has-text("Sign out")')
   await expect(page.locator('#email')).toBeVisible()
 }

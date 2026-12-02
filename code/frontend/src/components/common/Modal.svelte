@@ -22,6 +22,7 @@
 
   let modalEl = $state<HTMLElement | null>(null)
   let previouslyFocusedEl: HTMLElement | null = null
+  let openedAtPath = ''
 
   // Unique per instance so two simultaneously mounted dialogs don't collide on
   // the aria-labelledby target (F-FE-050).
@@ -33,6 +34,7 @@
   function backdropAction(node: HTMLElement) {
     const app = document.getElementById('app')
     previouslyFocusedEl = document.activeElement as HTMLElement
+    openedAtPath = window.location.pathname
     document.body.appendChild(node)
     app?.setAttribute('inert', '')
     const card = node.querySelector<HTMLElement>('.modal-card')
@@ -41,6 +43,8 @@
       destroy() {
         app?.removeAttribute('inert')
         node.remove()
+        // After a route change the page change wins: App.svelte focuses <main> (REQ-A11Y-018, PR-132).
+        if (window.location.pathname !== openedAtPath) return
         const target = returnFocusTo ?? previouslyFocusedEl
         if (target?.isConnected) target.focus()
       }

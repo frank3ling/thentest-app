@@ -103,7 +103,8 @@ test('640px: navigation entries reachable by name', async ({ page }) => {
   }
   await expect(page.getByRole('link', { name: 'Create', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'ThenTest', exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'User menu', exact: true })).toBeVisible()
+  // Name starts with the email, ends with "User menu" (REQ-UI-079, PR-132).
+  await expect(page.getByRole('button', { name: /^admin@test\.local User menu$/ })).toBeVisible()
 
   // Settings variant (REQ-UI-047, PR-130): groups keep their names, entries reachable by name.
   // Same test as above on purpose: login is rate-limited to 20 per 15 minutes (auth.ts).
@@ -114,6 +115,13 @@ test('640px: navigation entries reachable by name', async ({ page }) => {
     await expect(page.getByRole('link', { name, exact: true })).toBeVisible()
   }
   await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveAttribute('aria-current', 'page')
+
+  // REQ-A11Y-018/-019 (PR-132): after a route change — click or browser back — focus is on <main>,
+  // which carries the page topic as its name. Same test on purpose: login budget (see above).
+  await page.getByRole('link', { name: 'API keys', exact: true }).click()
+  await expect(page.getByRole('main', { name: 'API keys — Settings' })).toBeFocused()
+  await page.goBack()
+  await expect(page.getByRole('main', { name: 'Users — Settings' })).toBeFocused()
 
   // Narrow window: the user table scrolls inside its wrapper instead of squeezing cells, so every
   // row keeps one line and every cell — the action buttons included — fills its row (PR-130).

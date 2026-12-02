@@ -28,12 +28,17 @@ const settingsTopics: Record<string, string> = {
   tokens: 'API keys',
 }
 
+/** Topic of a signed-in page — the accessible name of <main> (REQ-A11Y-019, PR-132). */
+export function pageTopic(parsed: { route: string; param?: string }): string {
+  if (parsed.route === 'settings') return `${settingsTopics[parsed.param ?? 'profile'] ?? 'Settings'} — Settings`
+  return routeTopics[parsed.route] ?? 'Page Not Found'
+}
+
 export function pageTitle(parsed: { route: string; param?: string }, authState: string): string {
   let topic: string
   if (parsed.route === 'invite') topic = 'Set your password'
   else if (parsed.route === 'reset') topic = 'Reset password'
   else if (authState !== 'authenticated') topic = 'Sign in'
-  else if (parsed.route === 'settings') topic = `${settingsTopics[parsed.param ?? 'profile'] ?? 'Settings'} — Settings`
-  else topic = routeTopics[parsed.route] ?? 'Page Not Found'
+  else topic = pageTopic(parsed)
   return `${topic} — ${PRODUCT}`
 }

@@ -68,7 +68,7 @@
        visible distance from the right border. */
     appearance: none;
     padding: 6px 30px 6px 10px;
-    border: 1px solid var(--color-border);
+    border: 1px solid var(--color-border-control);
     border-radius: var(--radius);
     background: var(--color-surface-raised);
     color: inherit;
@@ -80,8 +80,9 @@
     outline: none;
   }
 
+  /* Hover lighter than rest (REQ-A11Y-020); focus/active stay primary (design-system.md, PR-132). */
   select:hover {
-    border-color: color-mix(in srgb, var(--color-white) 20%, transparent);
+    border-color: var(--color-text-muted);
   }
 
   select:focus {
