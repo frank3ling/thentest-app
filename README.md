@@ -156,6 +156,14 @@ All settings are environment variables of the container.
 | `ROLES_ENABLED` | `false` | `true`: users invited later become plain users without access to user and API-key management (the first admin stays admin). Roles cannot be changed afterwards. |
 | `ADMIN_RESET` | `false` | Admin recovery, see below. |
 
+### HTTPS
+
+ThenTest itself speaks plain HTTP. Outside `localhost`, put it behind a reverse proxy that
+terminates TLS (Caddy, nginx, Traefik) and set `TRUST_PROXY=true`. The image runs with
+`NODE_ENV=production`, so the session cookie carries the **`Secure`** flag: browsers send it only
+over HTTPS or to `localhost`, and logging in over plain HTTP from another host does not work.
+API keys travel as Bearer tokens, so the same applies to MCP clients and the CLI.
+
 ### Backup
 
 All data lives in one SQLite file in the `thentest-data` volume. Copy the volume while the container

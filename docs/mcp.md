@@ -27,6 +27,24 @@ claude mcp add --transport http thentest http://localhost:3000/mcp \
 }
 ```
 
+## Stdio clients
+
+Clients that only start local stdio servers use `thentest mcp` from the
+CLI. It relays every message unchanged to the
+instance's `/mcp` endpoint and has no tools of its own:
+
+```json
+{
+  "mcpServers": {
+    "thentest": {
+      "command": "thentest",
+      "args": ["mcp"],
+      "env": { "THENTEST_URL": "http://localhost:3000", "THENTEST_TOKEN": "<your-api-key>" }
+    }
+  }
+}
+```
+
 ## Tools
 
 `create_invariant`, `list_invariants`, `get_invariant`, `update_invariant` (fields only, not the

@@ -4,7 +4,7 @@ import { readFileSync } from "fs";
 import * as schema from "./schema.js";
 
 /**
- * Database — see products/thentest/spec/persistence.md.
+ * Database.
  *
  * Embedded SQLite via the async libSQL client, WAL mode (INV-DB-001). The file
  * path comes from DATABASE_PATH, defaulting to ./data/invariants.db. Driver

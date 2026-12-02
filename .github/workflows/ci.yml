@@ -232,7 +232,7 @@ jobs:
           ./scripts/zap-scan.sh --baseline
 
       # The scan is informative (never fails the job), so its findings are only visible if the
-      # report is kept. Transfer them to FINDINGS.md by hand (teststrategie.md).
+      # report is kept; review it after each run.
       - name: Upload ZAP report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -356,10 +356,12 @@ jobs:
             TAG_VER="${GHCR_IMAGE}:${BRANCH_NAME}"
           fi
 
+          # `latest` only moves with a release tag; a push to main gets its commit SHA only,
+          # so `docker pull …:latest` never picks up unreleased work.
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "tags=${TAG_LATEST},${TAG_SHA},${TAG_VER}" >> "$GITHUB_OUTPUT"
           else
-            echo "tags=${TAG_LATEST},${TAG_SHA}" >> "$GITHUB_OUTPUT"
+            echo "tags=${TAG_SHA}" >> "$GITHUB_OUTPUT"
           fi
 
       # --- Build and Push Docker image ---

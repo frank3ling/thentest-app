@@ -15,7 +15,7 @@ Draft the invariants in the following JSON format:
   {
     "title": "Short descriptive title of the invariant",
     "statement": "Timeless, one-sentence statement of what must hold true",
-    "severity": "critical" | "high" | "medium" | "low",
+    "severity": "one of: critical, high, medium, low",
     "assertion": "Machine-readable description of how to verify this",
     "failureIndicator": "Symptom observed when this invariant is violated",
     "referenceUrl": "Link to the original User Story / Jira Ticket",

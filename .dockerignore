@@ -1,0 +1,18 @@
+# Keep the build context small and free of local state: the Dockerfile copies
+# code/frontend/ as a whole, so local node_modules, builds and databases would
+# otherwise end up in the image build.
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+**/data
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/.env
+**/.env.*
+**/.DS_Store
+docs
+hooks
+scripts
