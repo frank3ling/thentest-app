@@ -19,7 +19,10 @@ WORKDIR /app
 # image was built. Force them to their latest patched versions at build time
 # rather than waiting on an upstream image rebuild (Docker Sec Scan gate:
 # CRITICAL/HIGH must be clean).
-RUN apk update && apk upgrade --no-cache
+# OS_PATCH_DATE (set by CI to the current day) invalidates this layer daily;
+# otherwise the GHA build cache keeps serving an upgrade from an older build.
+ARG OS_PATCH_DATE=unset
+RUN echo "OS patch date: ${OS_PATCH_DATE}" && apk update && apk upgrade --no-cache
 COPY --chown=node:node code/api/package.json code/api/package-lock.json ./
 # npm's own bundled dependencies (tar, brace-expansion, ...) get flagged by
 # the same scan, but that code never runs in the shipped container — CMD
