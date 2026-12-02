@@ -21,7 +21,7 @@ test.describe('Admin Token Flow', () => {
     await page.goto('/settings/tokens')
 
     await page.fill('input[aria-label="Token name"]', name)
-    await page.click('button:has-text("Create token")')
+    await page.click('button:has-text("Create API key")')
 
     // The secret is shown exactly once in the copy field.
     const tokenInput = page.locator('#copy-modal-input')
@@ -41,7 +41,7 @@ test.describe('Admin Token Flow', () => {
     await loginAsAdmin(page)
     await page.goto('/settings/tokens')
     await page.fill('input[aria-label="Token name"]', name)
-    await page.click('button:has-text("Create token")')
+    await page.click('button:has-text("Create API key")')
 
     // Wait for the copy-secret modal to actually mount before closing it —
     // otherwise Escape can fire before its keydown listener attaches and the
@@ -51,7 +51,7 @@ test.describe('Admin Token Flow', () => {
     await expect(page.locator('.modal-backdrop')).not.toBeVisible()
 
     const row = page.locator('tr', { hasText: name })
-    await row.getByRole('button', { name: 'Delete' }).click() // revoke trigger
+    await row.getByRole('button', { name: 'Revoke' }).click()
     // Confirm in the dialog (danger button label is the default "Confirm").
     await page.getByRole('button', { name: 'Confirm' }).click()
 
@@ -68,7 +68,7 @@ test.describe('Admin Token Flow', () => {
     await loginAsAdmin(page)
     await page.goto('/settings/tokens')
     await page.fill('input[aria-label="Token name"]', name)
-    await page.click('button:has-text("Create token")')
+    await page.click('button:has-text("Create API key")')
 
     await expect(page.locator('#copy-modal-input')).toBeVisible()
     await page.keyboard.press('Escape')

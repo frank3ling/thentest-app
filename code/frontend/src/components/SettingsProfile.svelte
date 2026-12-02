@@ -49,7 +49,7 @@
 <section>
   <h2>Profile</h2>
   <div class="header-info">
-    <p class="hint">Manage your personal account details, email, and password.</p>
+    <p class="hint">Change the password you use to sign in.</p>
   </div>
 
   <div class="panel-container">

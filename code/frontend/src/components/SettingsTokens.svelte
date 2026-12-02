@@ -29,13 +29,13 @@
     expiry30: '30 days',
     expiry60: '60 days',
     expiry90: '90 days',
-    btnCreate: 'Create token',
-    modalTitle: 'System token created',
-    modalWarning: 'This token is shown only once. Copy it now — you won\'t be able to see it again.',
+    btnCreate: 'Create API key',
+    modalTitle: 'API key created',
+    modalWarning: 'This API key is shown only once. Copy it now.',
     btnCopy: 'Copy',
     activeKeysTitle: 'Active API keys',
     showInactive: 'Show inactive keys',
-    deleteKey: 'Delete',
+    revokeKey: 'Revoke',
     rotateKey: 'Rotate',
     revokedLabel: 'Revoked',
     rotateModalTitle: 'System token rotated',
@@ -117,11 +117,11 @@
   }
 
   function requestRevoke(token: SystemToken) {
-    confirmMessage = `Delete token "${token.name}"? API calls using this token will immediately fail.`
+    confirmMessage = `Revoke API key "${token.name}"? API calls using this key will immediately fail.`
     confirmAction = async () => {
       try {
         await revokeToken(token.id)
-        showSuccess('Token deleted')
+        showSuccess('API key revoked')
         await loadTokens()
       } catch (e: any) {
         error = e.message || 'Failed to revoke token'
@@ -247,7 +247,7 @@
             <td class="actions">
               {#if !token.revokedAt}
                 <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)}>{t.rotateKey}</Button>
-                <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)}>{t.deleteKey}</Button>
+                <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)}>{t.revokeKey}</Button>
               {:else}
                 <StatusBadge status="archived" label={t.revokedLabel} />
               {/if}

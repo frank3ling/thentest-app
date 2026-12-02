@@ -57,7 +57,8 @@ export function parseRoute(): { route: string; param?: string } {
   if (invMatch) return { route: 'detail', param: invMatch[1] }
 
   // /settings/:page
-  const settingsMatch = path.match(/^\/settings\/(.+)$/)
+  // Unknown settings pages fall through to not-found instead of showing Profile.
+  const settingsMatch = path.match(/^\/settings\/(profile|users|tokens)$/)
   if (settingsMatch) return { route: 'settings', param: settingsMatch[1] }
 
   // /settings → redirect to profile
