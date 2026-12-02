@@ -6,7 +6,6 @@ export interface ProtocolFilters {
   invariantId?: string;
   result?: "passed" | "failed" | "not-testable";
   severity?: "critical" | "high" | "medium" | "low";
-  createdBy?: string;
   testedAfter?: string;
   testedBefore?: string;
   labelFilters?: Array<{ key: string; value: string }>;
@@ -20,7 +19,6 @@ function protocolConditions(filters: ProtocolFilters): SQL[] {
   if (filters.testedAfter) conditions.push(gte(protocolEntries.testedAt, filters.testedAfter));
   if (filters.testedBefore) conditions.push(lte(protocolEntries.testedAt, filters.testedBefore));
   if (filters.severity) conditions.push(eq(invariants.severity, filters.severity));
-  if (filters.createdBy) conditions.push(eq(protocolEntries.createdBy, filters.createdBy));
 
   for (const lf of filters.labelFilters ?? []) {
     conditions.push(

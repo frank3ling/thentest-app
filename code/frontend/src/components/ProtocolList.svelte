@@ -39,11 +39,9 @@
   let filterResult = $state<'all' | 'passed' | 'failed' | 'not-testable'>('all')
   let filterTimeframe = $state<'all' | '24h' | '7d' | '30d'>('all')
   let filterSeverity = $state<'all' | 'critical' | 'high' | 'medium' | 'low'>('all')
-  let filterActor = $state('all')
   let filterLabelKey = $state('')
   let filterLabelValue = $state('')
 
-  let availableActors = $state<{ id: string; name: string }[]>([])
   let availableLabelKeys = $state<string[]>([])
   let availableLabelValues = $state<string[]>([])
 
@@ -65,15 +63,12 @@
         invariants = newInvMap
       }
 
-      const actorsMap = new Map<string, string>()
       const labelKeys = new Set<string>()
       res.data.forEach(entry => {
-        actorsMap.set(entry.createdBy, entry.createdByDisplay || entry.createdBy)
         if (entry.labels) {
           Object.keys(entry.labels).forEach(k => labelKeys.add(k))
         }
       })
-      availableActors = Array.from(actorsMap.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
       availableLabelKeys = [...labelKeys].sort()
     } catch { /* ignore */ }
   }
@@ -108,10 +103,6 @@
 
       if (filterSeverity !== 'all') {
         params.set('severity', filterSeverity)
-      }
-
-      if (filterActor !== 'all') {
-        params.set('createdBy', filterActor)
       }
 
       // Timeframe logic
@@ -169,11 +160,6 @@
     page = 1
   }
 
-  function handleFilterActor(actor: string) {
-    filterActor = actor
-    page = 1
-  }
-
   function updateLabelValues() {
     if (!filterLabelKey) {
       availableLabelValues = []
@@ -202,7 +188,6 @@
     filterResult = 'all'
     filterTimeframe = 'all'
     filterSeverity = 'all'
-    filterActor = 'all'
     filterLabelKey = ''
     filterLabelValue = ''
     availableLabelValues = []
@@ -222,8 +207,6 @@
     filterTimeframe;
     // eslint-disable-next-line no-unused-expressions
     filterSeverity;
-    // eslint-disable-next-line no-unused-expressions
-    filterActor;
     // eslint-disable-next-line no-unused-expressions
     filterLabelKey;
     // eslint-disable-next-line no-unused-expressions
@@ -294,16 +277,6 @@
       ariaLabel="Filter by severity"
       placeholder="Severity"
       onchange={() => handleFilterSeverity(filterSeverity)}
-    />
-
-    <FilterSelect
-      id="filter-actor"
-      bind:value={filterActor}
-      emptyValue="all"
-      options={availableActors.map(a => ({ value: a.id, label: a.name }))}
-      ariaLabel="Filter by actor"
-      placeholder="Performed by"
-      onchange={() => handleFilterActor(filterActor)}
     />
 
     <FilterSelect

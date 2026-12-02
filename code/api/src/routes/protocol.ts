@@ -20,7 +20,6 @@ const listQuerySchema = z.object({
   invariantId: z.string().optional(),
   result: z.enum(["passed", "failed", "not-testable"]).optional(),
   severity: z.enum(["critical", "high", "medium", "low"]).optional(),
-  createdBy: z.string().optional(),
   sessionId: z.string().optional(),
   release: z.string().optional(),
   testedAfter: z.string().datetime().optional(),
@@ -54,16 +53,8 @@ app.get("/", async (c) => {
     return c.json({ error: "Invalid query parameters", details: parsed.error.issues }, 400);
   }
 
-  const {
-    invariantId,
-    result,
-    severity,
-    createdBy,
-    sessionId,
-    release,
-    testedAfter,
-    testedBefore,
-  } = parsed.data;
+  const { invariantId, result, severity, sessionId, release, testedAfter, testedBefore } =
+    parsed.data;
   const limit = parsed.data.limit ?? 50;
   const offset = parsed.data.offset ?? 0;
 
@@ -81,7 +72,6 @@ app.get("/", async (c) => {
         invariantId,
         result,
         severity,
-        createdBy,
         testedAfter,
         testedBefore,
         labelFilters,

@@ -190,39 +190,25 @@ describe("protocolService create/list behaviour", () => {
     });
   });
 
-  it("filters by severity, creator and tested-at window", async () => {
-    const creator: AuthContext = { ...auth, userId: `svc-creator-${randomUUID()}` };
-    await protocolService.createProtocolEntry({ invariantId: invId, result: "failed" }, creator);
-    await protocolService.createProtocolEntry(
-      { invariantId: otherInvId, result: "failed" },
-      creator,
-    );
-
-    const bySeverity = await protocolService.listProtocolEntries(
-      { createdBy: creator.userId, severity: "critical" },
-      50,
-      0,
-    );
-    expect(bySeverity.total).toBe(1);
-    expect(bySeverity.data.map((e) => e.invariantId)).toEqual([invId]);
-
-    const byCreator = await protocolService.listProtocolEntries(
-      { createdBy: creator.userId },
-      50,
-      0,
-    );
-    expect(byCreator.total).toBe(2);
+  it("filters by severity and tested-at window", async () => {
+    await protocolService.createProtocolEntry({ invariantId: invId, result: "failed" }, auth);
+    await protocolService.createProtocolEntry({ invariantId: otherInvId, result: "failed" }, auth);
+    // Severity comes from the invariant, not from the entry.
+    const total = async (invariantId: string, severity: "critical" | "low") =>
+      (await protocolService.listProtocolEntries({ invariantId, severity }, 50, 0)).total;
+    expect(await total(invId, "critical")).toBeGreaterThan(0);
+    expect(await total(invId, "low")).toBe(0);
+    expect(await total(otherInvId, "low")).toBe(1);
+    expect(await total(otherInvId, "critical")).toBe(0);
 
     const future = new Date(Date.now() + 86_400_000).toISOString();
     const past = new Date(Date.now() - 86_400_000).toISOString();
-    const after = (testedAfter: string) =>
-      protocolService.listProtocolEntries({ createdBy: creator.userId, testedAfter }, 50, 0);
-    const before = (testedBefore: string) =>
-      protocolService.listProtocolEntries({ createdBy: creator.userId, testedBefore }, 50, 0);
-    expect((await after(past)).total).toBe(2);
-    expect((await after(future)).total).toBe(0);
-    expect((await before(future)).total).toBe(2);
-    expect((await before(past)).total).toBe(0);
+    const count = async (f: { testedAfter?: string; testedBefore?: string }) =>
+      (await protocolService.listProtocolEntries({ invariantId: otherInvId, ...f }, 50, 0)).total;
+    expect(await count({ testedAfter: past })).toBe(1);
+    expect(await count({ testedAfter: future })).toBe(0);
+    expect(await count({ testedBefore: future })).toBe(1);
+    expect(await count({ testedBefore: past })).toBe(0);
   });
 });
 
