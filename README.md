@@ -6,15 +6,45 @@ assistants, CI pipelines or people verify the invariants and report the result.
 
 ## Why invariants
 
-In **Given → When → Then**, the *Then* is the outcome that must hold. A step-by-step test case
-describes **how** to test and breaks with every UI change. An invariant describes only **what** must
-be true:
+In **Given → When → Then**, the *Then* is the outcome that must hold. Most *Thens* do not depend
+on the path that led there:
 
-> A newly created user must always be visible in the user list.
+```gherkin
+Given a clerk of tenant A is signed in
+When they open the case list
+Then they see only cases of tenant A
+```
 
-Whether that is checked through the UI, the API or the database is up to whoever checks it, and can
-change without touching the invariant. Unit tests stay where they are; invariants cover the promises
-your system makes to its users.
+Generalised, this becomes an invariant:
+
+> A user never sees data of another tenant — not in the list, search, direct link, export or API.
+
+The acceptance criterion checks one path. The invariant holds for all of them, and points to the
+tests the story never asked for.
+
+| | Test case | Invariant |
+|---|---|---|
+| Describes | steps on one path | a state that must hold |
+| Survives a UI redesign | rarely | yes |
+| Readable for product owners | partly | yes |
+| Grows | with every story | slowly |
+
+Test cases do not go away, they move one level down. ThenTest keeps the top level:
+
+| Level | Question | Changes when |
+|---|---|---|
+| **Invariant** | What must always hold? | the domain changes |
+| Scenarios | Which paths do we check? | features are added |
+| Execution | Unit test, Playwright, exploratory session | UI or tooling changes |
+
+### An oracle for exploratory testing
+
+In the agile testing quadrants, automated checks of a *Then* live in Q2 and already have an
+artefact: the test. **Q3** (exploratory testing, critiquing the product) usually leaves nothing
+behind but session notes. An AI agent can explore an application, but without an oracle it only
+finds technical errors. Given an invariant, it has a statement to try to break, and its finding
+reads `failed` against a known ID instead of prose someone has to triage. Fifteen invariants fit
+into a context window. Hundreds of step-by-step test cases do not.
 
 ## How it works
 
