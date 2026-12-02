@@ -5,7 +5,7 @@ import { protocolService } from "../services/protocol.service.js";
 import { loadPromptFile } from "../utils.js";
 import { invariantFields, updateInvariantSchema } from "../schemas/invariant.js";
 import { PROMPT_CATALOG } from "../prompts/catalog.js";
-import { Attachment } from "../openapi/registry.js";
+import { Attachment, SUMMARY_DESCRIPTION, NOTES_DESCRIPTION } from "../openapi/registry.js";
 import { isSummaryMissing } from "../schemas/protocol.js";
 
 const REFERENCE_URL_HINT = "http(s) URL to the source requirement (Jira, Git, Confluence)";
@@ -192,18 +192,8 @@ export function createMcpServer(tokenId?: string): McpServer {
     {
       invariantId: z.string().describe("ID of the invariant being verified"),
       result: z.enum(["passed", "failed", "not-testable"]),
-      notes: z
-        .string()
-        .optional()
-        .describe(
-          "Observation (legacy, maps to summary). For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
-        ),
-      summary: z
-        .string()
-        .optional()
-        .describe(
-          "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
-        ),
+      notes: z.string().optional().describe(NOTES_DESCRIPTION),
+      summary: z.string().optional().describe(SUMMARY_DESCRIPTION),
       agent: z.string().optional().describe("Name/ID of the verifying agent"),
       sessionId: z.string().optional().describe("Session ID for grouping"),
       release: z.string().optional().describe("Release/version being tested"),

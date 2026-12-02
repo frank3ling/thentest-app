@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { ProtocolResult, Attachment } from "../openapi/registry.js";
+import {
+  ProtocolResult,
+  Attachment,
+  SUMMARY_DESCRIPTION,
+  NOTES_DESCRIPTION,
+} from "../openapi/registry.js";
 
 /**
  * Request fields of POST /api/v1/protocol — one definition for validation (routes/protocol.ts)
@@ -12,10 +17,10 @@ export const protocolEntryFields = {
   agent: z.string().optional(),
   sessionId: z.string().optional(),
   release: z.string().optional(),
-  notes: z.string().optional(),
+  notes: z.string().optional().describe(NOTES_DESCRIPTION),
   context: z.record(z.string(), z.string()).optional(),
   // New keys
-  summary: z.string().optional(),
+  summary: z.string().optional().describe(SUMMARY_DESCRIPTION),
   attachments: z.array(Attachment).optional(),
   labels: z.record(z.string(), z.string()).optional(),
 };

@@ -81,15 +81,23 @@ export function makePaginatedSchema<T extends z.ZodTypeAny>(itemSchema: T) {
   });
 }
 
+/**
+ * Description of the protocol `summary` field, shared by the OpenAPI request and response schema
+ * and the MCP tool (PR-126: exploratory passed; PR-128: no credentials or personal data).
+ */
+const SUMMARY_RULES =
+  "For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template). " +
+  "A passed result from an exploratory session MUST name the paths that were covered. " +
+  "Never include credentials (passwords, tokens, cookies, API keys) or personal data of real users: entries cannot be deleted. Replace such values with [REDACTED].";
+export const SUMMARY_DESCRIPTION = `Markdown summary of verification. ${SUMMARY_RULES}`;
+export const NOTES_DESCRIPTION = `Observation (legacy, maps to summary). ${SUMMARY_RULES}`;
+
 export const ProtocolEntry = z
   .object({
     id: z.string().uuid(),
     invariantId: z.string(),
     result: ProtocolResult,
-    summary: z.string().nullable().openapi({
-      description:
-        "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
-    }),
+    summary: z.string().nullable().openapi({ description: SUMMARY_DESCRIPTION }),
     attachments: z.array(Attachment).nullable(),
     labels: z.record(z.string(), z.string()),
     testedAt: z.string().datetime(),

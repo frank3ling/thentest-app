@@ -324,7 +324,7 @@ describe("MCP tools/list output (PR-124)", () => {
                 "type": "object",
               },
               "notes": {
-                "description": "Observation (legacy, maps to summary). For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
+                "description": "Observation (legacy, maps to summary). For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template). A passed result from an exploratory session MUST name the paths that were covered. Never include credentials (passwords, tokens, cookies, API keys) or personal data of real users: entries cannot be deleted. Replace such values with [REDACTED].",
                 "type": "string",
               },
               "release": {
@@ -344,7 +344,7 @@ describe("MCP tools/list output (PR-124)", () => {
                 "type": "string",
               },
               "summary": {
-                "description": "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template).",
+                "description": "Markdown summary of verification. For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template). A passed result from an exploratory session MUST name the paths that were covered. Never include credentials (passwords, tokens, cookies, API keys) or personal data of real users: entries cannot be deleted. Replace such values with [REDACTED].",
                 "type": "string",
               },
             },
@@ -423,5 +423,21 @@ describe("MCP tools/list output (PR-124)", () => {
         },
       ]
     `);
+  });
+
+  // PR-128: the summary/notes descriptions name the data rule and the exploratory passed.
+  it("describes summary and notes of create_protocol_entry with the data rule (PR-128)", async () => {
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    await createMcpServer().connect(st);
+    const client = new Client({ name: "pr-128", version: "1.0.0" }, { capabilities: {} });
+    await client.connect(ct);
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === "create_protocol_entry");
+    const props = tool?.inputSchema.properties as Record<string, { description?: string }>;
+    for (const field of ["summary", "notes"]) {
+      expect(props[field].description).toMatch(/credentials/i);
+      expect(props[field].description).toMatch(/personal data/i);
+      expect(props[field].description).toMatch(/exploratory/i);
+    }
   });
 });

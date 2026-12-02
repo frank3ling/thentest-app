@@ -55,4 +55,18 @@ describe("PROTOCOL_REPORTING.md — exploratory sessions (PR-126)", () => {
     expect(labels).toMatch(/^-\s+`method`:[^\n]*`method=exploratory`/m);
     expect(exploratory()).toContain("`method=exploratory`");
   });
+
+  it("forbids credentials and personal data in summary, labels and attachments (PR-128)", () => {
+    const data = section(/^### \d+\. Credentials and Personal Data$/m);
+    expect(data).toMatch(/`summary`[^\n]*labels[^\n]*attachments/i);
+    expect(data).toMatch(/credentials|tokens|cookies/i);
+    expect(data).toMatch(/personal data of real/i);
+    expect(data).toMatch(/cannot be (deleted|removed)/i);
+    expect(data).toMatch(/test (data|accounts) you created/i);
+  });
+
+  it("asks to redact diagnostic data with [REDACTED] (PR-128)", () => {
+    expect(section(/^#### 4\. Diagnostic Data$/m)).toContain("[REDACTED]");
+    expect(section(/^#### 2\. Context & Diagnostics$/m)).toContain("[REDACTED]");
+  });
 });

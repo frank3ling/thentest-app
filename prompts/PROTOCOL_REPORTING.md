@@ -29,7 +29,7 @@ Provide the sequence of actions leading to the violation:
 3.  `THEN` / Verification: ...
 
 #### 4. Diagnostic Data
-Include relevant console logs, stack traces, database states, or API response bodies:
+Include relevant console logs, stack traces, database states, or API response bodies. Replace credentials and personal data of real users with `[REDACTED]` and keep the field name (e.g. `Authorization: [REDACTED]`, see section 5):
 ```json
 <error-payload-or-logs>
 ```
@@ -46,6 +46,7 @@ For `not-testable` results (meaning a blocking issue, network error, or missing 
 
 #### 2. Context & Diagnostics
 *   Provide URLs, status codes, or errors encountered during the setup phase.
+*   Replace credentials and personal data of real users with `[REDACTED]` (see section 5).
 ```
 
 ### 4. Exploratory Sessions
@@ -57,6 +58,14 @@ In an exploratory session you do not run a fixed test: you try to break the inva
 *   **`failed`**: use the structure from section 2. The execution path is the one that broke the invariant.
 *   **No path found**: if the session found no way to reach what the invariant talks about, report `not-testable` with the reason, not `passed`.
 *   Add the label `method=exploratory` to every entry from the session, and group the entries with a session identifier (see Recommended Labels).
+
+### 5. Credentials and Personal Data
+This applies to every result. The `summary`, the labels and the attachments of an entry must not contain credentials (passwords, tokens, cookies, session IDs, API keys) or personal data of real users or customers of the system under test (names, email addresses, customer numbers). Protocol entries are append-only: once written, they cannot be deleted or corrected.
+
+*   Replace such a value with `[REDACTED]` and keep the field name, so the diagnostic value stays (e.g. `Authorization: [REDACTED]`, `Set-Cookie: [REDACTED]`).
+*   `agent`, `sessionId`, `release` and `context` are stored as labels, so the rule applies to them too.
+*   Attachments: no URLs with a token or signature in the query string, no screenshots that show credentials.
+*   Test data and test accounts you created yourself are fine (e.g. `clerk-a@example.com` in a test tenant).
 
 ## Configuration
 When you are connected through the ThenTest MCP server, no further configuration is needed. When you call the CLI or the REST API instead, read `THENTEST_URL` and `THENTEST_TOKEN` from the environment. Never ask the user to paste a token into the conversation, and do not search project files for tokens.
