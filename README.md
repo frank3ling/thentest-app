@@ -1,10 +1,23 @@
-# ThenTest
+# ThenTest — self-hosted invariant register and test oracle for AI agents and CI
+
+[![License: FSL-1.1-Apache-2.0](https://img.shields.io/badge/License-FSL--1.1--Apache--2.0-blue.svg)](LICENSE)
 
 ThenTest is a self-hosted register for **invariants** — statements about your system that must
-always hold — and a log of every check against them. ThenTest does not run tests: AI coding
-assistants, CI pipelines or people verify the invariants and report the result.
+always hold — and an append-only log of every check against them. ThenTest does not run tests: AI
+coding assistants, CI pipelines or people verify the invariants and report `passed`, `failed` or
+`not-testable` via **MCP**, **REST API** or **CLI**.
 
-## Why invariants
+**At a glance**
+
+| | |
+|---|---|
+| Deployment | one Docker container, on-prem, no telemetry |
+| Storage | embedded SQLite file |
+| Interfaces | web UI, MCP server (`/mcp`, Streamable HTTP), REST API (OpenAPI), CLI |
+| Agent guardrails | agents draft, edit and report; only people activate, deactivate or archive invariants |
+| License | FSL-1.1-Apache-2.0, no paid tier, no feature gate |
+
+## Why invariants instead of test cases
 
 In **Given → When → Then**, the *Then* is the outcome that must hold. Many *Thens* do not depend
 on the path that led there:
@@ -37,7 +50,7 @@ Test cases do not go away, they move one level down. ThenTest keeps the top leve
 | Scenarios (outside ThenTest) | Which paths do we check? | features are added |
 | Execution (outside ThenTest) | Unit test, Playwright, exploratory session | UI or tooling changes |
 
-### An oracle for exploratory testing
+### A test oracle for exploratory testing and AI agents
 
 The agile testing quadrants (Marick; Crispin/Gregory) sort tests by whether they face the business
 or the technology, and whether they support the team or critique the product. Business-facing
@@ -75,9 +88,7 @@ Agents are instructed to use the same key.
 
 ![Invariant detail: statement, assertion, failure indicator and recent verification runs](docs/images/invariant.png)
 
-ThenTest runs as one container with an embedded SQLite file and sends no telemetry.
-
-## Quickstart
+## Quickstart (Docker)
 
 ```bash
 docker run -d \
@@ -104,10 +115,25 @@ JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compos
 with the CLI, or use the REST API directly
 ([openapi.json](openapi.json), also served at `/api/v1/openapi.json`).
 
-## Prompts for AI agents
+## Connecting AI agents (MCP server, prompts)
 
-An agent connected via MCP does not need to be told what a good invariant or a useful failure
-report looks like. The instance ships **five prompt templates** for that, served as MCP prompts and
+ThenTest serves the **Model Context Protocol** at `/mcp`. Claude Code, Cursor and other MCP clients
+connect over HTTP with an API key as Bearer token ([setup](docs/mcp.md)); clients limited to stdio
+use `thentest mcp` from the CLI:
+
+```bash
+claude mcp add --transport http thentest http://localhost:3000/mcp \
+  --header "Authorization: Bearer <your-api-key>"
+```
+
+The MCP tools cover drafting, reading and updating invariants and creating and reading protocol
+entries (`create_invariant`, `list_invariants`, `create_protocol_entry`, …). Status changes are not
+among them. Agents without MCP use the CLI; it
+also ships an agent skill (Agent Skills format) that tells any agent when to draft an invariant and
+how to report.
+
+The instance ships **five prompt templates** that tell an agent what a good invariant or a useful
+failure report looks like, served as MCP prompts and
 via `GET /api/v1/prompts/<name>`: `draft_invariants` (from a user story), `migrate_testcases` (from
 existing test cases), `reporting_instructions` (structure of `failed` and `not-testable` summaries,
 and what an exploratory session reports), `analyze_failures` and `explain_invariant`.
@@ -160,6 +186,21 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
   without `ADMIN_RESET` before the next restart** — otherwise the restart removes the new admin again.
 - **Docker Compose** builds the image from this repository and names the volume
   `<project>_thentest-data`, so it shares no data with a container started via `docker run`.
+
+## FAQ
+
+**Does ThenTest run my tests?** No. Your test suite, CI job, AI agent or a person runs the check and
+reports the result; ThenTest stores it against the invariant.
+
+**Can an AI agent activate or delete invariants?** No. Agents create `pending` invariants, marked as
+AI-generated, and report results. Activating, deactivating and archiving happen in the web UI.
+Invariants are archived, never deleted; results are append-only.
+
+**Where is my data?** In one SQLite file in a Docker volume on your own host. ThenTest sends no
+telemetry.
+
+**How do I report results from CI?** With the CLI
+(`thentest report --from results.json`, GitHub Actions example included) or the REST API.
 
 ## Contributing & security
 
