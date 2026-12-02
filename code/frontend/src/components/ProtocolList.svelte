@@ -489,19 +489,21 @@
   }
 
   /* Fixed layout so the table fits the 1024px minimum width next to the navigation (F-FE-080):
-     the side columns keep their width, the invariant column takes the rest and truncates. */
+     the invariant column takes the rest and truncates. Below that width (browser zoom,
+     REQ-A11Y-004) the side columns shrink with the table instead of squeezing the invariant
+     column to a few pixels (F-FE-084). Percentages, because browsers ignore min()/max-width on
+     table columns; at 1024px they come out at about the former 130/140/190px. */
   table {
     table-layout: fixed;
   }
 
   .col-result {
-    width: 130px;
-    white-space: nowrap;
+    width: 16%;
   }
 
   .col-severity {
     white-space: nowrap;
-    width: 96px;
+    width: 96px; /* the widest badge ("Critical") needs it at every width */
   }
 
   .col-invariant {
@@ -509,12 +511,12 @@
   }
 
   .col-actor {
-    width: 140px;
+    width: 17%;
     overflow-wrap: anywhere;
   }
 
   .col-labels {
-    width: 190px;
+    width: 22%;
   }
 
   /* Severity badges styling is now managed by SeverityBadge.svelte */

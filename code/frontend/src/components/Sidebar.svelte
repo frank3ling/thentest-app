@@ -153,7 +153,8 @@
           <NavIcon name={tab.icon} />
           <span>{tab.label}</span>
           {#if tab.dot()}
-            <span class="notification-dot" aria-label="New items"></span>
+            <span class="notification-dot" aria-hidden="true"></span>
+            <span class="sr-only">(new items)</span>
           {/if}
         </a>
         {#if tab.route === 'protocol'}

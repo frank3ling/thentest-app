@@ -28,6 +28,27 @@
   let error = $state('')
   let fullscreenImage = $state<string | null>(null)
 
+  // The image view is a modal dialog (REQ-A11Y-009, F-FE-084): it lives on <body>, the app behind
+  // it is inert, focus moves to the close button and returns to the thumbnail on close.
+  function imageDialog(node: HTMLElement) {
+    const opener = document.activeElement as HTMLElement | null
+    const app = document.getElementById('app')
+    document.body.appendChild(node)
+    app?.setAttribute('inert', '')
+    node.querySelector<HTMLElement>('.close-fullscreen-btn')?.focus()
+    return {
+      destroy() {
+        app?.removeAttribute('inert')
+        node.remove()
+        if (opener?.isConnected) opener.focus()
+      }
+    }
+  }
+
+  function closeImageOnEscape(e: KeyboardEvent) {
+    if (fullscreenImage && e.key === 'Escape') fullscreenImage = null
+  }
+
   async function loadData() {
     loading = true
     error = ''
@@ -177,15 +198,20 @@
   {/if}
 </div>
 
+<svelte:window onkeydown={closeImageOnEscape} />
+
 <!-- Fullscreen Image Zoom Overlay -->
 {#if fullscreenImage}
+  <!-- Backdrop click closes, like the close button; keyboard users have Escape and the button. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events -->
   <div
     class="fullscreen-overlay"
+    use:imageDialog
     onclick={(e) => { if (e.target === e.currentTarget) fullscreenImage = null }}
-    onkeydown={(e) => { if (e.key === 'Escape') fullscreenImage = null }}
-    role="button"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Image view"
     tabindex="-1"
-    aria-label="Close fullscreen view"
   >
     <div class="fullscreen-content">
       <img src={fullscreenImage} alt="Fullscreen View" />

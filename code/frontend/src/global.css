@@ -219,6 +219,19 @@ select:disabled {
 }
 
 /* Skip link for a11y */
+/* Text for screen readers only, e.g. a hint a decorative dot stands for (F-FE-084). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .skip-link {
   position: absolute;
   top: -100%;
