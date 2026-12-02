@@ -144,6 +144,13 @@
     margin-left: 200px; /* sidebar width */
   }
 
+  /* Icon rail below 1024 CSS-px (REQ-UI-073, PR-127). */
+  @media (max-width: 1023px) {
+    main {
+      margin-left: 56px;
+    }
+  }
+
   .content {
     max-width: 1280px;
     margin: 0 auto;

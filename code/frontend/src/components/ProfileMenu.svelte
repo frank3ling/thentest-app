@@ -206,6 +206,26 @@
     transform: rotate(180deg);
   }
 
+  /* Icon rail below 1024 CSS-px: only the avatar shows; the email moves out of sight but stays in
+     the DOM, the menu still opens upward (REQ-UI-044, REQ-UI-073, PR-127). */
+  @media (max-width: 1023px) {
+    .profile-btn {
+      justify-content: center;
+      padding: var(--space-2) 0;
+    }
+    .profile-email {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+    }
+    .chevron {
+      display: none;
+    }
+  }
+
   .dropdown {
     position: absolute;
     left: 0;

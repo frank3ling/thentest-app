@@ -47,7 +47,7 @@
         onclick={(e) => handleNavigate(e, '/dashboard')}
       >
         <NavIcon name="back" class="back-icon" />
-        <span>Back to App</span>
+        <span class="nav-label">Back to App</span>
       </a>
       <hr class="nav-divider" />
       
@@ -59,7 +59,7 @@
         onclick={(e) => handleNavigate(e, '/settings/profile')}
       >
         <NavIcon name="profile" />
-        <span>Profile</span>
+        <span class="nav-label">Profile</span>
       </a>
       <a
         href="/settings/users"
@@ -69,7 +69,7 @@
         onclick={(e) => handleNavigate(e, '/settings/users')}
       >
         <NavIcon name="users" />
-        <span>Users</span>
+        <span class="nav-label">Users</span>
       </a>
       <a
         href="/settings/tokens"
@@ -79,7 +79,7 @@
         onclick={(e) => handleNavigate(e, '/settings/tokens')}
       >
         <NavIcon name="key" />
-        <span>API keys</span>
+        <span class="nav-label">API keys</span>
       </a>
     </div>
   {:else if route === 'playground'}
@@ -90,53 +90,53 @@
         onclick={(e) => handleNavigate(e, '/dashboard')}
       >
         <NavIcon name="back" class="back-icon" />
-        <span>Back to App</span>
+        <span class="nav-label">Back to App</span>
       </a>
       <hr class="nav-divider" />
       
       <a href="#section-panel">
         <NavIcon name="panel" />
-        <span>Panels</span>
+        <span class="nav-label">Panels</span>
       </a>
       <a href="#section-button">
         <NavIcon name="button" />
-        <span>Buttons</span>
+        <span class="nav-label">Buttons</span>
       </a>
       <a href="#section-filters">
         <NavIcon name="filter" />
-        <span>Filters</span>
+        <span class="nav-label">Filters</span>
       </a>
       <a href="#section-banners">
         <NavIcon name="banner" />
-        <span>Banners</span>
+        <span class="nav-label">Banners</span>
       </a>
       <a href="#section-modal">
         <NavIcon name="modal" />
-        <span>Modals</span>
+        <span class="nav-label">Modals</span>
       </a>
       <a href="#section-badges">
         <NavIcon name="badge" />
-        <span>Badges</span>
+        <span class="nav-label">Badges</span>
       </a>
       <a href="#section-kpis">
         <NavIcon name="kpi" />
-        <span>KPI Cards</span>
+        <span class="nav-label">KPI Cards</span>
       </a>
       <a href="#section-attachments">
         <NavIcon name="media" />
-        <span>Media</span>
+        <span class="nav-label">Media</span>
       </a>
       <a href="#section-tables">
         <NavIcon name="table" />
-        <span>Tables</span>
+        <span class="nav-label">Tables</span>
       </a>
       <a href="#section-copy-inputs">
         <NavIcon name="copy" />
-        <span>Copy Keys</span>
+        <span class="nav-label">Copy Keys</span>
       </a>
       <a href="#section-pagination">
         <NavIcon name="pagination" />
-        <span>Pagination</span>
+        <span class="nav-label">Pagination</span>
       </a>
     </div>
   {:else}
@@ -151,7 +151,7 @@
           onclick={(e) => handleNavigate(e, tab.href)}
         >
           <NavIcon name={tab.icon} />
-          <span>{tab.label}</span>
+          <span class="nav-label">{tab.label}</span>
           {#if tab.dot()}
             <span class="notification-dot" aria-hidden="true"></span>
             <span class="sr-only">(new items)</span>
@@ -170,7 +170,7 @@
       onclick={(e) => handleNavigate(e, '/create')}
     >
       <NavIcon name="create" />
-      <span>Create</span>
+      <span class="nav-label">Create</span>
     </a>
   {/if}
   </div>
@@ -302,5 +302,80 @@
   }
   :global(.sidebar .back-icon) {
     stroke-width: 2.5px;
+  }
+  /* One breakpoint (REQ-UI-073, PR-127): below 1024 CSS-px the sidebar is an icon rail, so that
+     200 % zoom on a 1280px window needs no horizontal page scroll (REQ-A11Y-004). Labels stay in
+     the DOM as visually hidden text (accessible name) and show as a tooltip on hover and focus. */
+  @media (max-width: 1023px) {
+    .sidebar {
+      width: 56px;
+      padding: var(--space-3) 6px;
+    }
+
+    /* "TT" is decoration; the link text "ThenTest" stays the accessible name. */
+    .sidebar .brand {
+      position: relative;
+      justify-content: center;
+      padding: var(--space-2) 0 var(--space-4);
+      font-size: 0;
+    }
+    .sidebar .brand::after {
+      content: 'TT' / '';
+      font-size: var(--font-size-lg);
+    }
+
+    .sidebar a,
+    .sidebar .nav-action,
+    .sidebar .nav-action-back {
+      justify-content: center;
+      padding: var(--space-2);
+    }
+
+    .nav-divider {
+      margin: var(--space-3) var(--space-1);
+    }
+
+    .nav-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Tooltip: fixed positioning escapes the scrolling .nav-body; without top it keeps its
+       vertical position next to the entry. */
+    .sidebar a:hover .nav-label,
+    .sidebar a:focus-visible .nav-label {
+      position: fixed;
+      left: calc(56px + var(--space-2));
+      width: auto;
+      height: auto;
+      margin: 0;
+      padding: var(--space-1) var(--space-2);
+      overflow: visible;
+      clip: auto;
+      z-index: 200;
+      color: var(--color-text);
+      background: var(--color-surface-raised);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius);
+      font-size: var(--font-size-xs);
+      font-weight: 500;
+      pointer-events: none;
+    }
+
+    .notification-dot {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+    }
+    .sidebar a {
+      position: relative;
+    }
   }
 </style>
