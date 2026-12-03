@@ -30,7 +30,7 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "dompurify": "^3.4.10",
+    "dompurify": "^3.5.1",
     "marked": "^18.0.5"
   }
 }
