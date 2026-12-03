@@ -111,16 +111,13 @@ With Docker Compose, from a clone of this repository:
 JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compose up -d
 ```
 
-**Next steps:** connect AI assistants via [MCP](docs/mcp.md), report results from scripts and CI
-with the CLI, or use the REST API directly
-([openapi.json](openapi.json), also served at `/api/v1/openapi.json`).
+**Next steps:** connect AI assistants via [MCP](docs/mcp.md), or report results from scripts and CI
+through the REST API ([openapi.json](openapi.json), also served at `/api/v1/openapi.json`).
 
 ## Connecting AI agents (MCP server, prompts)
 
 ThenTest serves the **Model Context Protocol** at `/mcp`. Claude Code, Cursor and other MCP clients
-connect over HTTP with an API key as Bearer token ([setup](docs/mcp.md)); clients limited to stdio
-use `thentest mcp` from the CLI, which must be installed
-locally (CLI README):
+connect over HTTP with an API key as Bearer token ([setup](docs/mcp.md)):
 
 ```bash
 claude mcp add --transport http thentest http://localhost:3000/mcp \
@@ -129,9 +126,8 @@ claude mcp add --transport http thentest http://localhost:3000/mcp \
 
 The MCP tools cover drafting, reading and updating invariants and creating and reading protocol
 entries (`create_invariant`, `list_invariants`, `create_protocol_entry`, …). Status changes are not
-among them. Agents without MCP use the CLI; it
-also ships an agent skill (Agent Skills format) that tells any agent when to draft an invariant and
-how to report.
+among them. Agents without MCP use the REST API; the reporting guidance they need is served at
+`/api/v1/prompts/reporting_instructions`.
 
 The instance ships **five prompt templates** that tell an agent what a good invariant or a useful
 failure report looks like, served as MCP prompts and
@@ -255,8 +251,8 @@ Invariants are archived, never deleted; results are append-only.
 **Where is my data?** In one SQLite file in a Docker volume on your own host. ThenTest sends no
 telemetry.
 
-**How do I report results from CI?** With the CLI
-(`thentest report --from results.json`, GitHub Actions example included) or the REST API.
+**How do I report results from CI?** With one `POST /api/v1/protocol` per result and an API key as
+Bearer token ([openapi.json](openapi.json)).
 
 ## Contributing & security
 
