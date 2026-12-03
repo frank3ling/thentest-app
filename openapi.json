@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "ThenTest API",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "description": "REST API for managing quality invariants and their verification protocol. Invariants are structured quality assertions; protocol entries are append-only verification results."
   },
   "servers": [
@@ -90,7 +90,7 @@
             "nullable": true
           },
           "source": {
-            "type": "string"
+            "$ref": "#/components/schemas/Source"
           },
           "createdAt": {
             "type": "string",
@@ -150,6 +150,13 @@
           "failed",
           "not-testable",
           null
+        ]
+      },
+      "Source": {
+        "type": "string",
+        "enum": [
+          "human",
+          "ai"
         ]
       },
       "ErrorResponse": {
@@ -291,7 +298,6 @@
           },
           "attachments": {
             "type": "array",
-            "nullable": true,
             "items": {
               "type": "object",
               "properties": {
@@ -334,6 +340,13 @@
           "createdBy": {
             "type": "string"
           },
+          "createdByDisplay": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "$ref": "#/components/schemas/Source"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -348,7 +361,39 @@
           "labels",
           "testedAt",
           "createdBy",
+          "createdByDisplay",
+          "source",
           "createdAt"
+        ]
+      },
+      "ProtocolListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ProtocolEntry"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "invariantTitle": {
+                "type": "string",
+                "nullable": true
+              },
+              "invariantSeverity": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/Severity"
+                  },
+                  {
+                    "nullable": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "invariantTitle",
+              "invariantSeverity"
+            ]
+          }
         ]
       }
     },
@@ -504,6 +549,7 @@
       },
       "get": {
         "summary": "List invariants",
+        "description": "Filter by label: `labels.<key>=<value>` (any label key, repeatable for several keys; all must match).",
         "security": [
           {
             "BearerToken": []
@@ -539,7 +585,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1
             },
             "required": false,
             "name": "notTestedSinceDays",
@@ -555,7 +602,9 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
             },
             "required": false,
             "name": "limit",
@@ -563,7 +612,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             },
             "required": false,
             "name": "offset",
@@ -975,6 +1025,7 @@
       },
       "get": {
         "summary": "List protocol entries",
+        "description": "Filter by label: `labels.<key>=<value>` (any label key, repeatable for several keys; all must match).",
         "security": [
           {
             "BearerToken": []
@@ -1002,6 +1053,22 @@
           },
           {
             "schema": {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/Severity"
+                },
+                {
+                  "description": "Severity of the invariant"
+                }
+              ]
+            },
+            "required": false,
+            "description": "Severity of the invariant",
+            "name": "severity",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string"
             },
             "required": false,
@@ -1018,23 +1085,29 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "ISO date (00:00 UTC) or date-time with Z or offset"
             },
             "required": false,
+            "description": "ISO date (00:00 UTC) or date-time with Z or offset",
             "name": "testedAfter",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "ISO date (00:00 UTC) or date-time with Z or offset"
             },
             "required": false,
+            "description": "ISO date (00:00 UTC) or date-time with Z or offset",
             "name": "testedBefore",
             "in": "query"
           },
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
             },
             "required": false,
             "name": "limit",
@@ -1042,7 +1115,8 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "minimum": 0
             },
             "required": false,
             "name": "offset",
@@ -1060,7 +1134,7 @@
                     "data": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/ProtocolEntry"
+                        "$ref": "#/components/schemas/ProtocolListItem"
                       }
                     },
                     "meta": {
@@ -1576,7 +1650,8 @@
                   "expiresIn": {
                     "type": "number",
                     "minimum": 0,
-                    "exclusiveMinimum": true
+                    "exclusiveMinimum": true,
+                    "maximum": 36500
                   }
                 },
                 "required": [

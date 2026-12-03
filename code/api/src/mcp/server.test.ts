@@ -66,17 +66,23 @@ describe("MCP Server Integration Tests", () => {
     await client.connect(clientTransport);
   });
 
-  it("should list available tools", async () => {
+  it("INV-MCP-004: lists exactly the seven tools, none for status transitions", async () => {
     const response = await client.listTools();
     expect(response.tools).toBeDefined();
-    const toolNames = response.tools.map((t) => t.name);
-    expect(toolNames).toContain("create_invariant");
-    expect(toolNames).toContain("list_invariants");
-    expect(toolNames).toContain("get_invariant");
-    expect(toolNames).toContain("update_invariant");
-    expect(toolNames).toContain("create_protocol_entry");
-    expect(toolNames).toContain("list_protocol_entries");
-    expect(toolNames).toContain("get_protocol_entry");
+    // Exactly these seven (mcp.md § Tools); in particular no status-transition or archive tool
+    // (INV-MCP-004) — a new tool must be added here deliberately.
+    const toolNames = response.tools.map((t) => t.name).sort();
+    expect(toolNames).toEqual(
+      [
+        "create_invariant",
+        "create_protocol_entry",
+        "get_invariant",
+        "get_protocol_entry",
+        "list_invariants",
+        "list_protocol_entries",
+        "update_invariant",
+      ].sort(),
+    );
   });
 
   it("should list available prompts", async () => {

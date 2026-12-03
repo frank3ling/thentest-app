@@ -5,8 +5,8 @@ import { protocolService } from "../services/protocol.service.js";
 import { loadPromptFile } from "../utils.js";
 import { invariantFields, updateInvariantSchema } from "../schemas/invariant.js";
 import { PROMPT_CATALOG } from "../prompts/catalog.js";
-import { Attachment, SUMMARY_DESCRIPTION, NOTES_DESCRIPTION } from "../openapi/registry.js";
-import { isSummaryMissing } from "../schemas/protocol.js";
+import { isSummaryMissing, protocolEntryFields } from "../schemas/protocol.js";
+import { APP_VERSION } from "../version.js";
 
 const REFERENCE_URL_HINT = "http(s) URL to the source requirement (Jira, Git, Confluence)";
 
@@ -38,7 +38,7 @@ const updateInvariantShape = {
 export function createMcpServer(tokenId?: string): McpServer {
   const server = new McpServer({
     name: "thentest",
-    version: "0.1.0",
+    version: APP_VERSION,
   });
 
   // Preserve the acting token's identity so createdBy resolves to the real token
@@ -189,20 +189,15 @@ export function createMcpServer(tokenId?: string): McpServer {
   server.tool(
     "create_protocol_entry",
     "Log a verification result for an invariant. Notes/summary are required for 'failed' and 'not-testable'.",
+    // Same fields as POST /api/v1/protocol (protocolEntryFields), with tool descriptions.
     {
-      invariantId: z.string().describe("ID of the invariant being verified"),
-      result: z.enum(["passed", "failed", "not-testable"]),
-      notes: z.string().optional().describe(NOTES_DESCRIPTION),
-      summary: z.string().optional().describe(SUMMARY_DESCRIPTION),
-      agent: z.string().optional().describe("Name/ID of the verifying agent"),
-      sessionId: z.string().optional().describe("Session ID for grouping"),
-      release: z.string().optional().describe("Release/version being tested"),
-      context: z
-        .record(z.string(), z.string())
-        .optional()
-        .describe("Key-value context (URL, browser, etc.)"),
-      attachments: z.array(Attachment).optional(),
-      labels: z.record(z.string(), z.string()).optional().describe("Custom labels"),
+      ...protocolEntryFields,
+      invariantId: protocolEntryFields.invariantId.describe("ID of the invariant being verified"),
+      agent: protocolEntryFields.agent.describe("Name/ID of the verifying agent"),
+      sessionId: protocolEntryFields.sessionId.describe("Session ID for grouping"),
+      release: protocolEntryFields.release.describe("Release/version being tested"),
+      context: protocolEntryFields.context.describe("Key-value context (URL, browser, etc.)"),
+      labels: protocolEntryFields.labels.describe("Custom labels"),
     },
     async (params) => {
       if (isSummaryMissing(params)) {

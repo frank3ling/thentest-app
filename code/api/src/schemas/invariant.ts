@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Severity } from "../openapi/registry.js";
+import { Severity } from "./common.js";
 import { httpUrl } from "./url.js";
 
 /**

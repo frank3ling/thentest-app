@@ -198,7 +198,13 @@ export const invariantRepository = {
     )[0];
     const total = countResult?.count ?? 0;
 
-    const orderBy = [desc(sortColumn(filters.status))];
+    // Ties (e.g. every never-tested invariant has lastTestedAt NULL) need a fixed order, or
+    // SQLite may return them differently per page and pagination repeats or skips rows.
+    const orderBy = [
+      desc(sortColumn(filters.status)),
+      desc(invariants.createdAt),
+      desc(invariants.id),
+    ];
 
     const results = await tx
       .select({

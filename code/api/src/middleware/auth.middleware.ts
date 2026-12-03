@@ -1,17 +1,13 @@
 import { MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
-import { jwtVerify, errors, type JWTPayload } from "jose";
-import { userRepository } from "../repositories/user.repository.js";
+import { jwtVerify, errors } from "jose";
 import { verifySystemToken } from "../services/auth.utils.js";
+import { checkSessionUser } from "../services/auth.service.js";
 import { getJwtSecret } from "../services/jwt.service.js";
+import { isKnownError } from "../routes/error-handler.js";
 
-export interface AuthContext {
-  userId: string;
-  role?: "admin" | "user" | "mcp";
-  source: "human" | "ai";
-  type: "session" | "system-token" | "mcp";
-  ipAddress?: string | null;
-}
+import type { AuthContext } from "../auth-context.js";
+export type { AuthContext };
 
 export function getClientIp(c: any): string | null {
   // Only trust X-Forwarded-For behind a proxy we control (F-API-102); otherwise
@@ -35,31 +31,6 @@ declare module "hono" {
 
 type Ctx = Parameters<MiddlewareHandler>[0];
 type Next = Parameters<MiddlewareHandler>[1];
-
-/** Checks the session claims against the user record; returns the error text or the current role. */
-async function checkSessionUser(
-  payload: JWTPayload,
-): Promise<{ error: string } | { role: "admin" | "user" }> {
-  if (payload.type !== "session" || !payload.sub || !payload.role) {
-    return { error: "Invalid session" };
-  }
-
-  // Check user is still active (immediate lock enforcement)
-  const user = await userRepository.findById(payload.sub);
-  if (!user || user.status === "locked") {
-    return { error: "Account locked" };
-  }
-
-  // Reject sessions issued before a password change/reset or admin logout-all
-  // (F-API-098). Tokens minted before the bump carry an older sessionVersion.
-  if ((payload.sessionVersion ?? 0) !== user.sessionVersion) {
-    return { error: "Session invalidated" };
-  }
-
-  // Use the role from the DB record, not the (possibly stale) JWT claim, so
-  // role changes take effect immediately rather than after token expiry (F-API-103).
-  return { role: user.role as "admin" | "user" };
-}
 
 async function authenticateSession(c: Ctx, next: Next, sessionCookie: string) {
   try {
@@ -101,8 +72,11 @@ async function authenticateBearer(c: Ctx, next: Next, tokenValue: string) {
       ipAddress: getClientIp(c),
     });
     return next();
-  } catch (err: any) {
-    return c.json({ error: err.message || "Invalid token" }, err.statusCode || 401);
+  } catch (err) {
+    // Only known token errors answer with their own status and message; anything else (a
+    // database failure) goes to the global error handler: 500 without internal details.
+    if (!isKnownError(err)) throw err;
+    return c.json({ error: err.message || "Invalid token" }, err.statusCode as 401);
   }
 }
 

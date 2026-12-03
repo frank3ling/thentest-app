@@ -16,7 +16,9 @@ const createInviteSchema = z.object({
 
 const createTokenSchema = z.object({
   name: z.string().min(1),
-  expiresIn: z.number().positive().optional(),
+  // Days. The upper bound (100 years) keeps the expiry a valid date; larger values made the
+  // date conversion throw and the request end in 500.
+  expiresIn: z.number().positive().max(36500).optional(),
 });
 
 // POST /api/v1/admin/invites
@@ -193,7 +195,7 @@ registry.registerPath({
         "application/json": {
           schema: z.object({
             name: z.string().min(1),
-            expiresIn: z.number().positive().optional(),
+            expiresIn: z.number().positive().max(36500).optional(),
           }),
         },
       },

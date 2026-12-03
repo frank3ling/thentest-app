@@ -89,17 +89,19 @@ export const protocolRepository = {
         id: protocolEntries.id,
         invariantId: protocolEntries.invariantId,
         invariantTitle: invariants.title, // F-FE-017
+        invariantSeverity: invariants.severity,
         result: protocolEntries.result,
         summary: protocolEntries.summary,
         attachments: protocolEntries.attachments,
         testedAt: protocolEntries.testedAt,
         createdBy: protocolEntries.createdBy,
+        source: protocolEntries.source,
         createdAt: protocolEntries.createdAt,
       })
       .from(protocolEntries)
       .leftJoin(invariants, eq(protocolEntries.invariantId, invariants.id))
       .where(where)
-      .orderBy(desc(protocolEntries.testedAt))
+      .orderBy(desc(protocolEntries.testedAt), desc(protocolEntries.id)) // fixed order for ties
       .limit(limit)
       .offset(offset);
 

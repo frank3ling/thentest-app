@@ -126,8 +126,9 @@ app.patch("/:id", async (c) => {
   const id = c.req.param("id");
   const body = await c.req.json();
 
-  // Reject status in body — status changes only via /status endpoint
-  if ("status" in body) {
+  // Reject status in body — status changes only via /status endpoint. A body that is not an
+  // object (null, a number) falls through to the schema check, which answers 400.
+  if (typeof body === "object" && body !== null && "status" in body) {
     return c.json(
       { error: "Status cannot be changed via this endpoint. Use PATCH /invariants/:id/status" },
       400,
@@ -229,16 +230,18 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/invariants",
   summary: "List invariants",
+  description:
+    "Filter by label: `labels.<key>=<value>` (any label key, repeatable for several keys; all must match).",
   security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
   request: {
     query: z.object({
       status: InvariantStatus.optional(),
       severity: Severity.optional(),
       lastResult: ProtocolResult.optional(),
-      notTestedSinceDays: z.string().optional(),
+      notTestedSinceDays: z.number().int().min(1).optional(),
       q: z.string().optional(),
-      limit: z.string().optional(),
-      offset: z.string().optional(),
+      limit: z.number().int().min(1).max(200).optional(),
+      offset: z.number().int().min(0).optional(),
     }),
   },
   responses: {

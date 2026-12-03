@@ -308,50 +308,45 @@ describe("Invariant Verification Tests", () => {
       expect(res.status).toBe(201);
     });
 
-    it("rejects DELETE on protocol entries", async () => {
-      const inv = await createInvariant();
-      await transitionTo(inv.id, "active");
+    it.each(["PUT", "PATCH", "DELETE"])(
+      "INV-PROT-004: %s on a protocol entry answers 405 and leaves the entry unchanged",
+      async (method) => {
+        const inv = await createInvariant();
+        await transitionTo(inv.id, "active");
 
-      const createRes = await app.request("/api/v1/protocol", {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({
-          invariantId: inv.id,
-          result: "passed",
-          agent: "test-agent",
-        }),
-      });
-      const entry = (await createRes.json()) as { id: string };
+        const createRes = await app.request("/api/v1/protocol", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            invariantId: inv.id,
+            result: "passed",
+            agent: "test-agent",
+            summary: "original summary",
+          }),
+        });
+        expect(createRes.status).toBe(201);
+        const entry = (await createRes.json()) as { id: string };
+        const before = await (
+          await app.request(`/api/v1/protocol/${entry.id}`, { headers: authHeaders() })
+        ).json();
 
-      const delRes = await app.request(`/api/v1/protocol/${entry.id}`, {
-        method: "DELETE",
-        headers: authHeaders(),
-      });
-      expect(delRes.status).toBe(405);
-    });
+        const res = await app.request(`/api/v1/protocol/${entry.id}`, {
+          method,
+          headers: authHeaders(),
+          body:
+            method === "DELETE"
+              ? undefined
+              : JSON.stringify({ result: "failed", summary: "tampered", agent: "x" }),
+        });
+        expect(res.status).toBe(405);
 
-    it("rejects PUT/PATCH on protocol entries", async () => {
-      const inv = await createInvariant();
-      await transitionTo(inv.id, "active");
-
-      const createRes = await app.request("/api/v1/protocol", {
-        method: "POST",
-        headers: authHeaders(),
-        body: JSON.stringify({
-          invariantId: inv.id,
-          result: "passed",
-          agent: "test-agent",
-        }),
-      });
-      const entry = (await createRes.json()) as { id: string };
-
-      const patchRes = await app.request(`/api/v1/protocol/${entry.id}`, {
-        method: "PATCH",
-        headers: authHeaders(),
-        body: JSON.stringify({ result: "failed" }),
-      });
-      expect(patchRes.status).toBe(405);
-    });
+        const afterRes = await app.request(`/api/v1/protocol/${entry.id}`, {
+          headers: authHeaders(),
+        });
+        expect(afterRes.status).toBe(200);
+        expect(await afterRes.json()).toEqual(before);
+      },
+    );
 
     it("requires notes when result is 'failed'", async () => {
       const inv = await createInvariant();
@@ -387,6 +382,32 @@ describe("Invariant Verification Tests", () => {
       expect(res.status).toBe(400);
     });
 
+    it.each(["failed", "not-testable"])(
+      "INV-PROT-002: %s with a whitespace-only summary is rejected with 400 and creates no entry",
+      async (result) => {
+        const inv = await createInvariant();
+        await transitionTo(inv.id, "active");
+
+        const res = await app.request("/api/v1/protocol", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({
+            invariantId: inv.id,
+            result,
+            agent: "test-agent",
+            summary: "   ",
+          }),
+        });
+        expect(res.status).toBe(400);
+
+        const list = await app.request(`/api/v1/protocol?invariantId=${inv.id}`, {
+          headers: authHeaders(),
+        });
+        const data = (await list.json()) as { data: unknown[] };
+        expect(data.data).toHaveLength(0);
+      },
+    );
+
     it("rejects protocol entry for non-existent invariant (INV-PROT-001)", async () => {
       const res = await app.request("/api/v1/protocol", {
         method: "POST",
@@ -400,6 +421,34 @@ describe("Invariant Verification Tests", () => {
       expect(res.status).toBe(404);
     });
 
+    // protocol-logging.md § List: testedAfter/testedBefore take an ISO date. A plain date
+    // means 00:00 UTC of that day; a time with an offset is compared in UTC.
+    it("accepts a plain ISO date and a time with offset as testedAfter/testedBefore", async () => {
+      const { id } = await createInvariant();
+      await app.request("/api/v1/protocol", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ invariantId: id, result: "passed" }),
+      });
+      const today = new Date().toISOString().slice(0, 10);
+      const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+      const count = async (query: string) => {
+        const res = await app.request(`/api/v1/protocol?invariantId=${id}&${query}`, {
+          headers: authHeaders(),
+        });
+        expect(res.status).toBe(200);
+        return ((await res.json()) as { data: unknown[] }).data.length;
+      };
+      expect(await count(`testedAfter=${today}`)).toBe(1);
+      expect(await count(`testedAfter=${tomorrow}`)).toBe(0);
+      expect(await count(`testedBefore=${tomorrow}`)).toBe(1);
+      const inAnHour = new Date(Date.now() + 3_600_000);
+      const withOffset = new Date(inAnHour.getTime() + 2 * 3_600_000)
+        .toISOString()
+        .replace("Z", "+02:00");
+      expect(await count(`testedAfter=${encodeURIComponent(withOffset)}`)).toBe(0);
+    });
+
     it("rejects invalid testedAfter date format (F-API-085)", async () => {
       const res = await app.request("/api/v1/protocol?testedAfter=invalid-date", {
         method: "GET",
@@ -410,9 +459,10 @@ describe("Invariant Verification Tests", () => {
   });
 
   describe("PROT: Denormalization", () => {
-    it("updates lastResult and lastTestedAt on invariant", async () => {
+    it("INV-PROT-003: updates lastResult, lastTestedAt and lastSuccessAt on a passed entry", async () => {
       const inv = await createInvariant();
       await transitionTo(inv.id, "active");
+      const startedAt = Date.now();
 
       await app.request("/api/v1/protocol", {
         method: "POST",
@@ -432,9 +482,44 @@ describe("Invariant Verification Tests", () => {
         lastTestedAt: string;
         lastSuccessAt: string;
       };
+      const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
       expect(data.lastResult).toBe("passed");
-      expect(data.lastTestedAt).toBeDefined();
-      expect(data.lastSuccessAt).toBeDefined();
+      expect(data.lastTestedAt).toMatch(ISO);
+      expect(data.lastSuccessAt).toMatch(ISO);
+      // Second precision tolerated: the timestamp may be truncated to the full second.
+      expect(Date.parse(data.lastTestedAt)).toBeGreaterThanOrEqual(startedAt - 1000);
+      expect(Date.parse(data.lastSuccessAt)).toBeGreaterThanOrEqual(startedAt - 1000);
+      expect(Date.parse(data.lastTestedAt)).toBeLessThanOrEqual(Date.now());
+    });
+
+    it("INV-PROT-003: passed → failed keeps lastSuccessAt and moves lastResult and lastTestedAt", async () => {
+      const inv = await createInvariant();
+      await transitionTo(inv.id, "active");
+      const report = (body: Record<string, unknown>) =>
+        app.request("/api/v1/protocol", {
+          method: "POST",
+          headers: authHeaders(),
+          body: JSON.stringify({ invariantId: inv.id, agent: "test-agent", ...body }),
+        });
+      const read = async () =>
+        (await (
+          await app.request(`/api/v1/invariants/${inv.id}`, { headers: authHeaders() })
+        ).json()) as { lastResult: string; lastTestedAt: string; lastSuccessAt: string | null };
+
+      expect((await report({ result: "passed" })).status).toBe(201);
+      const afterPass = await read();
+      expect(afterPass.lastSuccessAt).not.toBeNull();
+
+      await new Promise((r) => setTimeout(r, 20));
+      expect((await report({ result: "failed", summary: "broke" })).status).toBe(201);
+      const afterFail = await read();
+
+      expect(afterFail.lastResult).toBe("failed");
+      expect(afterFail.lastSuccessAt).toBe(afterPass.lastSuccessAt);
+      expect(afterFail.lastTestedAt).not.toBe(afterPass.lastTestedAt);
+      expect(Date.parse(afterFail.lastTestedAt)).toBeGreaterThan(
+        Date.parse(afterPass.lastTestedAt),
+      );
     });
 
     it("sets lastSuccessAt only for 'passed' results", async () => {
@@ -503,6 +588,50 @@ describe("Invariant Verification Tests", () => {
       });
       expect(transRes.status).toBe(403);
     });
+  });
+
+  describe("HITL: System tokens cannot transition status (INV-AUTH-009)", () => {
+    let token: string;
+    beforeAll(async () => {
+      const tokenRes = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: authHeaders(),
+        body: JSON.stringify({ name: "hitl-matrix-token" }),
+      });
+      expect(tokenRes.status).toBe(201);
+      token = ((await tokenRes.json()) as { token: string }).token;
+    });
+
+    // Start states from which each target is a legal transition for a human session.
+    const cases: Array<{ target: string; setup: string[] }> = [
+      { target: "active", setup: [] },
+      { target: "inactive", setup: ["active"] },
+      { target: "archived", setup: ["active"] },
+    ];
+
+    it.each(cases)(
+      "INV-AUTH-009: a system token gets 403 for → $target and the status stays unchanged",
+      async ({ target, setup }) => {
+        const inv = await createInvariant();
+        for (const step of setup) expect((await transitionTo(inv.id, step)).status).toBe(200);
+        const before = (await (
+          await app.request(`/api/v1/invariants/${inv.id}`, { headers: authHeaders() })
+        ).json()) as { status: string };
+
+        const res = await app.request(`/api/v1/invariants/${inv.id}/status`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ status: target }),
+        });
+        expect(res.status).toBe(403);
+
+        const after = (await (
+          await app.request(`/api/v1/invariants/${inv.id}`, { headers: authHeaders() })
+        ).json()) as { status: string };
+        expect(after.status).toBe(before.status);
+        expect(after).toEqual(before);
+      },
+    );
   });
 
   describe("INV: List Filters & Edge Cases", () => {
@@ -814,6 +943,20 @@ describe("Invariant Verification Tests", () => {
       expect(Date.parse(entry.testedAt)).toBeGreaterThanOrEqual(before - 1000);
       expect(entry.source).toBe("human");
     });
+  });
+
+  describe("Malformed update bodies", () => {
+    for (const body of ["null", "42", '"text"', "[]"]) {
+      it(`PATCH with the JSON body ${body} is 400, not 500`, async () => {
+        const { id } = await createInvariant();
+        const res = await app.request(`/api/v1/invariants/${id}`, {
+          method: "PATCH",
+          headers: authHeaders(),
+          body,
+        });
+        expect(res.status).toBe(400);
+      });
+    }
   });
 
   describe("Required fields on update (INV-MGMT-009)", () => {

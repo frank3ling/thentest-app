@@ -8,6 +8,8 @@ import {
   registry,
   ProtocolResult,
   ProtocolEntry,
+  ProtocolListItem,
+  Severity,
   ErrorResponse,
   bearerAuth,
   cookieAuth,
@@ -16,14 +18,20 @@ import {
 
 const app = new Hono();
 
+// protocol-logging.md: an ISO date (00:00 UTC of that day) or a date-time with Z or an offset.
+// Normalized to UTC ISO, the format testedAt is stored in, so the text comparison is correct.
+const isoDateOrTime = z
+  .union([z.iso.date(), z.iso.datetime({ offset: true })])
+  .transform((value) => new Date(value.length === 10 ? `${value}T00:00:00Z` : value).toISOString());
+
 const listQuerySchema = z.object({
   invariantId: z.string().optional(),
   result: z.enum(["passed", "failed", "not-testable"]).optional(),
   severity: z.enum(["critical", "high", "medium", "low"]).optional(),
   sessionId: z.string().optional(),
   release: z.string().optional(),
-  testedAfter: z.string().datetime().optional(),
-  testedBefore: z.string().datetime().optional(),
+  testedAfter: isoDateOrTime.optional(),
+  testedBefore: isoDateOrTime.optional(),
   limit: z.coerce.number().int().positive().max(200).optional(),
   offset: z.coerce.number().int().min(0).optional(),
 });
@@ -159,17 +167,26 @@ registry.registerPath({
   method: "get",
   path: "/api/v1/protocol",
   summary: "List protocol entries",
+  description:
+    "Filter by label: `labels.<key>=<value>` (any label key, repeatable for several keys; all must match).",
   security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
   request: {
     query: z.object({
       invariantId: z.string().optional(),
       result: ProtocolResult.optional(),
+      severity: Severity.optional().openapi({ description: "Severity of the invariant" }),
       sessionId: z.string().optional(),
       release: z.string().optional(),
-      testedAfter: z.string().optional(),
-      testedBefore: z.string().optional(),
-      limit: z.string().optional(),
-      offset: z.string().optional(),
+      testedAfter: z
+        .string()
+        .optional()
+        .openapi({ description: "ISO date (00:00 UTC) or date-time with Z or offset" }),
+      testedBefore: z
+        .string()
+        .optional()
+        .openapi({ description: "ISO date (00:00 UTC) or date-time with Z or offset" }),
+      limit: z.number().int().min(1).max(200).optional(),
+      offset: z.number().int().min(0).optional(),
     }),
   },
   responses: {
@@ -177,7 +194,7 @@ registry.registerPath({
       description: "Paginated protocol list",
       content: {
         "application/json": {
-          schema: makePaginatedSchema(ProtocolEntry),
+          schema: makePaginatedSchema(ProtocolListItem),
         },
       },
     },

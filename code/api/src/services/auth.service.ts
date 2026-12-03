@@ -1,13 +1,14 @@
+import type { JWTPayload } from "jose";
 import { userRepository } from "../repositories/user.repository.js";
 import * as argon2 from "argon2";
 import { SignJWT } from "jose";
 import { getJwtSecret } from "./jwt.service.js";
 import { randomUUID } from "crypto";
-import { hashPassword, hashToken } from "./auth.utils.js";
+import { hashPassword, hashToken, isLockActive } from "./auth.utils.js";
 import { db } from "../persistence/db.js";
 import { events } from "../events.js";
 import { AppError } from "../errors.js";
-import type { AuthContext } from "../middleware/auth.middleware.js";
+import type { AuthContext } from "../auth-context.js";
 
 const DUMMY_HASH =
   "$argon2id$v=19$m=65536,t=3,p=4$c29tZXNhbHRzb21lc2FsdA$dummyhashvaluefortimingnormalization";
@@ -28,10 +29,7 @@ export const authService = {
       throw new AppError("Invalid credentials", 401);
     }
 
-    const isLocked = user.status === "locked";
-    const lockActive = isLocked && (!user.lockedUntil || new Date(user.lockedUntil) > new Date());
-
-    if (lockActive) {
+    if (isLockActive(user)) {
       // Timing normalization: verify password even if locked
       await argon2.verify(user.passwordHash, password).catch(() => {});
 
@@ -252,3 +250,28 @@ export const authService = {
     };
   },
 };
+
+/** Checks the session claims against the user record; returns the error text or the current role. */
+export async function checkSessionUser(
+  payload: JWTPayload,
+): Promise<{ error: string } | { role: "admin" | "user" }> {
+  if (payload.type !== "session" || !payload.sub || !payload.role) {
+    return { error: "Invalid session" };
+  }
+
+  // Check user is still active (immediate lock enforcement)
+  const user = await userRepository.findById(payload.sub);
+  if (!user || isLockActive(user)) {
+    return { error: "Account locked" };
+  }
+
+  // Reject sessions issued before a password change/reset or admin logout-all
+  // (F-API-098). Tokens minted before the bump carry an older sessionVersion.
+  if ((payload.sessionVersion ?? 0) !== user.sessionVersion) {
+    return { error: "Session invalidated" };
+  }
+
+  // Use the role from the DB record, not the (possibly stale) JWT claim, so
+  // role changes take effect immediately rather than after token expiry (F-API-103).
+  return { role: user.role as "admin" | "user" };
+}

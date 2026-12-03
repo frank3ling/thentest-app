@@ -312,6 +312,7 @@ describe("MCP tools/list output (PR-124)", () => {
               },
               "invariantId": {
                 "description": "ID of the invariant being verified",
+                "minLength": 1,
                 "type": "string",
               },
               "labels": {

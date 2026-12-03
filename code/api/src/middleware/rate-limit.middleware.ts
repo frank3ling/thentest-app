@@ -23,7 +23,9 @@ export function rateLimit(opts: { windowMs: number; max: number }): MiddlewareHa
 
     const now = Date.now();
     const ip = getClientIp(c) ?? "unknown";
-    const key = `${c.req.path}:${ip}`;
+    // Each rateLimit() call has its own buckets, one per route, so the client IP is the key.
+    // The concrete path would give every guessed /invite/:token its own bucket.
+    const key = ip;
 
     // Opportunistic sweep so the map cannot grow unbounded.
     if (buckets.size > 10_000) {

@@ -5,7 +5,7 @@ import { randomUUID } from "crypto";
 import { AppError } from "../errors.js";
 import { resolveCreatedBy, resolveCreatedByBatch, toLabelRecord, groupLabels } from "../utils.js";
 import type { TxClient } from "../persistence/db.js";
-import type { AuthContext } from "../middleware/auth.middleware.js";
+import type { AuthContext } from "../auth-context.js";
 
 const generateInvariantId = () => randomUUID();
 
@@ -85,7 +85,10 @@ export const invariantService = {
       });
     });
 
-    return { ...record, labels: labels ?? {} };
+    // Same shape as GET /invariants/:id (published contract, Invariant schema).
+    const created = await this.getInvariant(id);
+    if (!created) throw new AppError("Created record not found", 500);
+    return created;
   },
 
   /** Distinct label key/value pairs for filter facets (F-FE-052). */
@@ -206,6 +209,11 @@ export const invariantService = {
     comment: string | undefined,
     auth: AuthContext,
   ) {
+    // D3 (HITL): status changes need a human session. The route already requires one; this
+    // holds for every other caller as well.
+    if (auth.type !== "session") {
+      throw new AppError("Status changes require a human session", 403);
+    }
     const existing = await invariantRepository.findById(id);
     if (!existing) {
       throw new AppError("Not found", 404);

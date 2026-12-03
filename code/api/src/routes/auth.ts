@@ -12,7 +12,7 @@ const app = new Hono();
 
 const loginSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(10),
+  password: z.string().min(1),
 });
 
 const inviteRedeemSchema = z.object({

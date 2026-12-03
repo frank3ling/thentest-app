@@ -5,7 +5,7 @@ import { users } from "../persistence/tables.js";
 import { hashPassword } from "../services/auth.utils.js";
 import { invariantService } from "../services/invariant.service.js";
 import { protocolService } from "../services/protocol.service.js";
-import type { AuthContext } from "../middleware/auth.middleware.js";
+import type { AuthContext } from "../auth-context.js";
 import { randomUUID } from "crypto";
 
 /**

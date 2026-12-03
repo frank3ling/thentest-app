@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { protocolService } from "./protocol.service.js";
 import { invariantService } from "./invariant.service.js";
-import type { AuthContext } from "../middleware/auth.middleware.js";
+import type { AuthContext } from "../auth-context.js";
 import { invariantRepository } from "../repositories/invariant.repository.js";
 import { db } from "../persistence/db.js";
 import { protocolLabels } from "../persistence/tables.js";

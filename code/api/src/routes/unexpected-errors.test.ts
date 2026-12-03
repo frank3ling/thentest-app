@@ -68,6 +68,22 @@ describe("unexpected errors stay generic", () => {
     await expectGeneric(res);
   });
 
+  it("REST token check: 500 without the internal message", async () => {
+    silenceErrorLog();
+    vi.mocked(verifySystemToken).mockRejectedValueOnce(new Error(SECRET));
+    const res = await app.request("/api/v1/invariants", {
+      headers: { Authorization: "Bearer tt_whatever" },
+    });
+    await expectGeneric(res);
+  });
+
+  it("REST token check: an invalid token is still 401", async () => {
+    const res = await app.request("/api/v1/invariants", {
+      headers: { Authorization: "Bearer tt_invalid" },
+    });
+    expect(res.status).toBe(401);
+  });
+
   it("MCP token check: an invalid token is still 401 with its message", async () => {
     const res = await app.request("/mcp", {
       method: "POST",

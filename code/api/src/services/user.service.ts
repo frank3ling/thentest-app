@@ -7,7 +7,7 @@ import { randomUUID } from "crypto";
 import { generateToken } from "./auth.utils.js";
 import { AppError } from "../errors.js";
 import type { TxClient } from "../persistence/db.js";
-import type { AuthContext } from "../middleware/auth.middleware.js";
+import type { AuthContext } from "../auth-context.js";
 
 // PR-104 (open question 2, decided 2026-09-17): fixed, not configurable per rotation.
 const TOKEN_ROTATION_GRACE_PERIOD_DAYS = 7;

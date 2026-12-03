@@ -112,6 +112,15 @@ describe("Admin & Auth Flows", () => {
       expect(data.expiresAt).toBeDefined();
     });
 
+    it("rejects an expiry too large for a date with 400, not 500", async () => {
+      const res = await app.request("/api/v1/admin/tokens", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ name: "huge-expiry", expiresIn: 1e12 }),
+      });
+      expect(res.status).toBe(400);
+    });
+
     it("rejects token creation with invalid body", async () => {
       const res = await app.request("/api/v1/admin/tokens", {
         method: "POST",
@@ -477,7 +486,7 @@ describe("Admin & Auth Flows", () => {
       expect(doc.paths["/api/v1/admin/users/{id}/reset"].post.responses).toHaveProperty("409");
     });
 
-    it("deletes user and anonymizes references", async () => {
+    it("INV-AUTH-006: deletes user and anonymizes references (createdBy, updatedBy, invites)", async () => {
       const victimId = await createUser("to-delete@test.local", "user");
 
       // Insert invariant created by victim
@@ -491,6 +500,22 @@ describe("Admin & Auth Flows", () => {
         failureIndicator: "false",
         referenceUrl: "https://example.com",
         createdBy: victimId,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      // Insert invariant created by someone else but last updated by victim
+      const updatedInvId = "inv-test-gdpr-updated";
+      await db.insert(invariants).values({
+        id: updatedInvId,
+        title: "GDPR Updated-By Invariant",
+        statement: "An invariant last edited by the deleted user",
+        severity: "medium",
+        assertion: "true",
+        failureIndicator: "false",
+        referenceUrl: "https://example.com",
+        createdBy: adminId,
+        updatedBy: victimId,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
@@ -560,6 +585,15 @@ describe("Admin & Auth Flows", () => {
         .where(eq(invariants.id, invId))
         .then((r) => r[0]);
       expect(inv?.createdBy).toBe("[deleted]");
+
+      // INV-AUTH-006: updatedBy references are anonymized too; createdBy of others stays
+      const updatedInv = await db
+        .select()
+        .from(invariants)
+        .where(eq(invariants.id, updatedInvId))
+        .then((r) => r[0]);
+      expect(updatedInv?.updatedBy).toBe("[deleted]");
+      expect(updatedInv?.createdBy).toBe(adminId);
 
       const prot = await db
         .select()
@@ -843,9 +877,11 @@ describe("Admin & Auth Flows", () => {
       const data = (await res.json()) as { data: Array<{ id: string }> };
       expect(data.data.length).toBeGreaterThanOrEqual(1);
 
-      const resEmpty = await app.request("/api/v1/protocol?severity=high", {
-        headers: h(adminCookie),
-      });
+      // Scoped to this invariant: other test files share the DB and may log high-severity entries.
+      const resEmpty = await app.request(
+        `/api/v1/protocol?severity=high&invariantId=${invariantId}`,
+        { headers: h(adminCookie) },
+      );
       expect(resEmpty.status).toBe(200);
       const dataEmpty = (await resEmpty.json()) as { data: Array<{ id: string }> };
       expect(dataEmpty.data.length).toBe(0);
@@ -907,6 +943,26 @@ describe("Admin & Auth Flows", () => {
         body: JSON.stringify({ email: USER_EMAIL }),
       });
       expect(res.status).toBe(409);
+    });
+
+    it("INV-AUTH-002: a new invite expires 48 h after its creation", async () => {
+      const email = `ttl-${randomBytes(4).toString("hex")}@test.local`;
+      const startedAt = Date.now();
+      const res = await app.request("/api/v1/admin/invites", {
+        method: "POST",
+        headers: h(adminCookie),
+        body: JSON.stringify({ email }),
+      });
+      expect(res.status).toBe(201);
+      const body = (await res.json()) as { id: string; expiresAt: string };
+      const H48 = 48 * 60 * 60 * 1000;
+      expect(Math.abs(Date.parse(body.expiresAt) - (startedAt + H48))).toBeLessThanOrEqual(5000);
+
+      const [row] = await db.select().from(invites).where(eq(invites.id, body.id));
+      expect(row.expiresAt).toBe(body.expiresAt);
+      expect(
+        Math.abs(Date.parse(row.expiresAt) - Date.parse(row.createdAt) - H48),
+      ).toBeLessThanOrEqual(5000);
     });
 
     it("rejects invite with invalid token", async () => {

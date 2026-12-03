@@ -22,6 +22,23 @@ export function generateToken(): { token: string; tokenHash: string } {
   return { token, tokenHash: hashToken(token) };
 }
 
+type LockFields = { status: string; lockedUntil: string | null };
+
+/** Locked by an admin: no end date, lasts until an admin unlocks (INV-AUTH-016). */
+export function isAdminLocked(user: LockFields): boolean {
+  return user.status === "locked" && !user.lockedUntil;
+}
+
+/**
+ * Locked right now: an admin lock, or a brute-force lock whose 15 minutes have not run out
+ * (INV-AUTH-004). An expired brute-force lock counts as unlocked even before the next login
+ * resets the status.
+ */
+export function isLockActive(user: LockFields): boolean {
+  if (user.status !== "locked") return false;
+  return !user.lockedUntil || new Date(user.lockedUntil) > new Date();
+}
+
 /**
  * Verifies a bearer system token against database records, checking expiry, revocation,
  * and whether the creator account has been locked.
@@ -69,7 +86,9 @@ async function findBySecret(tokenHash: string) {
 async function assertCreatorActive(createdBy: string): Promise<void> {
   if (createdBy === "[deleted]") return;
   const creator = await userRepository.findById(createdBy);
-  if (!creator || creator.status === "locked") {
+  // Only the admin lock stops the creator's tokens; a brute-force lock is something a stranger
+  // can trigger with the creator's email and must not stop CI (INV-AUTH-016).
+  if (!creator || isAdminLocked(creator)) {
     throw new AppError("Token creator is locked", 401);
   }
 }

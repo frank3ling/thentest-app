@@ -1,6 +1,5 @@
 import { OpenAPIRegistry, extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
-import { httpUrl } from "../schemas/url.js";
 
 extendZodWithOpenApi(z);
 
@@ -8,24 +7,25 @@ export const registry = new OpenAPIRegistry();
 
 // --- Shared schemas ---
 
-export const Severity = z.enum(["critical", "high", "medium", "low"]).openapi("Severity");
-
-export const InvariantStatus = z
-  .enum(["pending", "active", "inactive", "archived"])
-  .openapi("InvariantStatus");
-
-export const ProtocolResult = z
-  .enum(["passed", "failed", "not-testable"])
-  .openapi("ProtocolResult");
-
-// Attachment of a protocol entry — shared by the response schema below, the request
-// schema (schemas/protocol.ts) and the MCP tool (PR-124).
-export const Attachment = z.object({
-  url: httpUrl(), // INV-PROT-007 (PR-133)
-  type: z.enum(["image", "video", "log", "other"]),
-  name: z.string().optional(),
-  sizeBytes: z.number().optional(),
-});
+// Domain enums, Attachment and the summary texts live in schemas/common.ts (domain schemas
+// and MCP import them from there); re-exported here for the OpenAPI registrations.
+export {
+  Severity,
+  InvariantStatus,
+  Source,
+  ProtocolResult,
+  Attachment,
+  SUMMARY_DESCRIPTION,
+  NOTES_DESCRIPTION,
+} from "../schemas/common.js";
+import {
+  Severity,
+  InvariantStatus,
+  Source,
+  ProtocolResult,
+  Attachment,
+  SUMMARY_DESCRIPTION,
+} from "../schemas/common.js";
 
 export const Invariant = z
   .object({
@@ -46,7 +46,7 @@ export const Invariant = z
     createdBy: z.string(),
     createdByDisplay: z.string().nullable(),
     updatedBy: z.string().nullable(),
-    source: z.string(),
+    source: Source,
     createdAt: z.string().datetime(),
     updatedAt: z.string().datetime(),
   })
@@ -82,31 +82,28 @@ export function makePaginatedSchema<T extends z.ZodTypeAny>(itemSchema: T) {
   });
 }
 
-/**
- * Description of the protocol `summary` field, shared by the OpenAPI request and response schema
- * and the MCP tool (PR-126: exploratory passed; PR-128: no credentials or personal data).
- */
-const SUMMARY_RULES =
-  "For failed/not-testable results, this MUST describe expectation, reality, execution path, and diagnostic logs (refer to 'reporting_instructions' prompt for the exact template). " +
-  "A passed result from an exploratory session MUST name the paths that were covered. " +
-  "Never include credentials of any account (passwords, tokens, cookies, session IDs, API keys) or personal data of real users or customers: entries cannot be deleted. Replace such values with [REDACTED] and keep the field name. " +
-  "These rules are not enforced by the server.";
-export const SUMMARY_DESCRIPTION = `Markdown summary of verification. ${SUMMARY_RULES}`;
-export const NOTES_DESCRIPTION = `Observation (legacy, maps to summary). ${SUMMARY_RULES}`;
-
 export const ProtocolEntry = z
   .object({
     id: z.string().uuid(),
     invariantId: z.string(),
     result: ProtocolResult,
     summary: z.string().nullable().openapi({ description: SUMMARY_DESCRIPTION }),
-    attachments: z.array(Attachment).nullable(),
+    attachments: z.array(Attachment),
     labels: z.record(z.string(), z.string()),
     testedAt: z.string().datetime(),
     createdBy: z.string(),
+    createdByDisplay: z.string().nullable(),
+    source: Source,
     createdAt: z.string().datetime(),
   })
   .openapi("ProtocolEntry");
+
+// The list adds the title and severity of the invariant, so a list view needs no second
+// request per row (F-FE-017). Both are null only for an entry whose invariant is gone.
+export const ProtocolListItem = ProtocolEntry.extend({
+  invariantTitle: z.string().nullable(),
+  invariantSeverity: Severity.nullable(),
+}).openapi("ProtocolListItem");
 
 export const ErrorResponse = z
   .object({

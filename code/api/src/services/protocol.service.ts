@@ -10,7 +10,7 @@ import { db } from "../persistence/db.js";
 import { randomUUID } from "crypto";
 import { AppError } from "../errors.js";
 import { resolveCreatedBy, resolveCreatedByBatch, toLabelRecord, groupLabels } from "../utils.js";
-import type { AuthContext } from "../middleware/auth.middleware.js";
+import type { AuthContext } from "../auth-context.js";
 
 export interface CreateProtocolInput {
   invariantId: string;
@@ -95,11 +95,10 @@ export const protocolService = {
       await invariantRepository.updateDenormalization(params.invariantId, params.result, now, tx);
     });
 
-    return {
-      ...record,
-      labels: labelsToInsert,
-      attachments: attachments ?? [],
-    };
+    // Same shape as GET /protocol/:id (published contract, ProtocolEntry schema).
+    const created = await this.getProtocolEntry(id);
+    if (!created) throw new AppError("Created record not found", 500);
+    return created;
   },
 
   async listProtocolEntries(filters: ProtocolListFilters, limit: number, offset: number) {

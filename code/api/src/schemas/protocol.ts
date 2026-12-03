@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  ProtocolResult,
-  Attachment,
-  SUMMARY_DESCRIPTION,
-  NOTES_DESCRIPTION,
-} from "../openapi/registry.js";
+import { ProtocolResult, Attachment, SUMMARY_DESCRIPTION, NOTES_DESCRIPTION } from "./common.js";
 
 /**
  * Request fields of POST /api/v1/protocol — one definition for validation (routes/protocol.ts)

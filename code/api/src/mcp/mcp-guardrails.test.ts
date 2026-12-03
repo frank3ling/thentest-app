@@ -217,6 +217,32 @@ describe("MCP AI-edit guardrails (F-API-135)", () => {
     expect(row.source).toBe("ai");
   });
 
+  const summaryCases: Array<{ result: string; summary?: string; label: string }> = [
+    { result: "failed", label: "failed without summary" },
+    { result: "not-testable", label: "not-testable without summary" },
+    { result: "failed", summary: "   ", label: "failed with a whitespace-only summary" },
+    {
+      result: "not-testable",
+      summary: "   ",
+      label: "not-testable with a whitespace-only summary",
+    },
+  ];
+  for (const { result, summary, label } of summaryCases) {
+    it(`INV-PROT-002: create_protocol_entry ${label} is an error result and creates no entry`, async () => {
+      const inv = await createInvariant(client, `Summary guard ${label}`);
+      const res: any = await client.callTool({
+        name: "create_protocol_entry",
+        arguments: { invariantId: inv.id, result, ...(summary !== undefined && { summary }) },
+      });
+      expect(res.isError).toBe(true);
+      const rows = await db
+        .select()
+        .from(protocolEntries)
+        .where(eq(protocolEntries.invariantId, inv.id));
+      expect(rows).toHaveLength(0);
+    });
+  }
+
   for (const field of ["title", "statement", "assertion", "failureIndicator", "referenceUrl"]) {
     it(`INV-MGMT-009: update_invariant with an empty ${field} fails and changes nothing`, async () => {
       const inv = await createInvariant(client, `Blank ${field}`);

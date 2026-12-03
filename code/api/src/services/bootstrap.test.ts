@@ -119,6 +119,22 @@ describe("bootstrap ADMIN_RESET guards (auth.md § Admin Reset)", () => {
     return id;
   }
 
+  it("INV-AUTH-002: the ADMIN_RESET invite expires 48 h after its creation", async () => {
+    const email = `ttl-reset-${randomBytes(4).toString("hex")}@test.local`;
+    await insertAdmin(email);
+    process.env.ADMIN_EMAIL = email;
+    process.env.ADMIN_RESET = "true";
+
+    await quietBootstrap();
+
+    const [invite] = await db.select().from(invites).where(eq(invites.email, email));
+    expect(invite).toBeDefined();
+    const H48 = 48 * 60 * 60 * 1000;
+    expect(
+      Math.abs(Date.parse(invite.expiresAt) - Date.parse(invite.createdAt) - H48),
+    ).toBeLessThanOrEqual(5000);
+  });
+
   it("deletes nobody and creates no reset invite when no account has that email", async () => {
     const email = `nobody-${randomBytes(4).toString("hex")}@test.local`;
     const otherId = await insertAdmin(`other-${randomBytes(4).toString("hex")}@test.local`);

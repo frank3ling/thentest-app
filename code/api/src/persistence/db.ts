@@ -1,5 +1,5 @@
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
-import { createClient } from "@libsql/client";
+import { createClient, type Client, type Transaction } from "@libsql/client";
 import { readFileSync } from "fs";
 import * as schema from "./schema.js";
 
@@ -12,7 +12,85 @@ import * as schema from "./schema.js";
  */
 export const databasePath = process.env.DATABASE_PATH || "./data/invariants.db";
 
-const client = createClient({ url: `file:${databasePath}` });
+/**
+ * One database access at a time while a transaction is open.
+ *
+ * libSQL hands its connection to a transaction and opens a second one for whatever comes next.
+ * The driver is synchronous underneath, so a second writer on that connection cannot wait for
+ * the first: it fails at once with SQLITE_BUSY and the request ends in 500 (two CI jobs
+ * reporting at the same moment). A transaction therefore holds a lock from BEGIN until
+ * commit, rollback or close; statements and transactions outside it queue behind it.
+ * Statements inside the transaction use its own handle and do not queue.
+ */
+function serialized(raw: Client): Client {
+  let tail: Promise<void> = Promise.resolve();
+  const acquire = (): Promise<() => void> => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const previous = tail;
+    tail = previous.then(() => held);
+    return previous.then(() => release);
+  };
+  const queued =
+    <A extends unknown[], R>(fn: (...args: A) => Promise<R>) =>
+    async (...args: A): Promise<R> => {
+      const release = await acquire();
+      try {
+        return await fn(...args);
+      } finally {
+        release();
+      }
+    };
+
+  const transaction = async (...args: Parameters<Client["transaction"]>): Promise<Transaction> => {
+    const releaseLock = await acquire();
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      releaseLock();
+    };
+    let tx: Transaction;
+    try {
+      tx = await raw.transaction(...args);
+    } catch (err) {
+      release();
+      throw err;
+    }
+    const finish = <R>(result: Promise<R>): Promise<R> => result.finally(release);
+    return new Proxy(tx, {
+      get(target, prop) {
+        if (prop === "commit") return () => finish(target.commit());
+        if (prop === "rollback") return () => finish(target.rollback());
+        if (prop === "close")
+          return () => {
+            target.close();
+            release();
+          };
+        const value = Reflect.get(target, prop, target);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+  };
+
+  return new Proxy(raw, {
+    get(target, prop) {
+      if (prop === "transaction") return transaction;
+      const value = Reflect.get(target, prop, target);
+      if (
+        prop === "execute" ||
+        prop === "batch" ||
+        prop === "executeMultiple" ||
+        prop === "migrate"
+      ) {
+        return queued((value as (...a: unknown[]) => Promise<unknown>).bind(target));
+      }
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
+const client = serialized(createClient({ url: `file:${databasePath}` }));
 client.execute("PRAGMA journal_mode = WAL;").catch((err) => {
   console.error("[db] Failed to set WAL mode:", err);
 });
