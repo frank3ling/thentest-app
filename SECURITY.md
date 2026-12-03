@@ -9,5 +9,3 @@ Report them privately through GitHub instead: open the repository's **Security**
 Please include what is affected, how to reproduce it and the impact you expect. You will get an
 answer as soon as possible; fixes are released and credited in a security advisory once they are
 available.
-
-Only the latest release receives security fixes.
