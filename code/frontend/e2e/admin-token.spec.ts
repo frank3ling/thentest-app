@@ -30,11 +30,11 @@ test.describe('Admin Token Flow', () => {
     const secret = await tokenInput.inputValue()
     expect(secret.length).toBeGreaterThan(20)
 
-    // Connection help with origin and the new value (REQ-UI-076, PR-130).
+    // Connection help with origin and the new value, MCP only (REQ-UI-076, PR-130, PR-142).
     const origin = new URL(page.url()).origin
-    await expect(created.getByRole('region', { name: 'CLI and agent skill' })).toContainText(`THENTEST_URL=${origin}`)
-    await expect(created.getByRole('region', { name: 'CLI and agent skill' })).toContainText(`THENTEST_TOKEN=${secret}`)
     await expect(created.getByRole('region', { name: 'MCP client (mcp.json)' })).toContainText(`"url": "${origin}/mcp"`)
+    await expect(created.getByRole('region', { name: 'MCP client (mcp.json)' })).toContainText(`Bearer ${secret}`)
+    await expect(created.getByRole('region', { name: 'CLI and agent skill' })).toHaveCount(0)
 
     // Close the modal and confirm the token is listed by name.
     await page.keyboard.press('Escape')

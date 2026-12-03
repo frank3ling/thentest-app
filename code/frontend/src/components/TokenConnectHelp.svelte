@@ -1,6 +1,6 @@
 <script lang="ts">
   // Connection help shown once, right after an API key is created (REQ-UI-076, PR-130).
-  // Variables and endpoint follow cli.md (THENTEST_URL / THENTEST_TOKEN) and mcp.md (POST /mcp, Bearer).
+  // MCP only: the CLI is frozen and not part of the app (PR-142). Endpoint follows mcp.md (POST /mcp, Bearer).
   import Button from './common/Button.svelte'
 
   interface Props {
@@ -13,12 +13,6 @@
   const { token, origin, copy }: Props = $props()
 
   const blocks = $derived([
-    {
-      id: 'cli',
-      title: 'CLI and agent skill',
-      button: 'Copy CLI config',
-      text: `export THENTEST_URL=${origin}\nexport THENTEST_TOKEN=${token}`,
-    },
     {
       id: 'mcp',
       title: 'MCP client (mcp.json)',

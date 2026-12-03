@@ -57,9 +57,10 @@ test('REQ-UI-059: "Create API key" shows the key once with the spec warning', as
   expect(dialog.textContent).toContain('This API key is shown only once. Copy it now.')
 })
 
-// REQ-UI-076 (PR-130): after "Create API key" the modal shows how to connect CLI and MCP client,
-// with the origin of the running instance and the new value.
-test('REQ-UI-076: create modal shows CLI and MCP connection blocks', async () => {
+// REQ-UI-076 (PR-130, PR-142): after "Create API key" the modal shows how to connect an MCP
+// client, with the origin of the running instance and the new value — and nothing for the
+// frozen CLI.
+test('REQ-UI-076: create modal shows the MCP connection block and no CLI block', async () => {
   fetchTokens.mockResolvedValue([])
   createToken.mockResolvedValue({ token: 'tt_secret_value', id: 't2' })
   render(SettingsTokens)
@@ -70,17 +71,16 @@ test('REQ-UI-076: create modal shows CLI and MCP connection blocks', async () =>
 
   const origin = window.location.origin
   // Scrollable code blocks are named, focusable regions (a11y self-test 2026-12-02).
-  const cliRegion = dialog.getByRole('region', { name: 'CLI and agent skill' })
   const mcpRegion = dialog.getByRole('region', { name: 'MCP client (mcp.json)' })
-  expect(cliRegion).toHaveAttribute('tabindex', '0')
   expect(mcpRegion).toHaveAttribute('tabindex', '0')
-  const cli = cliRegion.textContent ?? ''
-  expect(cli).toContain(`THENTEST_URL=${origin}`)
-  expect(cli).toContain('THENTEST_TOKEN=tt_secret_value')
   const mcp = mcpRegion.textContent ?? ''
   expect(mcp).toContain(`"url": "${origin}/mcp"`)
   expect(mcp).toContain('"Authorization": "Bearer tt_secret_value"')
-  expect(dialog.getAllByRole('button', { name: /^Copy/ }).length).toBeGreaterThanOrEqual(3)
+  expect(dialog.getByRole('button', { name: 'Copy MCP config' })).toBeInTheDocument()
+
+  expect(dialog.queryByRole('region', { name: 'CLI and agent skill' })).toBeNull()
+  expect(dialog.queryByRole('button', { name: 'Copy CLI config' })).toBeNull()
+  expect(dialog.queryByText(/THENTEST_URL|THENTEST_TOKEN/)).toBeNull()
 })
 
 // REQ-UI-075 / REQ-UI-076: rotate shows the new value once, without the connection help.
@@ -93,7 +93,7 @@ test('REQ-UI-075: rotate shows the new value without connection help', async () 
   await userEvent.click(row.getByRole('button', { name: 'Rotate API key ci-runner' }))
   const dialog = within(await screen.findByRole('dialog'))
   expect((dialog.getByLabelText('Text to copy') as HTMLInputElement).value).toBe('tt_rotated')
-  expect(dialog.queryByRole('region', { name: 'CLI and agent skill' })).toBeNull()
+  expect(dialog.queryByRole('region', { name: 'MCP client (mcp.json)' })).toBeNull()
 
   // Closing returns focus to the Rotate button of that row (REQ-A11Y-009).
   await userEvent.keyboard('{Escape}')
