@@ -115,7 +115,9 @@ JWT_SECRET="$(openssl rand -hex 32)" ADMIN_EMAIL=admin@example.com docker compos
 ```
 
 **Next steps:** connect AI assistants via [MCP](docs/mcp.md), or report results from scripts and CI
-through the REST API ([openapi.json](openapi.json), also served at `/api/v1/openapi.json`).
+through the REST API ([openapi.json](openapi.json), also served at `/api/v1/openapi.json`): one
+`POST /api/v1/protocol` per result, with an API key as Bearer token. Results for an archived
+invariant are rejected with `409`.
 
 ## Connecting AI agents (MCP server, prompts)
 
@@ -245,22 +247,6 @@ back all files of that copy, including `-wal`/`-shm`.
   restart removes the new admin again.
 - **Docker Compose** pulls the published image (`THENTEST_VERSION`, default `v0.2.0`) and names the
   volume `<project>_thentest-data`, so it shares no data with a container started via `docker run`.
-
-## FAQ
-
-**Does ThenTest run my tests?** No. Your test suite, CI job, AI agent or a person runs the check and
-reports the result; ThenTest stores it against the invariant.
-
-**Can an AI agent activate or delete invariants?** No. Agents create `pending` invariants, marked as
-AI-generated, and report results. Activating, deactivating and archiving happen in the web UI.
-Invariants are archived, never deleted; results are append-only.
-
-**Where is my data?** In one SQLite file in a Docker volume on your own host. ThenTest sends no
-telemetry.
-
-**How do I report results from CI?** With one `POST /api/v1/protocol` per result and an API key as
-Bearer token ([openapi.json](openapi.json)). Results for an archived invariant are rejected with
-`409`.
 
 ## Contributing & security
 
