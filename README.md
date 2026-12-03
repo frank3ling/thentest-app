@@ -5,7 +5,7 @@
 ThenTest is a self-hosted register for **invariants** — statements about your system that must
 always hold — and an append-only log of every check against them. ThenTest does not run tests: AI
 coding assistants, CI pipelines or people verify the invariants and report `passed`, `failed` or
-`not-testable` via **MCP**, **REST API** or **CLI**.
+`not-testable` via **MCP** or the **REST API**.
 
 **At a glance**
 
@@ -13,7 +13,7 @@ coding assistants, CI pipelines or people verify the invariants and report `pass
 |---|---|
 | Deployment | one Docker container, on-prem, no telemetry |
 | Storage | embedded SQLite file |
-| Interfaces | web UI, MCP server (`/mcp`, Streamable HTTP), REST API (OpenAPI), CLI |
+| Interfaces | web UI, MCP server (`/mcp`, Streamable HTTP), REST API (OpenAPI) |
 | Agent guardrails | agents draft, edit and report; only people activate, deactivate or archive invariants |
 | License | FSL-1.1-Apache-2.0, no paid tier, no feature gate |
 
@@ -71,7 +71,7 @@ covered in its summary, and a session that found no path to the invariant report
 
 ## How it works
 
-1. **Draft** — an agent (MCP, CLI, REST API) or a person proposes invariants. They start as `pending`.
+1. **Draft** — an agent (MCP, REST API) or a person proposes invariants. They start as `pending`.
 2. **Review** — a person activates them in the web UI. Agents cannot activate, deactivate or
    archive; everything an agent creates is marked as AI-generated.
 3. **Verify** — agents, CI jobs or testers report `passed`, `failed` or `not-testable`, with a
@@ -99,6 +99,9 @@ docker run -d \
   -e ADMIN_EMAIL=admin@example.com \
   ghcr.io/frank3ling/thentest-app:v0.2.0
 ```
+
+The image is built for **`linux/amd64`** only. On arm64 hosts (Apple Silicon, Raspberry Pi,
+Graviton) it runs only under emulation, or build it yourself from this repository.
 
 On first start the container log (`docker logs thentest-app`) shows a one-time admin invite, valid
 for 48 hours. Open the path from its `Open in browser:` line, e.g.
@@ -165,8 +168,8 @@ nginx, Traefik) and set `TRUST_PROXY=true`:
 
 The session cookie carries the **`Secure`** flag unless `NODE_ENV` is `development` or `test` (the
 image sets `production`): browsers send it only over HTTPS or to `localhost`, so logging in over
-plain HTTP from another host does not work. API keys travel as Bearer tokens; the CLI warns when it
-sends one over plain HTTP to a remote host.
+plain HTTP from another host does not work. API keys travel as Bearer tokens, so send them over
+HTTPS as well.
 
 ### Backup
 
@@ -181,7 +184,9 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
 
 ### Upgrade
 
-1. Back up first (see [Backup](#backup)).
+1. Back up first (see [Backup](#backup)) and read the
+   [release notes](https://github.com/frank3ling/thentest-app/releases): v0.2.0 changes API
+   responses that scripts and CI jobs may rely on.
 2. Pull the new image: `docker pull ghcr.io/frank3ling/thentest-app:v0.2.0`
 3. Recreate the container with the **same volume** and the **same `JWT_SECRET`** (a new secret
    signs every user out):
@@ -193,7 +198,8 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
      ghcr.io/frank3ling/thentest-app:v0.2.0
    ```
 
-   With Docker Compose: `THENTEST_VERSION=v0.2.0 docker compose pull && THENTEST_VERSION=v0.2.0 docker compose up -d`.
+   With Docker Compose: `THENTEST_VERSION=v0.2.0 docker compose pull && THENTEST_VERSION=v0.2.0 docker compose up -d`,
+   from the same directory (or with the same `-p` project name) as before, so the same volume is used.
 4. Check the start log (`docker logs thentest-app`) for `Migrations completed`. Database migrations
    run on every start; if one fails, the container stops instead of serving on an inconsistent
    schema.
@@ -210,7 +216,7 @@ to the old version except restoring the backup from step 1.
 
    ```bash
    docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
-     sh -c "cp /backup/thentest-backup.db /app/data/invariants.db && rm -f /app/data/invariants.db-wal /app/data/invariants.db-shm"
+     sh -c "cp /backup/thentest-backup.db /app/data/invariants.db && chown 1000:1000 /app/data/invariants.db && rm -f /app/data/invariants.db-wal /app/data/invariants.db-shm"
    ```
 
 3. Start it again: `docker start thentest-app`
@@ -252,7 +258,8 @@ Invariants are archived, never deleted; results are append-only.
 telemetry.
 
 **How do I report results from CI?** With one `POST /api/v1/protocol` per result and an API key as
-Bearer token ([openapi.json](openapi.json)).
+Bearer token ([openapi.json](openapi.json)). Results for an archived invariant are rejected with
+`409`.
 
 ## Contributing & security
 

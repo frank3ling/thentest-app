@@ -70,7 +70,7 @@ This applies to every result. The `summary`, the labels and the attachments of a
 *   Test data you created yourself is fine. The name or email of a test account you created yourself is fine too (e.g. `clerk-a@example.com` in a test tenant); its password, tokens and cookies are not.
 
 ## Configuration
-When you are connected through the ThenTest MCP server, no further configuration is needed. When you call the CLI or the REST API instead, read `THENTEST_URL` and `THENTEST_TOKEN` from the environment. Never ask the user to paste a token into the conversation, and do not search project files for tokens.
+When you are connected through the ThenTest MCP server, no further configuration is needed. When you call the REST API instead, read `THENTEST_URL` and `THENTEST_TOKEN` from the environment. Never ask the user to paste a token into the conversation, and do not search project files for tokens.
 
 ## Recommended Labels
 Always categorize your protocol entry with context-specific labels:

@@ -6,7 +6,7 @@ Thanks for your interest in ThenTest!
 maintainer, and pull requests are limited to invited collaborators. Please use issues instead:
 
 - **Bugs:** open an [issue](https://github.com/frank3ling/thentest-app/issues) with the steps to reproduce,
-  what you expected and what happened, plus the version (profile menu in the web UI, or `thentest --version`).
+  what you expected and what happened, plus the version (profile menu in the web UI).
 - **Ideas and feature requests:** open an issue describing the problem you want to solve — not only
   the solution you have in mind.
 - **Questions:** open an [issue](https://github.com/frank3ling/thentest-app/issues) as well.

@@ -25,6 +25,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - min. 32 chars, see README Quickstart}
       # Account for the one-time initial admin invite printed to the logs on first start.
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      # Behind a reverse proxy: without this, every client shares the proxy's IP for rate
+      # limits and the audit log. Set it only if the port is reachable through the proxy alone.
+      # TRUST_PROXY: "true"
 
 volumes:
   thentest-data:
