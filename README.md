@@ -153,7 +153,7 @@ All settings are environment variables of the container.
 | `DATABASE_PATH` | `/app/data/invariants.db` | SQLite file (inside the `thentest-data` volume). |
 | `API_PORT` | `3000` | HTTP port inside the container. |
 | `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
-| `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy so client IPs are read from `X-Forwarded-For`. |
+| `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy: the client IP is the rightmost `X-Forwarded-For` entry, the one your proxy appended. |
 | `ROLES_ENABLED` | `false` | `true`: users invited later become plain users without access to user and API-key management (the first admin stays admin). Roles cannot be changed afterwards. |
 | `ADMIN_RESET` | `false` | Admin recovery, see below. |
 

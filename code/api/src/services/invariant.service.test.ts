@@ -71,9 +71,7 @@ describe("invariantService.changeStatus requires a human session (D3)", () => {
       undefined,
       human,
     );
-    await expect(
-      invariantService.changeStatus(inv.id, "active", undefined, auth),
-    ).rejects.toMatchObject({
+    await expect(invariantService.changeStatus(inv.id, "active", auth)).rejects.toMatchObject({
       statusCode: 403,
     });
     expect((await invariantService.getInvariant(inv.id))?.status).toBe("pending");

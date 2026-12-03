@@ -146,10 +146,10 @@ export const invariantRepository = {
     now: string,
     tx: TxClient = db,
   ) {
+    // updatedAt stays: it is the last edit, not the last result (PR-137).
     const invUpdate: Record<string, string> = {
       lastTestedAt: now,
       lastResult: result,
-      updatedAt: now,
     };
     if (result === "passed") {
       invUpdate.lastSuccessAt = now;

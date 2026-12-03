@@ -53,7 +53,8 @@ describe("Blueprint: status separation — no field update type carries status (
     const content = fs.readFileSync(filePath, "utf-8");
     expect(content).toMatch(/app\.patch\("\/:id\/status",\s*requireSession/);
 
-    const transitionBlock = extractBlock(filePath, /const transitionSchema = z\.object\(/);
-    expect(topLevelKeys(transitionBlock)).toContain("status");
+    const transitionBlock = extractBlock(filePath, /const transitionSchema = z\s*\.object\(/);
+    // Only `status` (INV-MGMT-010, PR-137).
+    expect(topLevelKeys(transitionBlock)).toEqual(["status"]);
   });
 });

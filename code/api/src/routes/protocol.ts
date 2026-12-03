@@ -160,6 +160,10 @@ registry.registerPath({
       description: "Invariant not found",
       content: { "application/json": { schema: ErrorResponse } },
     },
+    409: {
+      description: "Invariant is archived; results are not accepted",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
   },
 });
 

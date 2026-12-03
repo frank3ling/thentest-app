@@ -160,9 +160,21 @@ describe("F-API-157: auth middleware", () => {
       expect(getClientIp(ctx("203.0.113.7", "10.0.0.1"))).toBe("10.0.0.1");
     });
 
-    it("uses the first X-Forwarded-For entry behind a trusted proxy", () => {
+    it("uses the rightmost X-Forwarded-For entry behind a trusted proxy (INV-AUTH-026)", () => {
       process.env.TRUST_PROXY = "true";
-      expect(getClientIp(ctx(" 203.0.113.7 , 10.0.0.2", "10.0.0.1"))).toBe("203.0.113.7");
+      // The client sets the left entry; our proxy appends the address it saw on the right.
+      expect(getClientIp(ctx(" 203.0.113.7 , 10.0.0.2 ", "10.0.0.1"))).toBe("10.0.0.2");
+    });
+
+    it("a client-set X-Forwarded-For entry cannot choose the IP (INV-AUTH-026)", () => {
+      process.env.TRUST_PROXY = "true";
+      expect(getClientIp(ctx("1.2.3.4, 198.51.100.9", "10.0.0.1"))).toBe("198.51.100.9");
+      expect(getClientIp(ctx("5.6.7.8, 198.51.100.9", "10.0.0.1"))).toBe("198.51.100.9");
+    });
+
+    it("takes the single entry from a proxy that overwrites the header (INV-AUTH-026)", () => {
+      process.env.TRUST_PROXY = "true";
+      expect(getClientIp(ctx("203.0.113.7", "10.0.0.1"))).toBe("203.0.113.7");
     });
 
     it("falls back to the socket address when the trusted proxy sends no header", () => {

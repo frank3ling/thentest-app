@@ -101,28 +101,19 @@ describe("F-API-159: invariant events", () => {
     expect(event.tx).toBeDefined();
   });
 
-  it("emits invariant:status-changed with old and new status and the comment", async () => {
+  it("emits invariant:status-changed with old and new status (PR-137: no comment)", async () => {
     const id = await createInvariant("event transition");
     captured.clear();
 
-    expect((await transition(id, { status: "active", comment: "ready" })).status).toBe(200);
+    expect((await transition(id, { status: "active" })).status).toBe(200);
     expect(emitted("invariant:status-changed").map((e) => e.record)).toEqual([
       {
         id,
         title: "event transition",
         oldStatus: "pending",
         newStatus: "active",
-        comment: "ready",
       },
     ]);
-  });
-
-  it("records a missing comment as null", async () => {
-    const id = await createInvariant("event no comment");
-    captured.clear();
-
-    await transition(id, { status: "archived" });
-    expect(emitted("invariant:status-changed").at(-1)?.record?.comment).toBeNull();
   });
 
   it("emits nothing for a no-op transition to the current status (INV-MGMT-003)", async () => {

@@ -13,10 +13,13 @@ export function getClientIp(c: any): string | null {
   // Only trust X-Forwarded-For behind a proxy we control (F-API-102); otherwise
   // any client could spoof the IP recorded in the audit trail. Set TRUST_PROXY=true
   // when the app runs behind a reverse proxy / load balancer.
+  // The rightmost entry is the one our proxy appended; everything left of it is
+  // client-controlled (INV-AUTH-026).
   if (process.env.TRUST_PROXY === "true") {
     const forwarded = c.req.header("x-forwarded-for");
-    if (forwarded) {
-      return forwarded.split(",")[0].trim();
+    const last = forwarded?.split(",").at(-1)?.trim();
+    if (last) {
+      return last;
     }
   }
   const conn = c.env?.incoming?.socket?.remoteAddress;

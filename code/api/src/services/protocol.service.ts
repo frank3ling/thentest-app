@@ -57,6 +57,10 @@ export const protocolService = {
     if (!inv) {
       throw new AppError("Invariant not found", 404);
     }
+    // No results for archived invariants (INV-PROT-009): no entry, invariant unchanged.
+    if (inv.status === "archived") {
+      throw new AppError("Invariant is archived; results are not accepted", 409);
+    }
 
     const now = new Date().toISOString();
     const id = randomUUID();

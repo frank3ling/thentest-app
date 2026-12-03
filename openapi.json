@@ -860,14 +860,12 @@
                 "properties": {
                   "status": {
                     "$ref": "#/components/schemas/InvariantStatus"
-                  },
-                  "comment": {
-                    "type": "string"
                   }
                 },
                 "required": [
                   "status"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -879,6 +877,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Invariant"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (only `status` is accepted)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -1013,6 +1021,16 @@
           },
           "404": {
             "description": "Invariant not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Invariant is archived; results are not accepted",
             "content": {
               "application/json": {
                 "schema": {

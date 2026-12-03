@@ -206,7 +206,6 @@ export const invariantService = {
   async changeStatus(
     id: string,
     targetStatus: "pending" | "active" | "inactive" | "archived",
-    comment: string | undefined,
     auth: AuthContext,
   ) {
     // D3 (HITL): status changes need a human session. The route already requires one; this
@@ -249,7 +248,6 @@ export const invariantService = {
           title: existing.title,
           oldStatus: existing.status,
           newStatus: targetStatus,
-          comment: comment ?? null,
         },
       });
     });

@@ -7,6 +7,7 @@ import { db } from "../persistence/db.js";
 import { users } from "../persistence/tables.js";
 import * as argon2 from "argon2";
 import { randomBytes } from "crypto";
+import { invariantService } from "../services/invariant.service.js";
 
 class InMemoryTransport implements Transport {
   other?: InMemoryTransport;
@@ -278,6 +279,39 @@ describe("MCP Server Integration Tests", () => {
     });
     expect(result.isError).toBe(true);
     expect((result.content[0] as any).text).toContain("must be an http(s) URL");
+
+    const list: any = await client.callTool({
+      name: "list_protocol_entries",
+      arguments: { invariantId },
+    });
+    expect(JSON.parse((list.content[0] as any).text).data).toHaveLength(0);
+  });
+  it("rejects a result for an archived invariant without creating an entry (INV-PROT-009)", async () => {
+    const created: any = await client.callTool({
+      name: "create_invariant",
+      arguments: {
+        title: "Archived MCP target",
+        statement: "s",
+        severity: "low",
+        assertion: "a",
+        failureIndicator: "f",
+        referenceUrl: "https://example.com/archived-mcp",
+      },
+    });
+    const invariantId = JSON.parse((created.content[0] as any).text).id as string;
+    // MCP has no status tool (HITL); archiving is a human step.
+    await invariantService.changeStatus(invariantId, "archived", {
+      userId: "human-archiver",
+      type: "session",
+      source: "human",
+    });
+
+    const result: any = await client.callTool({
+      name: "create_protocol_entry",
+      arguments: { invariantId, result: "passed" },
+    });
+    expect(result.isError).toBe(true);
+    expect((result.content[0] as any).text).toMatch(/archived/i);
 
     const list: any = await client.callTool({
       name: "list_protocol_entries",

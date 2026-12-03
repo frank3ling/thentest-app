@@ -20,10 +20,12 @@ import {
 
 const app = new Hono();
 
-const transitionSchema = z.object({
-  status: z.enum(["pending", "active", "inactive", "archived"]),
-  comment: z.string().optional(),
-});
+// Only `status`: any other field is rejected (INV-MGMT-010).
+const transitionSchema = z
+  .object({
+    status: z.enum(["pending", "active", "inactive", "archived"]),
+  })
+  .strict();
 
 const listQuerySchema = z.object({
   status: z.enum(["pending", "active", "inactive", "archived"]).optional(),
@@ -162,12 +164,7 @@ app.patch("/:id/status", requireSession, async (c) => {
 
   const auth = c.get("auth");
   try {
-    const updated = await invariantService.changeStatus(
-      id,
-      parsed.data.status,
-      parsed.data.comment,
-      auth,
-    );
+    const updated = await invariantService.changeStatus(id, parsed.data.status, auth);
     return c.json(updated);
   } catch (e: any) {
     return handleRouteError(c, e, "Failed to change invariant status");
@@ -334,10 +331,11 @@ registry.registerPath({
     body: {
       content: {
         "application/json": {
-          schema: z.object({
-            status: InvariantStatus,
-            comment: z.string().optional(),
-          }),
+          schema: z
+            .object({
+              status: InvariantStatus,
+            })
+            .strict(),
         },
       },
     },
@@ -346,6 +344,10 @@ registry.registerPath({
     200: {
       description: "Status transitioned",
       content: { "application/json": { schema: Invariant } },
+    },
+    400: {
+      description: "Validation failed (only `status` is accepted)",
+      content: { "application/json": { schema: ErrorResponse } },
     },
     409: {
       description: "Invalid transition",
