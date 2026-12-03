@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import { jwtVerify, errors } from "jose";
@@ -14,11 +15,12 @@ export function getClientIp(c: any): string | null {
   // any client could spoof the IP recorded in the audit trail. Set TRUST_PROXY=true
   // when the app runs behind a reverse proxy / load balancer.
   // The rightmost entry is the one our proxy appended; everything left of it is
-  // client-controlled (INV-AUTH-026).
+  // client-controlled (INV-AUTH-026). An entry that is no IP address counts as absent
+  // (INV-AUTH-027), so free text never becomes a rate-limit key or an audit-log address.
   if (process.env.TRUST_PROXY === "true") {
     const forwarded = c.req.header("x-forwarded-for");
     const last = forwarded?.split(",").at(-1)?.trim();
-    if (last) {
+    if (last && isIP(last)) {
       return last;
     }
   }

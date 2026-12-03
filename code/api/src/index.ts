@@ -148,6 +148,17 @@ async function start(): Promise<void> {
     process.exit(1);
   }
 
+  // A typo such as TRUST_PROXY=TRUE would otherwise switch proxy mode off silently, and every
+  // client would share the proxy's IP in the rate limit (INV-COMPL-013).
+  const trustProxy = process.env.TRUST_PROXY;
+  if (trustProxy !== undefined && !["true", "false", ""].includes(trustProxy)) {
+    console.error(
+      `[config] TRUST_PROXY=${JSON.stringify(trustProxy)} is not allowed: use "true" behind a ` +
+        'reverse proxy or "false" (default).',
+    );
+    process.exit(1);
+  }
+
   // Fail-fast on a missing/too-short JWT_SECRET unless NODE_ENV is development or test
   // (F-API-105, F-API-152, INV-COMPL-011):
   // getJwtSecret() is otherwise first called on login, so the server would start and

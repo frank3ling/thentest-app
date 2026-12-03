@@ -182,6 +182,19 @@ describe("F-API-157: auth middleware", () => {
       expect(getClientIp(ctx(undefined, "10.0.0.1"))).toBe("10.0.0.1");
     });
 
+    it.each(["1.2.3.4, not-an-ip", "a, ", "203.0.113.7, 999.1.1.1", "x"])(
+      "INV-AUTH-027: a rightmost entry %j that is no IP address falls back to the socket",
+      (header) => {
+        process.env.TRUST_PROXY = "true";
+        expect(getClientIp(ctx(header, "10.0.0.1"))).toBe("10.0.0.1");
+      },
+    );
+
+    it("INV-AUTH-027: a valid IPv6 rightmost entry is the client IP", () => {
+      process.env.TRUST_PROXY = "true";
+      expect(getClientIp(ctx("1.2.3.4, 2001:db8::7", "10.0.0.1"))).toBe("2001:db8::7");
+    });
+
     it("returns null when no address is known", () => {
       delete process.env.TRUST_PROXY;
       expect(getClientIp(ctx(undefined, undefined))).toBeNull();

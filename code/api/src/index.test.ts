@@ -35,3 +35,35 @@ describe("startup with CORS_ORIGIN=* (INV-COMPL-012)", () => {
     }
   }, 30_000);
 });
+
+/** INV-COMPL-013 (PR-138): a TRUST_PROXY value other than true/false/empty stops the start. */
+describe("startup with an invalid TRUST_PROXY (INV-COMPL-013)", () => {
+  it.each(["TRUE", "1", "yes"])(
+    "INV-COMPL-013: TRUST_PROXY=%s exits non-zero and never serves",
+    (value) => {
+      const dir = mkdtempSync(join(tmpdir(), "thentest-proxy-"));
+      try {
+        const run = spawnSync(process.execPath, ["--import", "tsx", "src/index.ts"], {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            NODE_ENV: "production",
+            TRUST_PROXY: value,
+            DATABASE_PATH: join(dir, "proxy.db"),
+            JWT_SECRET: "startup-test-secret-at-least-32-characters",
+            API_PORT: "0",
+          },
+          encoding: "utf8",
+          timeout: 20_000,
+        });
+
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain("TRUST_PROXY");
+        expect(run.stdout).not.toContain("Server running");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
+});
