@@ -88,3 +88,28 @@ test('Reset appears only while a filter is active', async () => {
   await userEvent.selectOptions(screen.getByLabelText('Filter by severity'), 'high')
   expect(await screen.findByRole('button', { name: 'Reset' })).toBeInTheDocument()
 })
+
+// INV-UI-015 (PR-141): the label filter offers only keys and values of the current tab.
+test('INV-UI-015: label filter offers only values of invariants on the current tab', async () => {
+  const data = [inv({ labels: { spec: 'INV-A' } })]
+  apiMock.mockImplementation(async (path: string) => {
+    if (path.startsWith('/api/v1/invariants/labels')) {
+      // the server answers per status; without one it mixes in archived values
+      return path.includes('status=active')
+        ? { facets: { spec: ['INV-A'] } }
+        : { facets: { spec: ['INV-A', 'INV-B'], old: ['x'] } }
+    }
+    return { data, meta: { total: data.length, limit: 50, offset: 0, page: 1, totalPages: 1 } }
+  })
+  render_('active')
+  await screen.findByRole('link', { name: 'Login works' })
+  await waitFor(() =>
+    expect(apiMock.mock.calls.some(([p]) => String(p) === '/api/v1/invariants/labels?status=active')).toBe(true),
+  )
+  const keySelect = screen.getByLabelText('Filter by label key') as HTMLSelectElement
+  expect([...keySelect.options].map((o) => o.value)).not.toContain('old')
+  await userEvent.selectOptions(keySelect, 'spec')
+  const valueSelect = (await screen.findByLabelText('Filter by label value')) as HTMLSelectElement
+  const values = [...valueSelect.options].map((o) => o.value).filter(Boolean)
+  expect(values).toEqual(['INV-A'])
+})

@@ -69,7 +69,8 @@
 
   async function loadLabelFacets() {
     try {
-      const res = await api<{ facets: Record<string, string[]> }>('/api/v1/invariants/labels')
+      // Only labels of this tab's status, so every offered value can match (INV-UI-015).
+      const res = await api<{ facets: Record<string, string[]> }>(`/api/v1/invariants/labels?status=${status}`)
       labelFacets = res.facets
       availableLabelKeys = Object.keys(res.facets).sort()
     } catch { /* facets are a progressive enhancement — filters stay usable without them */ }

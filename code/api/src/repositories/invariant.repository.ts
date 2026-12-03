@@ -108,10 +108,23 @@ export const invariantRepository = {
    * All distinct label key/value pairs across ALL invariants — the facet source
    * for the list filters (F-FE-052). Replaces the frontend's page-limited sampling.
    */
-  async getLabelFacets(tx: TxClient = db): Promise<Array<{ key: string; value: string }>> {
+  /** With `status`, only pairs carried by invariants of that status (INV-MGMT-012); one query. */
+  async getLabelFacets(
+    status?: InvariantFilters["status"],
+    tx: TxClient = db,
+  ): Promise<Array<{ key: string; value: string }>> {
+    const pairs = { key: invariantLabels.key, value: invariantLabels.value };
+    if (!status) {
+      return await tx
+        .selectDistinct(pairs)
+        .from(invariantLabels)
+        .orderBy(invariantLabels.key, invariantLabels.value);
+    }
     return await tx
-      .selectDistinct({ key: invariantLabels.key, value: invariantLabels.value })
+      .selectDistinct(pairs)
       .from(invariantLabels)
+      .innerJoin(invariants, eq(invariants.id, invariantLabels.invariantId))
+      .where(eq(invariants.status, status))
       .orderBy(invariantLabels.key, invariantLabels.value);
   },
 

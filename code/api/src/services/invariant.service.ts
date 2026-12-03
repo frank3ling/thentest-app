@@ -92,8 +92,8 @@ export const invariantService = {
   },
 
   /** Distinct label key/value pairs for filter facets (F-FE-052). */
-  async getLabelFacets() {
-    const rows = await invariantRepository.getLabelFacets();
+  async getLabelFacets(status?: InvariantFilters["status"]) {
+    const rows = await invariantRepository.getLabelFacets(status);
     const facets: Record<string, string[]> = {};
     for (const { key, value } of rows) {
       (facets[key] ??= []).push(value);

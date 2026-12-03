@@ -38,6 +38,11 @@ const listQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).optional(),
 });
 
+// GET /labels: optional status limits the facets to that status (INV-MGMT-012, PR-141).
+const labelFacetsQuerySchema = z.object({
+  status: listQuerySchema.shape.status,
+});
+
 // POST /api/v1/invariants
 app.post("/", async (c) => {
   const body = await c.req.json();
@@ -102,8 +107,12 @@ app.get("/", async (c) => {
 // GET /api/v1/invariants/labels — distinct label facets for list filters (F-FE-052).
 // Registered before /:id so "labels" is not swallowed by the id matcher.
 app.get("/labels", async (c) => {
+  const parsed = labelFacetsQuerySchema.safeParse(c.req.query());
+  if (!parsed.success) {
+    return c.json({ error: "Invalid query parameters", details: parsed.error.issues }, 400);
+  }
   try {
-    const facets = await invariantService.getLabelFacets();
+    const facets = await invariantService.getLabelFacets(parsed.data.status);
     return c.json({ facets });
   } catch (e: any) {
     return handleRouteError(c, e, "Failed to load label facets");
@@ -257,9 +266,15 @@ registry.registerPath({
 registry.registerPath({
   method: "get",
   path: "/api/v1/invariants/labels",
-  summary: "Distinct label facets across all invariants",
+  summary: "Distinct label facets, optionally limited to one status",
+  description:
+    "Every label key in use with its distinct values. With `status`, only labels of invariants in that status.",
   security: [{ [bearerAuth.name]: [] }, { [cookieAuth.name]: [] }],
+  request: {
+    query: z.object({ status: InvariantStatus.optional() }),
+  },
   responses: {
+    400: { description: "Unknown status" },
     200: {
       description: "Map of label key to its distinct values",
       content: {

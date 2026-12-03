@@ -651,13 +651,24 @@
     },
     "/api/v1/invariants/labels": {
       "get": {
-        "summary": "Distinct label facets across all invariants",
+        "summary": "Distinct label facets, optionally limited to one status",
+        "description": "Every label key in use with its distinct values. With `status`, only labels of invariants in that status.",
         "security": [
           {
             "BearerToken": []
           },
           {
             "SessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "$ref": "#/components/schemas/InvariantStatus"
+            },
+            "required": false,
+            "name": "status",
+            "in": "query"
           }
         ],
         "responses": {
@@ -684,6 +695,9 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "Unknown status"
           }
         }
       }
