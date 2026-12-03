@@ -5,7 +5,7 @@ under **Settings → API keys**; agents send it as a Bearer token. Everything cr
 is marked as AI-generated. API keys cannot change an invariant's status — that stays with people in
 the UI.
 
-## Direct HTTP
+## Client setup
 
 **Claude Code:**
 

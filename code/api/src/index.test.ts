@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { spawnSync } from "child_process";
+import { spawn, spawnSync } from "child_process";
 import { mkdtempSync, rmSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
@@ -60,6 +60,55 @@ describe("startup with an invalid TRUST_PROXY (INV-COMPL-013)", () => {
         expect(run.status).toBe(1);
         expect(run.stderr).toContain("TRUST_PROXY");
         expect(run.stdout).not.toContain("Server running");
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
+});
+
+/**
+ * INV-COMPL-013: "false" and an empty value are allowed and mean false. The check runs before
+ * the migrations, so reaching them shows it passed — without binding a port.
+ */
+describe("startup with an allowed TRUST_PROXY (INV-COMPL-013)", () => {
+  it.each(["false", ""])(
+    "INV-COMPL-013: TRUST_PROXY=%j passes the startup check",
+    async (value) => {
+      const dir = mkdtempSync(join(tmpdir(), "thentest-proxy-ok-"));
+      try {
+        const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
+          cwd: process.cwd(),
+          env: {
+            ...process.env,
+            NODE_ENV: "production",
+            TRUST_PROXY: value,
+            DATABASE_PATH: join(dir, "proxy.db"),
+            JWT_SECRET: "startup-test-secret-at-least-32-characters",
+            API_PORT: "0",
+          },
+        });
+        let stdout = "";
+        let stderr = "";
+        child.stderr.on("data", (d) => (stderr += d));
+        const passed = await new Promise<boolean>((resolve) => {
+          const timer = setTimeout(() => resolve(false), 20_000);
+          child.stdout.on("data", (d) => {
+            stdout += d;
+            if (stdout.includes("Running database migrations")) {
+              clearTimeout(timer);
+              resolve(true);
+            }
+          });
+          child.on("exit", () => {
+            clearTimeout(timer);
+            resolve(false);
+          });
+        });
+        child.kill();
+        expect(stderr).not.toContain("TRUST_PROXY");
+        expect(passed).toBe(true);
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }

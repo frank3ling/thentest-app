@@ -21,6 +21,7 @@ describe("per-IP limits of the auth routes", () => {
 
   async function statuses(path: (i: number) => string, body: object, ip: string, n: number) {
     const out: number[] = [];
+    let retryAfter: string | null = null;
     for (let i = 0; i < n; i++) {
       const res = await app.request(
         path(i),
@@ -32,8 +33,9 @@ describe("per-IP limits of the auth routes", () => {
         from(ip),
       );
       out.push(res.status);
+      retryAfter = res.headers.get("Retry-After");
     }
-    return out;
+    return Object.assign(out, { retryAfter });
   }
 
   it("REQ-AUTH-026: login accepts 20 requests per IP, the 21st is 429", async () => {
@@ -45,6 +47,9 @@ describe("per-IP limits of the auth routes", () => {
     );
     expect(s.slice(0, 20).every((code) => code !== 429)).toBe(true);
     expect(s[20]).toBe(429);
+    // 15-minute window: the 429 asks to wait at most 900 s.
+    expect(Number(s.retryAfter)).toBeGreaterThan(840);
+    expect(Number(s.retryAfter)).toBeLessThanOrEqual(900);
   });
 
   it.each(["invite", "reset"])(
@@ -58,6 +63,8 @@ describe("per-IP limits of the auth routes", () => {
       );
       expect(s.slice(0, 15).every((code) => code !== 429)).toBe(true);
       expect(s[15]).toBe(429);
+      expect(Number(s.retryAfter)).toBeGreaterThan(840);
+      expect(Number(s.retryAfter)).toBeLessThanOrEqual(900);
     },
   );
 });

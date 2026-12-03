@@ -80,8 +80,40 @@ describe("rateLimit", () => {
     expect((await post(app, "2001:0db8:0000:0000:0000:0000:0000:0002")).status).toBe(429);
   });
 
-  it("REQ-AUTH-028: limits the number of clients to 10 000 by default", () => {
+  it("REQ-AUTH-028: limits the number of clients to 10 000 by default", async () => {
     expect(RATE_LIMIT_MAX_CLIENTS).toBe(10_000);
+    // No maxClients given, as on the real routes: the 10 001st client lands in the overflow
+    // counter, so the 10 002nd client is already over the shared limit of 1.
+    const { app } = loginApp({ max: 1 });
+    for (let i = 0; i < RATE_LIMIT_MAX_CLIENTS; i++) {
+      const ip = `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`;
+      expect((await post(app, ip)).status).toBe(200);
+    }
+    expect((await post(app, "192.0.2.1")).status).toBe(200);
+    expect((await post(app, "192.0.2.2")).status).toBe(429);
+  }, 30_000);
+
+  describe("REQ-AUTH-026/-027: fixed window per client", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("INV-AUTH-029: Retry-After is the seconds until the window ends, and the window resets at its end", async () => {
+      vi.useFakeTimers();
+      const t0 = new Date("2026-12-04T10:00:00Z").getTime();
+      vi.setSystemTime(t0);
+      const { app } = loginApp({ max: 1, windowMs: 60_000 });
+
+      expect((await post(app, "203.0.113.9")).status).toBe(200);
+      vi.setSystemTime(t0 + 10_000);
+      const over = await post(app, "203.0.113.9");
+      expect(over.status).toBe(429);
+      expect(over.headers.get("Retry-After")).toBe("50");
+
+      vi.setSystemTime(t0 + 60_000); // exactly the end of the window
+      expect((await post(app, "203.0.113.9")).status).toBe(200);
+      expect((await post(app, "203.0.113.9")).status).toBe(429);
+    });
   });
 
   describe("REQ-AUTH-028: a full limiter sends further clients to one overflow counter", () => {
@@ -108,6 +140,25 @@ describe("rateLimit", () => {
       expect((await post(app, "192.0.2.6")).status).toBe(200);
       // Full again (B, F): G lands in the still running, exhausted overflow counter.
       expect((await post(app, "192.0.2.7")).status).toBe(429);
+    });
+
+    it("starts the overflow window with its first request and ends it after windowMs", async () => {
+      vi.useFakeTimers();
+      const t0 = new Date("2026-12-04T10:00:00Z").getTime();
+      vi.setSystemTime(t0);
+      const { app } = loginApp({ max: 1, maxClients: 1, windowMs: 60_000 });
+
+      expect((await post(app, "192.0.2.1")).status).toBe(200); // A fills the limiter
+      vi.setSystemTime(t0 + 1_000);
+      expect((await post(app, "192.0.2.2")).status).toBe(200); // B opens the overflow window
+      const over = await post(app, "192.0.2.3");
+      expect(over.status).toBe(429);
+      expect(over.headers.get("Retry-After")).toBe("60");
+
+      vi.setSystemTime(t0 + 60_000); // A's window restarts, so the limiter stays full
+      expect((await post(app, "192.0.2.1")).status).toBe(200);
+      vi.setSystemTime(t0 + 61_000); // the overflow window has ended
+      expect((await post(app, "192.0.2.4")).status).toBe(200);
     });
   });
 });

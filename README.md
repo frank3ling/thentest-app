@@ -152,7 +152,7 @@ All settings are environment variables of the container.
 | `DATABASE_PATH` | `/app/data/invariants.db` | SQLite file (inside the `thentest-data` volume). |
 | `API_PORT` | `3000` | HTTP port inside the container. |
 | `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
-| `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy: the client IP is the rightmost `X-Forwarded-For` entry, the one your proxy appended, if it is a valid IP address. Only when the port is reachable **through the proxy alone** — otherwise clients can put any address there. Any value other than `true` or `false` stops the start. |
+| `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy: the client IP is the rightmost `X-Forwarded-For` entry, the one your proxy appended, if it is a valid IP address; otherwise the socket address is used. Only when the port is reachable **through the proxy alone** — otherwise clients can put any address there. Allowed: `true`, `false` or empty (= `false`); any other value stops the start. |
 | `ROLES_ENABLED` | `false` | `true`: users invited later become plain users without access to user and API-key management (the first admin stays admin). Roles cannot be changed afterwards. |
 | `ADMIN_RESET` | `false` | Admin recovery, see below. |
 
@@ -186,7 +186,8 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
 
 1. Back up first (see [Backup](#backup)) and read the
    [release notes](https://github.com/frank3ling/thentest-app/releases): v0.2.0 changes API
-   responses that scripts and CI jobs may rely on.
+   responses that scripts and CI jobs may rely on, and stops the start if `TRUST_PROXY` is set
+   to anything other than `true`, `false` or empty.
 2. Pull the new image: `docker pull ghcr.io/frank3ling/thentest-app:v0.2.0`
 3. Recreate the container with the **same volume** and the **same `JWT_SECRET`** (a new secret
    signs every user out):
