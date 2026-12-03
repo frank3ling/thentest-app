@@ -3,7 +3,7 @@
   import { api } from '../lib/api'
   import { navigate } from '../lib/router.svelte'
   import { formatRelativeTime } from '../lib/date'
-  import { resultIcon } from '../lib/format'
+  import { resultIcon, resultLabel } from '../lib/format'
   import type { Invariant, ProtocolEntry } from '../lib/types'
   import Button from './common/Button.svelte'
   import SeverityBadge from './common/SeverityBadge.svelte'
@@ -157,7 +157,7 @@
             {@const proto = item.latestFailedProtocol}
             <li>
               <a class="row" href={proto ? `/protocol/run/${proto.id}` : `/inv/${inv.id}`} onclick={(e) => { e.preventDefault(); navigate(proto ? `/protocol/run/${proto.id}` : `/inv/${inv.id}`) }}>
-                <span class="result result-failed" aria-label="failed">✗</span>
+                <span class="result result-failed" aria-hidden="true">✗</span><span class="sr-only">{resultLabel('failed')}</span>
                 <span class="row-main">
                   <span class="row-title">{inv.title}</span>
                   {#if proto?.summary}<span class="row-sub">{summaryPreview(proto.summary)}</span>{/if}
@@ -202,7 +202,7 @@
             {#each recent as entry}
               <li>
                 <a class="row" href="/protocol/run/{entry.id}" onclick={(e) => { e.preventDefault(); navigate(`/protocol/run/${entry.id}`) }}>
-                  <span class="result result-{entry.result}" aria-label={entry.result}>{resultIcon(entry.result)}</span>
+                  <span class="result result-{entry.result}" aria-hidden="true">{resultIcon(entry.result)}</span><span class="sr-only">{resultLabel(entry.result)}</span>
                   <span class="row-main"><span class="row-title">{entry.invariantTitle || entry.invariantId}</span></span>
                   <span class="row-meta">{formatRelativeTime(entry.testedAt)}</span>
                 </a>

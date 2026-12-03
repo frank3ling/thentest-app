@@ -40,6 +40,9 @@
     showInactive: 'Show inactive keys',
     revokeKey: 'Revoke',
     rotateKey: 'Rotate',
+    // Accessible names start with the visible word (WCAG 2.5.3) and name the key of the row.
+    revokeKeyLabel: (name: string) => `Revoke API key ${name}`,
+    rotateKeyLabel: (name: string) => `Rotate API key ${name}`,
     revokedLabel: 'Revoked',
     rotateModalTitle: 'System token rotated',
     rotateModalWarning: 'This is the new token value, shown only once. Copy it now — the old value keeps working until',
@@ -302,8 +305,8 @@
             <td class="actions">
               <div class="row-actions">
                 {#if !token.revokedAt}
-                  <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)} data-rotate={token.id}>{t.rotateKey}</Button>
-                  <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)}>{t.revokeKey}</Button>
+                  <Button size="small" variant="secondary" loading={rotatingId === token.id} disabled={loading || !!rotatingId} onclick={() => handleRotate(token)} data-rotate={token.id} aria-label={t.rotateKeyLabel(token.name)}>{t.rotateKey}</Button>
+                  <Button size="small" variant="danger" loading={loading} disabled={loading || !!rotatingId} onclick={() => requestRevoke(token)} aria-label={t.revokeKeyLabel(token.name)}>{t.revokeKey}</Button>
                 {:else}
                   <StatusBadge status="archived" label={t.revokedLabel} />
                 {/if}

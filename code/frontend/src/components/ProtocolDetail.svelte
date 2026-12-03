@@ -88,10 +88,10 @@
     <div class="detail-header">
       <div class="back-btns-container">
         {#if fromRun}
-          <button class="back-btn" onclick={() => navigate('/protocol')} aria-label="Back to List">← Back to Protocol</button>
-          <button class="back-btn run-back-btn" onclick={() => navigate(`/inv/${fromRun}`)} aria-label="Back to Invariant">← Back to Invariant</button>
+          <button class="back-btn" onclick={() => navigate('/protocol')}>← Back to Protocol</button>
+          <button class="back-btn run-back-btn" onclick={() => navigate(`/inv/${fromRun}`)}>← Back to Invariant</button>
         {:else}
-          <button class="back-btn" onclick={() => navigate('/protocol')} aria-label="Back">← Back to List</button>
+          <button class="back-btn" onclick={() => navigate('/protocol')}>← Back to List</button>
         {/if}
       </div>
       <div class="header-main">

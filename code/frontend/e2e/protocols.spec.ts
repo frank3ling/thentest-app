@@ -32,7 +32,7 @@ test.describe('Protocol Navigation and Details', () => {
     await expect(page.locator('h2').first()).toHaveText('Statement')
 
     // 6. Click "Back to List" button
-    await page.click('button[aria-label="Back"]')
+    await page.getByRole('button', { name: '← Back to List' }).click()
 
     // 7. Verify we are back on the Protocol list view
     await expect(page.locator('h1')).toHaveText('Verification Protocol')

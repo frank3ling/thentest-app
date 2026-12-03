@@ -27,12 +27,12 @@
   const showFilters = $derived(status === 'active' || status === 'inactive')
 
   let invariants = $state<Invariant[]>([])
-  let meta = $state<PaginationMeta>({ total: 0, limit: 25, offset: 0, page: 1, totalPages: 1 })
+  let meta = $state<PaginationMeta>({ total: 0, limit: 50, offset: 0, page: 1, totalPages: 1 })
   let loading = $state(true)
   let error = $state('')
   let lastSeenAt = $state<string | null>(null)
   let currentPage = $state(1)
-  let limit = $state(25)
+  let limit = $state(50)
 
   // Filters
   let filterSeverity = $state('')
@@ -226,7 +226,10 @@
         />
       {/if}
 
-      <Button size="small" variant="secondary" onclick={clearFilters}>Reset</Button>
+      <!-- Clear button only while a filter is active (§ Filter Bar). -->
+      {#if hasActiveFilters}
+        <Button size="small" variant="secondary" onclick={clearFilters}>Reset</Button>
+      {/if}
     </FilterBar>
   {/if}
 
@@ -289,6 +292,9 @@
                   {#if inv.lastResult && inv.lastTestedAt}
                     <span class="result result-{inv.lastResult}" role="img" aria-label="Status: {inv.lastResult}">{resultIcon(inv.lastResult)}</span>
                     <span class="muted">{formatRelativeTime(inv.lastTestedAt)}</span>
+                    {#if inv.lastResult === 'failed' && inv.lastSuccessAt}
+                      <span class="muted green-since">(green since: {formatRelativeTime(inv.lastSuccessAt)})</span>
+                    {/if}
                   {:else}
                     <span class="muted">—</span>
                   {/if}
@@ -298,7 +304,7 @@
                 <td class="col-created muted">{formatRelativeTime(inv.createdAt)}</td>
               {/if}
               {#if showArchivedAt}
-                <td class="col-archived muted">{formatRelativeTime(inv.updatedAt)}</td>
+                <td class="col-archived muted">{formatDate(inv.updatedAt)}</td>
               {/if}
               <td class="col-severity">
                 <SeverityBadge severity={inv.severity} />
@@ -425,6 +431,11 @@
 
   .muted {
     color: var(--color-text-muted);
+  }
+
+  .green-since {
+    display: block;
+    font-size: var(--font-size-xs);
   }
 
   .col-title {

@@ -35,10 +35,10 @@ test('REQ-UI-060: active key offers "Revoke", not "Delete"', async () => {
   render(SettingsTokens)
 
   const row = within((await screen.findByText('ci-runner')).closest('tr') as HTMLElement)
-  expect(row.getByRole('button', { name: 'Revoke' })).toBeInTheDocument()
-  expect(row.queryByRole('button', { name: 'Delete' })).toBeNull()
+  expect(row.getByRole('button', { name: 'Revoke API key ci-runner' })).toBeInTheDocument()
+  expect(row.queryByRole('button', { name: /Delete/ })).toBeNull()
 
-  await userEvent.click(row.getByRole('button', { name: 'Revoke' }))
+  await userEvent.click(row.getByRole('button', { name: 'Revoke API key ci-runner' }))
   const dialog = await screen.findByRole('dialog')
   expect(dialog.textContent).toMatch(/Revoke API key "ci-runner"\?/)
   expect(dialog.textContent).not.toMatch(/delete/i)
@@ -90,14 +90,14 @@ test('REQ-UI-075: rotate shows the new value without connection help', async () 
   render(SettingsTokens)
 
   const row = within((await screen.findByText('ci-runner')).closest('tr') as HTMLElement)
-  await userEvent.click(row.getByRole('button', { name: 'Rotate' }))
+  await userEvent.click(row.getByRole('button', { name: 'Rotate API key ci-runner' }))
   const dialog = within(await screen.findByRole('dialog'))
   expect((dialog.getByLabelText('Text to copy') as HTMLInputElement).value).toBe('tt_rotated')
   expect(dialog.queryByRole('region', { name: 'CLI and agent skill' })).toBeNull()
 
   // Closing returns focus to the Rotate button of that row (REQ-A11Y-009).
   await userEvent.keyboard('{Escape}')
-  await vi.waitFor(() => expect(row.getByRole('button', { name: 'Rotate' })).toHaveFocus())
+  await vi.waitFor(() => expect(row.getByRole('button', { name: 'Rotate API key ci-runner' })).toHaveFocus())
 })
 
 // REQ-UI-059 / REQ-A11Y-009 / REQ-A11Y-014: the key field is named "API key", copying is announced,
@@ -123,4 +123,13 @@ test('REQ-A11Y-014: copying in the create modal is announced, failures too; focu
 
   await userEvent.keyboard('{Escape}')
   await vi.waitFor(() => expect(screen.getByLabelText('Token name')).toHaveFocus())
+})
+
+// WCAG 2.5.3 / REQ-A11Y: row actions name the key they act on; the visible word starts the name.
+test('Rotate and Revoke name the API key', async () => {
+  fetchTokens.mockResolvedValue([activeToken])
+  render(SettingsTokens)
+  const row = within((await screen.findByText('ci-runner')).closest('tr') as HTMLElement)
+  expect(row.getByRole('button', { name: 'Rotate API key ci-runner' })).toHaveTextContent('Rotate')
+  expect(row.getByRole('button', { name: 'Revoke API key ci-runner' })).toHaveTextContent('Revoke')
 })

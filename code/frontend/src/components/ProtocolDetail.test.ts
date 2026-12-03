@@ -47,3 +47,15 @@ test('the image view takes focus, closes on Escape and returns focus', async () 
   expect(app.hasAttribute('inert')).toBe(false)
   expect(document.activeElement).toBe(thumb)
 })
+
+// WCAG 2.5.3: the accessible name of the back button is its visible text.
+test('back button is named by its visible text', async () => {
+  apiMock.mockImplementation(async (path: string) =>
+    path.startsWith('/api/v1/protocol/')
+      ? { id: 'p1', invariantId: 'inv-1', result: 'passed', summary: null, testedAt: '2026-12-01T00:00:00.000Z', createdBy: 'u1', labels: {} }
+      : Promise.reject(new Error('not needed')),
+  )
+  render(ProtocolDetail, { props: { id: 'p1' } })
+  const back = await screen.findByRole('button', { name: '← Back to List' })
+  expect(back.hasAttribute('aria-label')).toBe(false)
+})

@@ -27,10 +27,12 @@
 
   // State
   let entries = $state<ProtocolEntry[]>([])
-  let invariants = $state<Record<string, Invariant>>({})
+  // Title of the invariant named by the route filter, for the "Showing checks only for" hint.
+  let filteredTitle = $state('')
   let total = $state(0)
   let page = $state(1)
-  let limit = $state(25)
+  // REQ-UI-018: 50 entries per page.
+  let limit = $state(50)
   let totalPages = $state(1)
   let loading = $state(true)
   let error = $state('')
@@ -53,16 +55,6 @@
       }
       const res = await api<ProtocolResponse>(`/api/v1/protocol?${params}`)
 
-      const missingIds = [...new Set(res.data.map(e => e.invariantId))].filter(id => !invariants[id])
-      if (missingIds.length > 0) {
-        const invRes = await api<{ data: Invariant[] }>('/api/v1/invariants?limit=200')
-        const newInvMap = { ...invariants }
-        invRes.data.forEach(inv => {
-          newInvMap[inv.id] = inv
-        })
-        invariants = newInvMap
-      }
-
       const labelKeys = new Set<string>()
       res.data.forEach(entry => {
         if (entry.labels) {
@@ -81,6 +73,21 @@
     }
     loadFilterMetadata()
   })
+
+  // The hint above the table names the filtered invariant. Its title comes with every entry; an
+  // invariant without entries is looked up on its own.
+  $effect(() => {
+    loadFilteredTitle(invariantId)
+  })
+
+  async function loadFilteredTitle(id: string | undefined) {
+    filteredTitle = ''
+    if (!id) return
+    try {
+      const inv = await api<Invariant>(`/api/v1/invariants/${id}`)
+      if (id === invariantId) filteredTitle = inv.title
+    } catch { /* the hint falls back to the ID */ }
+  }
 
   // Load logic
   async function loadData() {
@@ -126,20 +133,9 @@
       entries = res.data
       total = res.meta.total
       totalPages = res.meta.totalPages
-
-      // Resolve missing invariant titles
-      const missingIds = [...new Set(res.data.map(e => e.invariantId))].filter(id => !invariants[id])
-      if (missingIds.length > 0) {
-        // Fetch invariants
-        const invRes = await api<{ data: Invariant[] }>('/api/v1/invariants?limit=200')
-        const newInvMap = { ...invariants }
-        invRes.data.forEach(inv => {
-          newInvMap[inv.id] = inv
-        })
-        invariants = newInvMap
-      }
     } catch (e: any) {
       error = e.message || 'Failed to load protocol entries.'
+      entries = []
     } finally {
       loading = false
     }
@@ -218,6 +214,10 @@
   })
 
   // severity label formatting is now handled inside SeverityBadge.svelte
+
+  const hasActiveFilters = $derived(
+    filterResult !== 'all' || filterTimeframe !== 'all' || filterSeverity !== 'all' || !!filterLabelKey,
+  )
 
   function summaryPreview(summary: string | null): string {
     if (!summary) return ''
@@ -302,15 +302,11 @@
   </FilterBar>
 
   <!-- Invariant specific header indicator -->
-  {#if invariantId && invariants[invariantId]}
+  {#if invariantId}
     <div class="invariant-filter-indicator alert-info">
-      <span>Showing checks only for invariant: <strong>{invariants[invariantId].title}</strong> ({invariantId})</span>
+      <span>Showing checks only for invariant: <strong>{filteredTitle || entries[0]?.invariantTitle || invariantId}</strong> ({invariantId})</span>
       <button onclick={() => navigate('/protocol')} class="close-indicator" title="Show all invariants">Show all invariants</button>
     </div>
-  {/if}
-
-  {#if error}
-    <div class="alert error" role="alert" aria-live="polite">{error}</div>
   {/if}
 
   {#if loading}
@@ -337,8 +333,10 @@
         />
       </table>
     </div>
+  {:else if error}
+    <div class="alert error" role="alert" aria-live="polite">{error}</div>
   {:else if entries.length === 0}
-    <p class="empty-state">No verification checks found matching the selected filters.</p>
+    <p class="empty-state">{hasActiveFilters ? 'No verification checks found matching the selected filters.' : 'No results reported yet.'}</p>
   {:else}
     <div class="table-wrapper">
       <table aria-label="Verification Protocol Log">
@@ -353,13 +351,7 @@
         </thead>
         <tbody>
           {#each entries as entry (entry.id)}
-            <tr
-              role="link"
-              tabindex="0"
-              class="interactive"
-              onclick={() => navigate(`/protocol/run/${entry.id}`)}
-              onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate(`/protocol/run/${entry.id}`); } }}
-            >
+            <tr class="interactive">
               <td class="col-result">
                 <span class="run-link-cell-text" style="display: inline-flex; align-items: center; gap: var(--space-2);">
                   <span class="result result-{entry.result}" role="img" aria-label="Status: {entry.result}">{resultIcon(entry.result)}</span>
@@ -367,16 +359,20 @@
                 </span>
               </td>
               <td class="col-severity">
-                {#if invariants[entry.invariantId]}
-                  <SeverityBadge severity={invariants[entry.invariantId].severity} />
+                {#if entry.invariantSeverity}
+                  <SeverityBadge severity={entry.invariantSeverity} />
                 {:else}
                   <span class="muted">—</span>
                 {/if}
               </td>
               <td class="col-invariant">
-                <div class="inv-title">
-                  {invariants[entry.invariantId]?.title || entry.invariantId}
-                </div>
+                <!-- Real link (F-FE-048): its ::after stretches over the whole row, so the row stays
+                     clickable while the label badges stay buttons of their own. -->
+                <a
+                  href={`/protocol/run/${entry.id}`}
+                  class="row-link inv-title"
+                  onclick={(e) => { e.preventDefault(); navigate(`/protocol/run/${entry.id}`) }}
+                >{entry.invariantTitle || entry.invariantId}</a>
                 {#if entry.summary}
                   <div class="summary-preview preview-{entry.result}">
                     {summaryPreview(entry.summary)}
@@ -578,8 +574,29 @@
   }
 
   .inv-title {
+    display: block;
     font-weight: 500;
     overflow-wrap: anywhere;
+  }
+
+  /* Row-as-link (F-FE-048): the anchor lives in the invariant cell, its ::after covers the whole
+     positioned row. */
+  tr.interactive {
+    position: relative;
+    cursor: pointer;
+  }
+  .row-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .row-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .row-link:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
   }
   .inv-id {
     font-size: var(--font-size-xs);

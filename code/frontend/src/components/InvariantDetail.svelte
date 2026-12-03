@@ -4,7 +4,9 @@
   import type { Invariant, ProtocolEntry } from '../lib/types'
   import { renderMarkdown } from '../lib/markdown'
   import { formatDateTime, formatRelativeTime } from '../lib/date'
-  import { resultIcon } from '../lib/format'
+  import { resultIcon, summaryPreview } from '../lib/format'
+  import { takeFlash } from '../lib/flash'
+  import InlineBanner from './common/InlineBanner.svelte'
   import SeverityBadge from './common/SeverityBadge.svelte'
   import ResultBadge from './common/ResultBadge.svelte'
   import MetadataList from './common/MetadataList.svelte'
@@ -26,6 +28,15 @@
   let loadingError = $state('')
   let actionError = $state('')
   let transitioning = $state(false)
+  // Inline success message (design-system.md § Aktions-Feedback); "Changes saved" comes from the editor.
+  let successMessage = $state(takeFlash() ?? '')
+
+  const transitionMessages: Record<string, string> = {
+    active: 'Invariant activated',
+    inactive: 'Invariant deactivated',
+    archived: 'Invariant archived',
+    pending: 'Invariant reactivated',
+  }
 
   // Monotonic token so a slow response for a previous id can't overwrite the
   // state of the currently displayed invariant (F-FE-046).
@@ -59,6 +70,7 @@
     if (!invariant || transitioning) return
     transitioning = true
     actionError = ''
+    successMessage = ''
     try {
       await api(`/api/v1/invariants/${invariant.id}/status`, {
         method: 'PATCH',
@@ -66,6 +78,7 @@
       })
       // Reload the invariant to reflect new status
       await loadInvariant(invariant.id)
+      successMessage = transitionMessages[targetStatus] ?? ''
     } catch (e: any) {
       actionError = e.message || 'Transition failed'
     } finally {
@@ -104,13 +117,16 @@
         <button class="close-alert-btn" onclick={() => actionError = ''} aria-label="Dismiss">×</button>
       </div>
     {/if}
+    {#if successMessage}
+      <InlineBanner type="success" message={successMessage} onDismiss={() => (successMessage = '')} />
+    {/if}
     <div class="detail-header">
       <div class="back-btns-container">
         {#if fromRun}
-          <button class="back-btn" onclick={goBackToList} aria-label="Back to List">← Back to Invariants</button>
-          <button class="back-btn run-back-btn" onclick={() => navigate(`/protocol/run/${fromRun}`)} aria-label="Back to Run">← Back to Run ({fromRun})</button>
+          <button class="back-btn" onclick={goBackToList}>← Back to Invariants</button>
+          <button class="back-btn run-back-btn" onclick={() => navigate(`/protocol/run/${fromRun}`)}>← Back to Run ({fromRun})</button>
         {:else}
-          <button class="back-btn" onclick={goBackToList} aria-label="Back">← Back to List</button>
+          <button class="back-btn" onclick={goBackToList}>← Back to List</button>
         {/if}
       </div>
       <div class="header-main">
@@ -173,73 +189,33 @@
           {#if protocols.length === 0}
             <p class="empty-text">No verification runs recorded for this invariant.</p>
           {:else}
-            <div class="table-wrapper">
-              <table aria-label="Recent verification runs">
-                <thead>
-                  <tr>
-                    <th scope="col">Result</th>
-                    <th scope="col">Performed by</th>
-                    <th scope="col">Labels</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {#each protocols as run}
-                    <tr class="interactive">
-                      <td>
-                        <a
-                          href={`/protocol/run/${run.id}?fromRun=${id}`}
-                          class="row-link run-link-cell-text"
-                          style="display: inline-flex; align-items: center;"
-                          onclick={(e) => { e.preventDefault(); navigate(`/protocol/run/${run.id}?fromRun=${id}`) }}
-                        >
-                          <span class="result result-{run.result}" role="img" aria-label="Status: {run.result}" style="font-weight: 700; margin-right: var(--space-2);">
-                            {resultIcon(run.result)}
-                          </span>
-                          <span class="muted-text" style="font-size: var(--font-size-xs);">{formatRelativeTime(run.testedAt)}</span>
-                        </a>
-                      </td>
-                      <td>
-                        <span class="run-actor" style="font-weight: 500;">
-                          {run.labels.agent || run.createdByDisplay || run.createdBy}
-                        </span>
-                      </td>
-                      <td>
-                        <div class="run-labels">
-                          <!-- Session Badge -->
-                          {#if run.labels.session}
-                            <span class="label-tag">
-                              <span class="tag-key">session:</span>
-                              <span class="tag-val">{run.labels.session}</span>
-                            </span>
-                          {/if}
-
-                          <!-- Release Badge -->
-                          {#if run.labels.release}
-                            <span class="label-tag">
-                              <span class="tag-key">release:</span>
-                              <span class="tag-val">{run.labels.release}</span>
-                            </span>
-                          {/if}
-
-                          <!-- Custom labels -->
-                          {#if run.labels}
-                            {#each Object.entries(run.labels) as [key, value]}
-                              {#if key !== 'agent' && key !== 'session' && key !== 'release' && (!invariant.labels || !invariant.labels[key])}
-                                <span class="label-tag">
-                                  <span class="tag-key">{key}:</span>
-                                  <span class="tag-val">{value}</span>
-                                </span>
-                              {/if}
-                            {/each}
-                          {/if}
-                        </div>
-                      </td>
-                    </tr>
-                  {/each}
-                </tbody>
-              </table>
-            </div>
+            <!-- REQ-UI-022: compact list — result, relative time, summary excerpt. -->
+            <ul class="runs-list" aria-label="Recent verification runs">
+              {#each protocols as run (run.id)}
+                <li>
+                  <a
+                    href={`/protocol/run/${run.id}?fromRun=${id}`}
+                    class="run-row"
+                    onclick={(e) => { e.preventDefault(); navigate(`/protocol/run/${run.id}?fromRun=${id}`) }}
+                  >
+                    <span class="result result-{run.result}" role="img" aria-label="Status: {run.result}">{resultIcon(run.result)}</span>
+                    <span class="run-time">{formatRelativeTime(run.testedAt)}</span>
+                    {#if run.summary}
+                      <span class="run-summary">{summaryPreview(run.summary)}</span>
+                    {/if}
+                  </a>
+                </li>
+              {/each}
+            </ul>
           {/if}
+          <!-- REQ-UI-023 -->
+          <div class="runs-list-footer">
+            <a
+              href={`/protocol/${id}`}
+              class="all-runs-link"
+              onclick={(e) => { e.preventDefault(); navigate(`/protocol/${id}`) }}
+            >Show all →</a>
+          </div>
         </section>
       </div>
 
@@ -711,33 +687,6 @@
     font-weight: 700;
   }
 
-  .run-labels {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-  }
-
-  .run-labels .label-tag {
-    background: color-mix(in srgb, var(--color-white) 5%, transparent);
-    border: 1px solid var(--color-border);
-    border-radius: 9999px;
-    padding: 2px 8px;
-    font-size: var(--font-size-xs);
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    color: var(--color-text-muted);
-  }
-
-  .run-labels .tag-key {
-    font-weight: 500;
-  }
-
-  .run-labels .tag-val {
-    color: var(--color-text);
-    font-weight: 600;
-  }
-
   .empty-text {
     margin: 0;
     font-size: var(--font-size-sm);
@@ -774,22 +723,44 @@
 
 
 
-  /* Row-as-link (F-FE-048): real anchor stretched over the positioned row. */
-  tr.interactive {
-    position: relative;
-    cursor: pointer;
+  /* Compact run list (REQ-UI-022): one line per run. */
+  .runs-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
   }
-  .row-link {
+  .runs-list li + li {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+  .run-row {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    padding: var(--space-2) 0;
     color: inherit;
     text-decoration: none;
+    min-width: 0;
   }
-  .row-link::after {
-    content: '';
-    position: absolute;
-    inset: 0;
+  .run-row:hover .run-summary {
+    color: var(--color-text);
   }
-  .row-link:focus-visible {
+  .run-row:focus-visible {
     outline: 2px solid var(--color-primary);
-    outline-offset: -2px;
+    outline-offset: 2px;
+  }
+  .run-time {
+    flex-shrink: 0;
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+  .run-summary {
+    min-width: 0;
+    font-size: var(--font-size-sm);
+    color: var(--color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 </style>

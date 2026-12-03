@@ -58,7 +58,7 @@ test.describe('Admin Token Flow', () => {
     await expect(page.locator('.modal-backdrop')).not.toBeVisible()
 
     const row = page.locator('tr', { hasText: name })
-    await row.getByRole('button', { name: 'Revoke' }).click()
+    await row.getByRole('button', { name: /^Revoke API key / }).click()
     // Confirm in the dialog (danger button label is the default "Confirm").
     await page.getByRole('button', { name: 'Confirm' }).click()
 
@@ -82,7 +82,7 @@ test.describe('Admin Token Flow', () => {
     await expect(page.locator('.modal-backdrop')).not.toBeVisible()
 
     const row = page.locator('tr', { hasText: name })
-    await row.getByRole('button', { name: 'Rotate' }).click()
+    await row.getByRole('button', { name: /^Rotate API key / }).click()
 
     // A new secret is shown, distinct from a plain create — reuses the same
     // CopyTextModal one-time-reveal pattern.

@@ -38,7 +38,10 @@
     </button>
   {/each}
   {#if lbl.hidden.length > 0}
-    <span class="label-more" title={describeHidden(lbl.hidden)} aria-label="{lbl.hidden.length} more labels: {describeHidden(lbl.hidden)}">+{lbl.hidden.length}</span>
+    <!-- aria-label on a role-less span is not announced: the symbol is hidden, the text is for
+         screen readers only (F-FE-084 pattern). -->
+    <span class="label-more" title={describeHidden(lbl.hidden)} aria-hidden="true">+{lbl.hidden.length}</span>
+    <span class="sr-only">{lbl.hidden.length} more labels: {describeHidden(lbl.hidden)}</span>
   {/if}
 </div>
 
@@ -96,6 +99,9 @@
     white-space: nowrap;
     cursor: pointer;
     transition: all 120ms ease;
+    /* Keep the label filter badges clickable above the row overlay. */
+    position: relative;
+    z-index: 1;
   }
 
   .label-badge:hover {

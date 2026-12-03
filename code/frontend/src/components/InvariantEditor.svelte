@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from '../lib/api'
   import { navigate } from '../lib/router.svelte'
+  import { setFlash } from '../lib/flash'
   import type { Invariant, Severity } from '../lib/types'
 
   interface Props {
@@ -86,9 +87,17 @@
       failureIndicator,
       referenceUrl,
     }
-    if (precondition) body.precondition = precondition
-    if (verificationHint) body.verificationHint = verificationHint
-    if (Object.keys(labelsObj).length > 0) body.labels = labelsObj
+    if (isEdit) {
+      // An omitted field keeps its stored value, so a cleared field must be sent: "" clears the
+      // text, labels replace the stored set as a whole (also with {}).
+      body.precondition = precondition
+      body.verificationHint = verificationHint
+      body.labels = labelsObj
+    } else {
+      if (precondition) body.precondition = precondition
+      if (verificationHint) body.verificationHint = verificationHint
+      if (Object.keys(labelsObj).length > 0) body.labels = labelsObj
+    }
 
     try {
       if (isEdit) {
@@ -96,6 +105,7 @@
           method: 'PATCH',
           body: JSON.stringify(body),
         })
+        setFlash('Changes saved')
         navigate(`/inv/${id}`)
       } else {
         const created = await api<Invariant>('/api/v1/invariants', {

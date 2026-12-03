@@ -49,6 +49,7 @@ export interface ProtocolEntry {
   id: string
   invariantId: string
   invariantTitle?: string
+  invariantSeverity?: Severity
   result: TestResult
   summary: string | null
   testedAt: string
