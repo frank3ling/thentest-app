@@ -261,16 +261,19 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Guard against publishing an image whose tag disagrees with the app version
-      # (e.g. tag v0.3.0 but code/api/package.json still 0.2.0) — same check as in the CLI.
+      # (e.g. tag v0.3.0 but a package.json still 0.2.0). Both packages: the API reports its
+      # version, the frontend shows it in the profile menu.
       - name: Verify tag matches package version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           TAG_VERSION="${GITHUB_REF_NAME#v}"
-          PKG_VERSION="$(node -p "require('./code/api/package.json').version")"
-          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
-            echo "Tag ($TAG_VERSION) does not match code/api/package.json version ($PKG_VERSION)"
-            exit 1
-          fi
+          for PKG in code/api/package.json code/frontend/package.json; do
+            PKG_VERSION="$(node -p "require('./$PKG').version")"
+            if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+              echo "Tag ($TAG_VERSION) does not match $PKG version ($PKG_VERSION)"
+              exit 1
+            fi
+          done
 
       # OCI label org.opencontainers.image.version: the release version on a tag, otherwise the
       # package version plus the commit SHA (unreleased build).
@@ -387,11 +390,26 @@ jobs:
           fi
 
           # `latest` only moves with a release tag; a push to main gets its commit SHA only,
-          # so `docker pull …:latest` never picks up unreleased work.
+          # so `docker pull …:latest` never picks up unreleased work. The tag run does not push
+          # the SHA tag again: its rebuild has a new OS-patch layer and would give `:<sha>` a
+          # second digest.
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "tags=${TAG_LATEST},${TAG_SHA},${TAG_VER}" >> "$GITHUB_OUTPUT"
+            echo "tags=${TAG_LATEST},${TAG_VER}" >> "$GITHUB_OUTPUT"
+            echo "version_tag=${GHCR_IMAGE}:${BRANCH_NAME}" >> "$GITHUB_OUTPUT"
           else
             echo "tags=${TAG_SHA}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A published release tag is never overwritten: a re-run of the tag workflow would push a
+      # rebuilt image under the same version without the original checks.
+      - name: Refuse to overwrite a published version tag
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION_TAG: ${{ steps.meta.outputs.version_tag }}
+        run: |
+          if docker buildx imagetools inspect "$VERSION_TAG" >/dev/null 2>&1; then
+            echo "$VERSION_TAG already exists; delete the package version first if a re-publish is intended"
+            exit 1
           fi
 
       # --- Push the tested image ---

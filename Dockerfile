@@ -28,7 +28,9 @@ WORKDIR /app
 # otherwise the GHA build cache keeps serving an upgrade from an older build.
 ARG OS_PATCH_DATE=unset
 RUN echo "OS patch date: ${OS_PATCH_DATE}" && apk update && apk upgrade --no-cache
-COPY --chown=node:node code/api/package.json code/api/package-lock.json ./
+# Code, assets and migrations stay owned by root and read-only for the runtime user `node`;
+# it writes only to /app/data (database, generated jwt.key).
+COPY code/api/package.json code/api/package-lock.json ./
 # npm's own bundled dependencies (tar, brace-expansion, ...) get flagged by
 # the same scan, but that code never runs in the shipped container — CMD
 # below is `node dist/index.js`, not npm. Remove npm's global install after
@@ -36,10 +38,10 @@ COPY --chown=node:node code/api/package.json code/api/package-lock.json ./
 RUN npm ci --omit=dev && \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
-COPY --chown=node:node prompts ./prompts
-COPY --chown=node:node --from=api-builder /app/dist ./dist
-COPY --chown=node:node --from=frontend /app/frontend/dist ./public
-COPY --chown=node:node code/api/drizzle ./drizzle
+COPY prompts ./prompts
+COPY --from=api-builder /app/dist ./dist
+COPY --from=frontend /app/frontend/dist ./public
+COPY code/api/drizzle ./drizzle
 RUN mkdir -p /app/data && chown -R node:node /app/data
 
 USER node
@@ -51,8 +53,8 @@ ENV API_PORT=3000
 EXPOSE 3000
 
 # Health probe against the DB-aware endpoint (F-API-124) so orchestrators can
-# detect a hung process, not just a crashed one.
+# detect a hung process, not just a crashed one. Follows API_PORT if it is changed.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
-  CMD wget -qO- http://localhost:3000/api/v1/health || exit 1
+  CMD wget -qO- "http://localhost:${API_PORT:-3000}/api/v1/health" || exit 1
 
 CMD ["node", "dist/index.js"]

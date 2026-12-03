@@ -36,3 +36,13 @@ test("summary/notes descriptions (request and response) name the data rule and e
     expect(description).toMatch(/not enforced by the server/i);
   }
 });
+
+// F-API-197: the status endpoint documents every error the route and service return.
+test("PATCH /invariants/{id}/status documents 400, 403, 404 and 409 (INV-MGMT-010)", () => {
+  const doc = JSON.parse(JSON.stringify(getOpenApiDocument()));
+  const op = doc.paths["/api/v1/invariants/{id}/status"].patch;
+  expect(Object.keys(op.responses).sort()).toEqual(["200", "400", "403", "404", "409"]);
+  const body = op.requestBody.content["application/json"].schema;
+  expect(body.additionalProperties).toBe(false);
+  expect(Object.keys(body.properties)).toEqual(["status"]);
+});

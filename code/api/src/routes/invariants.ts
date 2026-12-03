@@ -20,10 +20,11 @@ import {
 
 const app = new Hono();
 
-// Only `status`: any other field is rejected (INV-MGMT-010).
+// Only `status`: any other field is rejected (INV-MGMT-010). Used for validation and for the
+// OpenAPI document below, so both stay the same schema.
 const transitionSchema = z
   .object({
-    status: z.enum(["pending", "active", "inactive", "archived"]),
+    status: InvariantStatus,
   })
   .strict();
 
@@ -331,11 +332,7 @@ registry.registerPath({
     body: {
       content: {
         "application/json": {
-          schema: z
-            .object({
-              status: InvariantStatus,
-            })
-            .strict(),
+          schema: transitionSchema,
         },
       },
     },
@@ -347,6 +344,14 @@ registry.registerPath({
     },
     400: {
       description: "Validation failed (only `status` is accepted)",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+    403: {
+      description: "No human session (API tokens cannot change the status)",
+      content: { "application/json": { schema: ErrorResponse } },
+    },
+    404: {
+      description: "Invariant not found",
       content: { "application/json": { schema: ErrorResponse } },
     },
     409: {
