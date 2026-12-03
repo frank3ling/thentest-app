@@ -101,7 +101,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     container:
-      image: semgrep/semgrep
+      # Pinned version and digest (multi-arch index), so a new Semgrep release cannot change the
+      # gate unannounced. Update both together: `docker buildx imagetools inspect semgrep/semgrep:<version>`.
+      image: semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -258,6 +260,30 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      # Guard against publishing an image whose tag disagrees with the app version
+      # (e.g. tag v0.3.0 but code/api/package.json still 0.2.0) — same check as in the CLI.
+      - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION="$(node -p "require('./code/api/package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Tag ($TAG_VERSION) does not match code/api/package.json version ($PKG_VERSION)"
+            exit 1
+          fi
+
+      # OCI label org.opencontainers.image.version: the release version on a tag, otherwise the
+      # package version plus the commit SHA (unreleased build).
+      - name: Compute image version
+        id: version
+        run: |
+          PKG_VERSION="$(node -p "require('./code/api/package.json').version")"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$PKG_VERSION+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
@@ -275,6 +301,10 @@ jobs:
           load: true
           tags: thentest:local
           build-args: OS_PATCH_DATE=${{ steps.patchdate.outputs.date }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -364,15 +394,16 @@ jobs:
             echo "tags=${TAG_SHA}" >> "$GITHUB_OUTPUT"
           fi
 
-      # --- Build and Push Docker image ---
-      - name: Build and push Docker image
+      # --- Push the tested image ---
+      # Tags and pushes exactly the image that was smoke-tested and scanned above (thentest:local)
+      # instead of building again — a second build could differ (e.g. a new base or OS-patch layer).
+      - name: Tag and push Docker image
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
-        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5
-        with:
-          context: .
-          file: Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          build-args: OS_PATCH_DATE=${{ steps.patchdate.outputs.date }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          IFS=',' read -ra TAG_LIST <<< "$TAGS"
+          for TAG in "${TAG_LIST[@]}"; do
+            docker tag thentest:local "$TAG"
+            docker push "$TAG"
+          done

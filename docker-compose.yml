@@ -1,8 +1,13 @@
 services:
   app:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    # Published image. Upgrade: export THENTEST_VERSION=vX.Y.Z, then docker compose pull && docker compose up -d
+    # (back up first, see README "Upgrade").
+    image: ghcr.io/frank3ling/thentest-app:${THENTEST_VERSION:-v0.2.0}
+    # Alternative: build the image from this clone instead of pulling it. Uncomment the block
+    # below and run `docker compose up -d --build`.
+    # build:
+    #   context: .
+    #   dockerfile: Dockerfile
     container_name: thentest-app
     # Reachable from this machine only. For other machines, put a reverse proxy with HTTPS in
     # front (the session cookie is Secure): a proxy on this host keeps 127.0.0.1; a proxy in its

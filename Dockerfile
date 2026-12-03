@@ -1,11 +1,16 @@
-FROM node:22-alpine AS frontend
+# Base image pinned by digest (multi-arch index of node:22-alpine, resolved 2026-12-03) so a
+# rebuild of the same commit uses the same base. The tag stays for readability. Update the digest
+# with Dependabot/Renovate (ecosystem `docker`) once configured, or by hand:
+#   docker buildx imagetools inspect node:22-alpine
+# The OS-upgrade layer in the final stage still pulls the latest Alpine patches on every build.
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS frontend
 WORKDIR /app/frontend
 COPY code/frontend/package.json code/frontend/package-lock.json ./
 RUN npm ci
 COPY code/frontend/ .
 RUN npm run build
 
-FROM node:22-alpine AS api-builder
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS api-builder
 WORKDIR /app
 COPY code/api/package.json code/api/package-lock.json ./
 RUN npm ci
@@ -13,7 +18,7 @@ COPY code/api/tsconfig.json ./
 COPY code/api/src ./src
 RUN npm run build
 
-FROM node:22-alpine
+FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a
 WORKDIR /app
 # node:22-alpine bakes in whatever Alpine OS packages were current when that
 # image was built. Force them to their latest patched versions at build time

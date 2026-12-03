@@ -97,7 +97,7 @@ docker run -d \
   -v thentest-data:/app/data \
   -e JWT_SECRET="$(openssl rand -hex 32)" \
   -e ADMIN_EMAIL=admin@example.com \
-  ghcr.io/frank3ling/thentest-app:v0.1.0
+  ghcr.io/frank3ling/thentest-app:v0.2.0
 ```
 
 On first start the container log (`docker logs thentest-app`) shows a one-time admin invite, valid
@@ -119,7 +119,8 @@ with the CLI, or use the REST API directly
 
 ThenTest serves the **Model Context Protocol** at `/mcp`. Claude Code, Cursor and other MCP clients
 connect over HTTP with an API key as Bearer token ([setup](docs/mcp.md)); clients limited to stdio
-use `thentest mcp` from the CLI:
+use `thentest mcp` from the CLI, which must be installed
+locally (CLI README):
 
 ```bash
 claude mcp add --transport http thentest http://localhost:3000/mcp \
@@ -182,6 +183,45 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
   sh -c "apk add --no-cache sqlite >/dev/null && sqlite3 /app/data/invariants.db '.backup /backup/thentest-backup.db'"
 ```
 
+### Upgrade
+
+1. Back up first (see [Backup](#backup)).
+2. Pull the new image: `docker pull ghcr.io/frank3ling/thentest-app:v0.2.0`
+3. Recreate the container with the **same volume** and the **same `JWT_SECRET`** (a new secret
+   signs every user out):
+
+   ```bash
+   docker rm -f thentest-app
+   docker run -d --name thentest-app -p 127.0.0.1:3000:3000 -v thentest-data:/app/data \
+     -e JWT_SECRET="<same secret as before>" -e ADMIN_EMAIL=<admin email> \
+     ghcr.io/frank3ling/thentest-app:v0.2.0
+   ```
+
+   With Docker Compose: `THENTEST_VERSION=v0.2.0 docker compose pull && THENTEST_VERSION=v0.2.0 docker compose up -d`.
+4. Check the start log (`docker logs thentest-app`) for `Migrations completed`. Database migrations
+   run on every start; if one fails, the container stops instead of serving on an inconsistent
+   schema.
+
+Migrations only run forward. Once the new version has started on your data, there is no way back
+to the old version except restoring the backup from step 1.
+
+### Restore
+
+1. Stop the container: `docker stop thentest-app`
+2. Copy the backup over `invariants.db` in the volume and delete `invariants.db-wal` and
+   `invariants.db-shm` if present, e.g. with a throwaway container (backup file in the current
+   host directory):
+
+   ```bash
+   docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
+     sh -c "cp /backup/thentest-backup.db /app/data/invariants.db && rm -f /app/data/invariants.db-wal /app/data/invariants.db-shm"
+   ```
+
+3. Start it again: `docker start thentest-app`
+
+This applies to a backup made with `.backup` above. If you copied the stopped volume instead, copy
+back all files of that copy, including `-wal`/`-shm`.
+
 ### Troubleshooting
 
 - **Admin invite expired**: `docker restart thentest-app`. As long as no user exists, every start
@@ -193,14 +233,15 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
   docker rm -f thentest-app
   docker run -d --name thentest-app -p 127.0.0.1:3000:3000 -v thentest-data:/app/data \
     -e JWT_SECRET="<same secret as before>" -e ADMIN_EMAIL=<admin email> -e ADMIN_RESET=true \
-    ghcr.io/frank3ling/thentest-app:v0.1.0
+    ghcr.io/frank3ling/thentest-app:v0.2.0
   ```
 
   This removes that account (its past actions stay in the history, attributed to a deleted user)
   and prints a new invite. If no account has that email, nothing happens. **Recreate the container
-  without `ADMIN_RESET` before the next restart** — otherwise the restart removes the new admin again.
-- **Docker Compose** builds the image from this repository and names the volume
-  `<project>_thentest-data`, so it shares no data with a container started via `docker run`.
+  without `ADMIN_RESET` before the next restart after the new invite is redeemed** — otherwise the
+  restart removes the new admin again.
+- **Docker Compose** pulls the published image (`THENTEST_VERSION`, default `v0.2.0`) and names the
+  volume `<project>_thentest-data`, so it shares no data with a container started via `docker run`.
 
 ## FAQ
 
