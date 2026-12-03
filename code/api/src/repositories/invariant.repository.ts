@@ -1,6 +1,6 @@
 import { db, type TxClient } from "../persistence/db.js";
 import { invariants, invariantLabels } from "../persistence/tables.js";
-import { eq, and, or, lte, sql, inArray, desc, type SQL } from "drizzle-orm";
+import { eq, ne, and, or, lte, sql, inArray, desc, type SQL } from "drizzle-orm";
 import { escapeLikeQuery } from "../utils.js";
 
 export interface InvariantFilters {
@@ -145,7 +145,7 @@ export const invariantRepository = {
     result: "passed" | "failed" | "not-testable",
     now: string,
     tx: TxClient = db,
-  ) {
+  ): Promise<number> {
     // updatedAt stays: it is the last edit, not the last result (PR-137).
     const invUpdate: Record<string, string> = {
       lastTestedAt: now,
@@ -154,7 +154,13 @@ export const invariantRepository = {
     if (result === "passed") {
       invUpdate.lastSuccessAt = now;
     }
-    await tx.update(invariants).set(invUpdate).where(eq(invariants.id, id));
+    // Conditional on "not archived", so an archive committed after the caller's read
+    // still blocks the result (INV-PROT-009); 0 rows tells the caller to roll back.
+    const res = await tx
+      .update(invariants)
+      .set(invUpdate)
+      .where(and(eq(invariants.id, id), ne(invariants.status, "archived")));
+    return res.rowsAffected ?? (res as { rowCount?: number }).rowCount ?? 0;
   },
 
   async anonymizeCreatedBy(userId: string, tx: TxClient = db) {

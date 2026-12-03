@@ -305,6 +305,12 @@ describe("MCP Server Integration Tests", () => {
       type: "session",
       source: "human",
     });
+    const getInv = async () =>
+      JSON.parse(
+        ((await client.callTool({ name: "get_invariant", arguments: { id: invariantId } })) as any)
+          .content[0].text,
+      );
+    const before = await getInv();
 
     const result: any = await client.callTool({
       name: "create_protocol_entry",
@@ -312,6 +318,7 @@ describe("MCP Server Integration Tests", () => {
     });
     expect(result.isError).toBe(true);
     expect((result.content[0] as any).text).toMatch(/archived/i);
+    expect(await getInv()).toEqual(before);
 
     const list: any = await client.callTool({
       name: "list_protocol_entries",

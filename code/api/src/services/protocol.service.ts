@@ -96,7 +96,17 @@ export const protocolService = {
       }
 
       // Denormalize stats onto the invariant (REQ-PROT-002)
-      await invariantRepository.updateDenormalization(params.invariantId, params.result, now, tx);
+      const affected = await invariantRepository.updateDenormalization(
+        params.invariantId,
+        params.result,
+        now,
+        tx,
+      );
+      // 0 rows → archived between the check above and this write (INV-PROT-009); the
+      // error rolls back the entry and its labels.
+      if (affected === 0) {
+        throw new AppError("Invariant is archived; results are not accepted", 409);
+      }
     });
 
     // Same shape as GET /protocol/:id (published contract, ProtocolEntry schema).
