@@ -97,7 +97,7 @@ docker run -d \
   -v thentest-data:/app/data \
   -e JWT_SECRET="$(openssl rand -hex 32)" \
   -e ADMIN_EMAIL=admin@example.com \
-  ghcr.io/frank3ling/thentest-app:v0.2.0
+  ghcr.io/frank3ling/thentest-app:v0.2.1
 ```
 
 The image is built for **`linux/amd64`** only. On arm64 hosts (Apple Silicon, Raspberry Pi,
@@ -187,22 +187,28 @@ docker run --rm --volumes-from thentest-app -v "$PWD":/backup alpine \
 ### Upgrade
 
 1. Back up first (see [Backup](#backup)) and read the
-   [release notes](https://github.com/frank3ling/thentest-app/releases): v0.2.0 changes API
-   responses that scripts and CI jobs may rely on, and stops the start if `TRUST_PROXY` is set
-   to anything other than `true`, `false` or empty.
-2. Pull the new image: `docker pull ghcr.io/frank3ling/thentest-app:v0.2.0`
+   [release notes](https://github.com/frank3ling/thentest-app/releases). Coming from v0.1.x:
+   v0.2.0 changed API responses that scripts and CI jobs may rely on, and stops the start if
+   `TRUST_PROXY` is set to anything other than `true`, `false` or empty.
+2. Pull the new image: `docker pull ghcr.io/frank3ling/thentest-app:v0.2.1`
 3. Recreate the container with the **same volume** and the **same `JWT_SECRET`** (a new secret
-   signs every user out):
+   signs every user out). The running container still holds it:
+   `docker inspect thentest-app --format '{{range .Config.Env}}{{println .}}{{end}}' | grep '^JWT_SECRET='`
 
    ```bash
    docker rm -f thentest-app
    docker run -d --name thentest-app -p 127.0.0.1:3000:3000 -v thentest-data:/app/data \
      -e JWT_SECRET="<same secret as before>" -e ADMIN_EMAIL=<admin email> \
-     ghcr.io/frank3ling/thentest-app:v0.2.0
+     ghcr.io/frank3ling/thentest-app:v0.2.1
    ```
 
-   With Docker Compose: `THENTEST_VERSION=v0.2.0 docker compose pull && THENTEST_VERSION=v0.2.0 docker compose up -d`,
-   from the same directory (or with the same `-p` project name) as before, so the same volume is used.
+   With Docker Compose, from the same directory (or with the same `-p` project name) as before, so
+   the same volume is used. Every Compose command needs `JWT_SECRET`, `pull` included:
+
+   ```bash
+   export JWT_SECRET="<same secret as before>" ADMIN_EMAIL=<admin email> THENTEST_VERSION=v0.2.1
+   docker compose pull && docker compose up -d
+   ```
 4. Check the start log (`docker logs thentest-app`) for `Migrations completed`. Database migrations
    run on every start; if one fails, the container stops instead of serving on an inconsistent
    schema.
@@ -238,14 +244,14 @@ back all files of that copy, including `-wal`/`-shm`.
   docker rm -f thentest-app
   docker run -d --name thentest-app -p 127.0.0.1:3000:3000 -v thentest-data:/app/data \
     -e JWT_SECRET="<same secret as before>" -e ADMIN_EMAIL=<admin email> -e ADMIN_RESET=true \
-    ghcr.io/frank3ling/thentest-app:v0.2.0
+    ghcr.io/frank3ling/thentest-app:v0.2.1
   ```
 
   This removes that account (its past actions stay in the history, attributed to a deleted user)
   and prints a new invite. If no account has that email, nothing happens. **Recreate the container
   without `ADMIN_RESET` before the next restart after the new invite is redeemed** — otherwise the
   restart removes the new admin again.
-- **Docker Compose** pulls the published image (`THENTEST_VERSION`, default `v0.2.0`) and names the
+- **Docker Compose** pulls the published image (`THENTEST_VERSION`, default `v0.2.1`) and names the
   volume `<project>_thentest-data`, so it shares no data with a container started via `docker run`.
 
 ## Contributing & security
