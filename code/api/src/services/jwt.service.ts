@@ -63,6 +63,7 @@ export function getJwtSecret(): Uint8Array {
           `JWT_SECRET environment variable is required and fallback generation failed: ${
             (err as Error).message
           }`,
+          { cause: err },
         );
       }
     }
