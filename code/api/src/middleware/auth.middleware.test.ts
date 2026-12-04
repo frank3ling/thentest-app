@@ -141,6 +141,94 @@ describe("F-API-157: auth middleware", () => {
     });
   });
 
+  // F-API-199: surviving mutants of the second full mutation run (2026-12-04).
+  describe("F-API-199: credentials, guards and the system-token context", () => {
+    async function insertToken(name: string) {
+      const value = randomBytes(24).toString("hex");
+      const id = randomUUID();
+      await db.insert(systemTokens).values({
+        id,
+        name,
+        tokenHash: createHash("sha256").update(value).digest("hex"),
+        tokenSuffix: value.slice(-4),
+        createdBy: adminId,
+        expiresAt: null,
+        createdAt: new Date().toISOString(),
+      });
+      return { id, value };
+    }
+
+    it("an Authorization header that is not Bearer is no credential", async () => {
+      const res = await app.request(PROTECTED, { headers: { Authorization: "Basic YTpi" } });
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "Authentication required" });
+    });
+
+    it("requireAdmin answers a system token with 403 and its own message", async () => {
+      const { value } = await insertToken("f199-admin-route");
+      const res = await app.request("/api/v1/admin/users", {
+        headers: { Authorization: `Bearer ${value}` },
+      });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "Admin access required" });
+    });
+
+    it("INV-AUTH-009: requireSession stops a system token before the status route runs", async () => {
+      const { value } = await insertToken("f199-status-route");
+      const res = await app.request(`${PROTECTED}/${randomUUID()}/status`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${value}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "active" }),
+      });
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "Status transitions require user session" });
+    });
+
+    it("a system token acts as token:<id>, marked as AI", async () => {
+      const { id, value } = await insertToken("f199-create");
+      const res = await app.request(PROTECTED, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${value}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "F-API-199 token context",
+          statement: "s",
+          severity: "low",
+          assertion: "a",
+          failureIndicator: "f",
+          referenceUrl: "https://example.com/f199",
+        }),
+      });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ createdBy: `token:${id}`, source: "ai" });
+    });
+
+    it("a session of a locked user is rejected with 'Account locked'", async () => {
+      const id = randomBytes(16).toString("hex");
+      await db.insert(users).values({
+        id,
+        email: `f199-locked-${id.slice(0, 8)}@test.local`,
+        passwordHash: "x",
+        role: "admin",
+        status: "locked",
+        lockedUntil: new Date(Date.now() + 3600_000).toISOString(),
+        failedLoginAttempts: 10,
+        isInitialAdmin: false,
+        createdAt: new Date().toISOString(),
+      });
+      const token = await sign({ sub: id, role: "admin", type: "session", sessionVersion: 0 });
+      const res = await requestWithCookie(token);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "Account locked" });
+    });
+
+    it("a session from before a password change is rejected with 'Session invalidated'", async () => {
+      const token = await sign({ sub: adminId, role: "admin", type: "session", sessionVersion: 7 });
+      const res = await requestWithCookie(token);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toEqual({ error: "Session invalidated" });
+    });
+  });
+
   describe("getClientIp (F-API-102)", () => {
     const original = process.env.TRUST_PROXY;
     afterEach(() => {

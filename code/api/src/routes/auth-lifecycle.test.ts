@@ -391,3 +391,73 @@ describe("PR-136: minimum password length (INV-AUTH-025)", () => {
     expect((await fetchUser(id)).passwordHash).toBe(passwordHash);
   });
 });
+
+// F-API-199: surviving mutants of the second full mutation run (2026-12-04).
+describe("F-API-199: invite redemption, password change and reset lookup", () => {
+  async function insertInviteFor(email: string) {
+    const token = randomBytes(24).toString("hex");
+    await db.insert(invites).values({
+      id: randomUUID(),
+      email,
+      tokenHash: sha256(token),
+      createdBy: adminId,
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    return token;
+  }
+
+  async function redeem(token: string) {
+    return app.request(`/api/v1/auth/invite/${token}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: "InvitedPassword123!" }),
+    });
+  }
+
+  it("an invite for an email that already has an account is 409 'Email already registered'", async () => {
+    const { email } = await createUser();
+    const res = await redeem(await insertInviteFor(email));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Email already registered" });
+  });
+
+  it("a redeemed invite creates an active user", async () => {
+    const res = await redeem(await insertInviteFor(`f199-${randomUUID().slice(0, 8)}@test.local`));
+    expect(res.status).toBe(201);
+    const { id } = (await res.json()) as { id: string };
+    expect((await fetchUser(id)).status).toBe("active");
+  });
+
+  it("a wrong current password is 401 'Current password is incorrect'", async () => {
+    const { email } = await createUser();
+    const cookie = (await login(email, PASSWORD)).headers.get("set-cookie")?.split(";")[0] ?? "";
+    const res = await app.request("/api/v1/auth/password", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        currentPassword: "wrong-password",
+        newPassword: "AnotherPassword123!",
+      }),
+    });
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "Current password is incorrect" });
+  });
+
+  it("GET /auth/reset/:token rejects an unknown token and accepts a valid one", async () => {
+    const unknown = await app.request("/api/v1/auth/reset/no-such-reset");
+    expect(unknown.status).toBe(410);
+    expect(await unknown.json()).toEqual({ error: "Invalid reset token" });
+
+    const { id: userId } = await createUser();
+    const token = randomBytes(24).toString("hex");
+    await db.insert(passwordResets).values({
+      id: randomUUID(),
+      userId,
+      tokenHash: sha256(token),
+      expiresAt: new Date(Date.now() + 3600 * 1000).toISOString(),
+      createdAt: new Date().toISOString(),
+    });
+    expect((await app.request(`/api/v1/auth/reset/${token}`)).status).toBe(200);
+  });
+});
