@@ -79,6 +79,18 @@ jobs:
           npx svelte-check --tsconfig ./tsconfig.app.json
           npx tsc -p tsconfig.node.json
 
+      # --- Outdated Dependencies (informative) ---
+      # Never fails the job: `npm outdated` exits 1 whenever anything is outdated. The list goes to
+      # the job summary, so a pending update is visible on every run instead of only before a release.
+      - name: Outdated Dependencies (informative)
+        run: |
+          for dir in api frontend; do
+            echo "### code/$dir: npm outdated" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            (cd "code/$dir" && npm outdated || true) | tee -a "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          done
+
   secret-scan:
     name: Gitleaks Secret Scan
     runs-on: ubuntu-latest
