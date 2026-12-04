@@ -14,7 +14,7 @@ coding assistants, CI pipelines or people verify the invariants and report `pass
 | Deployment | one Docker container, on-prem, no telemetry |
 | Storage | embedded SQLite file |
 | Interfaces | web UI, MCP server (`/mcp`, Streamable HTTP), REST API (OpenAPI) |
-| Agent guardrails | agents draft, edit and report; only people activate, deactivate or archive invariants |
+| Agent guardrails | agents draft, edit and report; only people change an invariant's status |
 | License | FSL-1.1-Apache-2.0, no paid tier, no feature gate |
 
 ## Why invariants instead of test cases
@@ -72,8 +72,9 @@ covered in its summary, and a session that found no path to the invariant report
 ## How it works
 
 1. **Draft** — an agent (MCP, REST API) or a person proposes invariants. They start as `pending`.
-2. **Review** — a person activates them in the web UI. Agents cannot activate, deactivate or
-   archive; everything an agent creates is marked as AI-generated.
+2. **Review** — a person activates them in the web UI. Agents cannot change an invariant's
+   status (activate, deactivate, archive, reactivate); everything an agent creates is marked as
+   AI-generated.
 3. **Verify** — agents, CI jobs or testers report `passed`, `failed` or `not-testable`, with a
    summary for anything that is not `passed`. Agents are also instructed to add one to a `passed`
    from an exploratory session.
@@ -132,7 +133,8 @@ claude mcp add --transport http thentest http://localhost:3000/mcp \
 The MCP tools cover drafting, reading and updating invariants and creating and reading protocol
 entries (`create_invariant`, `list_invariants`, `create_protocol_entry`, …). Status changes are not
 among them. Agents without MCP use the REST API; the reporting guidance they need is served at
-`/api/v1/prompts/reporting_instructions`.
+`/api/v1/prompts/reporting_instructions`. It tells them to read the instance URL from `THENTEST_URL`
+and the API key from `THENTEST_TOKEN`, so set both in the agent's environment.
 
 The instance ships **five prompt templates** that tell an agent what a good invariant or a useful
 failure report looks like, served as MCP prompts and
@@ -150,13 +152,15 @@ All settings are environment variables of the container.
 | Variable | Default | Purpose |
 |---|---|---|
 | `JWT_SECRET` | — (required) | Signs session cookies. At least 32 characters; the server refuses to start without it. |
-| `ADMIN_EMAIL` | `setup@thentest.local` (Compose: `admin@example.com`) | Email the one-time admin invite is bound to. The invite is printed to the container log, no email is sent. |
+| `ADMIN_EMAIL` | `setup@thentest.local` (Compose: `admin@example.com`) | Email the one-time admin invite is bound to. The invite is printed to the container log, no email is sent. The address can be changed when redeeming the invite. |
 | `DATABASE_PATH` | `/app/data/invariants.db` | SQLite file (inside the `thentest-data` volume). |
 | `API_PORT` | `3000` | HTTP port inside the container. |
 | `CORS_ORIGIN` | — | Comma-separated list of extra browser origins allowed to call the API. `*` is rejected. |
 | `TRUST_PROXY` | `false` | Set to `true` behind a reverse proxy: the client IP is the rightmost `X-Forwarded-For` entry, the one your proxy appended, if it is a valid IP address; otherwise the socket address is used. Only when the port is reachable **through the proxy alone** — otherwise clients can put any address there. Allowed: `true`, `false` or empty (= `false`); any other value stops the start. |
 | `ROLES_ENABLED` | `false` | `true`: users invited later become plain users without access to user and API-key management (the first admin stays admin). Roles cannot be changed afterwards. |
 | `ADMIN_RESET` | `false` | Admin recovery, see below. |
+| `NODE_ENV` | `production` (set by the image) | `development` or `test` turn off `Secure` cookies and allow a self-generated `JWT_SECRET`; do not use them in operation. |
+| `THENTEST_VERSION` | `v0.2.1` | Docker Compose only: tag of the image `ghcr.io/frank3ling/thentest-app`. |
 
 ### HTTPS
 

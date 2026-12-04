@@ -176,8 +176,8 @@ jobs:
 
       # No manual DB setup or server start here — playwright.config.ts's own
       # webServer block starts both the API (via `npm run e2e:serve`, which
-      # resets/migrates/seeds its own e2e.db) and the frontend dev server
-      # (F-API-132). A second, differently-configured server here would be
+      # resets/migrates/seeds its own e2e.db) and the frontend dev server.
+      # A second, differently-configured server here would be
       # redundant at best and conflict with Playwright's own at worst.
 
       - name: Install Playwright Browsers & Deps
@@ -212,7 +212,7 @@ jobs:
         run: cd code/api && npm ci
 
       - name: Setup SQLite Database
-        # `npm run dev` always migrates on startup (F-API-126), so seeding here
+        # `npm run dev` always migrates on startup, so seeding here
         # must go through the same migration files (db:migrate), not
         # drizzle-kit push — push and the migration journal don't share
         # bookkeeping, so the server's own startup migration would then fail
@@ -324,7 +324,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       # Smoke-test the actually-built image before it is scanned/published, so a
-      # broken dist/ or startup path fails here rather than in production (F-API-129).
+      # broken dist/ or startup path fails here rather than in production.
       - name: Smoke test built image
         run: |
           docker run -d --name thentest-smoke -p 3000:3000 \
@@ -370,7 +370,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
       # --- Set Image Names & Tags ---
-      # One public image built from main. Pro is not built here (PR-106, separation model B).
+      # One public image built from main.
       - name: Determine Registry Names & Tags
         id: meta
         env:

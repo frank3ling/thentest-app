@@ -12,4 +12,4 @@ maintainer, and pull requests are limited to invited collaborators. Please use i
 - **Questions:** open an [issue](https://github.com/frank3ling/thentest-app/issues) as well.
 - **Security vulnerabilities:** do **not** open a public issue — see [SECURITY.md](SECURITY.md).
 
-Good issues often turn into changes quickly. Thank you for helping make ThenTest better.
+Thank you for helping make ThenTest better.

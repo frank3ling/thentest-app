@@ -51,7 +51,7 @@ ENV API_PORT=3000
 
 EXPOSE 3000
 
-# Health probe against the DB-aware endpoint (F-API-124) so orchestrators can
+# Health probe against the DB-aware endpoint so orchestrators can
 # detect a hung process, not just a crashed one. Follows API_PORT if it is changed.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD wget -qO- "http://localhost:${API_PORT:-3000}/api/v1/health" || exit 1
